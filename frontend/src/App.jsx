@@ -3,6 +3,7 @@ import Layout from './components/Layout.jsx'
 import RequireAuth from './auth/RequireAuth.jsx'
 import Home from './pages/Home.jsx'
 import Login from './pages/Login.jsx'
+import ForgotPassword from './pages/ForgotPassword.jsx'
 import Register from './pages/Register.jsx'
 import Account from './pages/Account.jsx'
 import Preferences from './pages/Preferences.jsx'
@@ -108,6 +109,7 @@ export default function App() {
           }
         />
         <Route path="connexion" element={<Login />} />
+        <Route path="mot-de-passe-oublie" element={<ForgotPassword />} />
         <Route path="inscription" element={<Register />} />
         <Route path="*" element={<NotFound />} />
       </Route>

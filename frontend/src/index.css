@@ -791,3 +791,9 @@ p.checks.is-ok { background: #e6f5ec; color: #1f6b3d; }
 .proof p { margin: 0; }
 .proof--ok { color: #1f6b3d; font-weight: 600; }
 .codeentry { display: grid; gap: 10px; }
+
+.auth__forgot {
+  margin: -6px 0 0;
+  text-align: right;
+  font-size: 0.9rem;
+}
