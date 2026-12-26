@@ -26,6 +26,19 @@ router.patch('/me', requireAuth, async (req, res, next) => {
   }
 });
 
+// Un membre passe restaurateur. Comme à l'inscription, cela ne donne aucun droit sur un resto : chaque rattachement reste validé par un admin.
+// Les autres rôles (premium, admin) ne changent pas, pour ne pas perdre leurs droits.
+router.post('/me/restaurateur', requireAuth, async (req, res, next) => {
+  try {
+    if (!['user', 'restaurateur'].includes(req.user.role)) throw httpError(409, 'This account cannot become a restaurateur');
+    req.user.role = 'restaurateur';
+    await req.user.save({ validateModifiedOnly: true });
+    res.json({ user: req.user });
+  } catch (err) {
+    next(err);
+  }
+});
+
 const PRICE_RE = /^€{1,4}$/;
 const unique = (list) => [...new Set(list)];
 

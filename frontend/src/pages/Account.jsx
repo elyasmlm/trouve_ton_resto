@@ -1,12 +1,13 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
+import api from '../api/client.js'
 import { errorMessage } from '../api/errors.js'
 import { useAuth } from '../auth/useAuth.js'
 
 const ROLES = { user: 'Membre', premium: 'Membre premium', restaurateur: 'Restaurateur', admin: 'Admin' }
 
 export default function Account() {
-  const { user, logout, logoutEverywhere } = useAuth()
+  const { user, logout, logoutEverywhere, updateUser } = useAuth()
   const navigate = useNavigate()
 
   const [error, setError] = useState('')
@@ -17,6 +18,17 @@ export default function Account() {
     try {
       await logoutEverywhere()
       navigate('/')
+    } catch (err) {
+      setError(errorMessage(err))
+    }
+  }
+
+  const becomeRestaurateur = async () => {
+    if (!window.confirm('Passer ton compte en restaurateur ? Tes listes, avis et préférences sont conservés. Tu ne pourras pas revenir en arrière toi-même.')) return
+    setError('')
+    try {
+      updateUser((await api.post('/users/me/restaurateur')).data.user)
+      navigate('/mes-restos?bienvenue=1')
     } catch (err) {
       setError(errorMessage(err))
     }
@@ -66,6 +78,11 @@ export default function Account() {
         <Link to="/admin" className="btn btn--secondary btn--block" style={{ marginBottom: 12 }}>
           Espace admin
         </Link>
+      )}
+      {user.role === 'user' && (
+        <button type="button" className="btn btn--secondary btn--block" style={{ marginBottom: 12 }} onClick={becomeRestaurateur}>
+          J’ai un restaurant
+        </button>
       )}
       <button type="button" className="btn btn--secondary btn--block" onClick={leave}>
         Me déconnecter
