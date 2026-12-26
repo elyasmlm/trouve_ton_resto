@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import api from '../api/client.js'
 import { errorMessage } from '../api/errors.js'
@@ -11,6 +11,14 @@ export default function Account() {
   const navigate = useNavigate()
 
   const [error, setError] = useState('')
+  const [progress, setProgress] = useState(null)
+
+  useEffect(() => {
+    api
+      .get('/users/me/progress')
+      .then((res) => setProgress(res.data))
+      .catch(() => {}) // le profil reste utilisable sans : on garde les valeurs connues
+  }, [])
 
   const leaveEverywhere = async () => {
     if (!window.confirm('Te déconnecter de tous tes appareils ? Il faudra te reconnecter partout.')) return
@@ -49,20 +57,20 @@ export default function Account() {
         <p className="profile__mail">{user.mail}</p>
         <span className="tag">{ROLES[user.role] || 'Membre'}</span>
       </div>
-      <div className="stats">
+      <Link to="/badges" className="stats stats--link" aria-label="Voir mes badges">
         <div className="stat">
-          <strong>{user.level ?? 1}</strong>
-          <span>Niveau</span>
+          <strong>{progress?.level ?? user.level ?? 1}</strong>
+          <span>{progress?.grade ?? 'Niveau'}</span>
         </div>
         <div className="stat">
-          <strong>{user.exp_points ?? 0}</strong>
+          <strong>{progress?.xp ?? user.exp_points ?? 0}</strong>
           <span>Points</span>
         </div>
         <div className="stat">
-          <strong>{user.badges?.length ?? 0}</strong>
+          <strong>{progress ? progress.badges.filter((b) => b.unlocked_at).length : (user.badges?.length ?? 0)}</strong>
           <span>Badges</span>
         </div>
-      </div>
+      </Link>
       {user.role === 'restaurateur' && (
         <Link to="/mes-restos" className="btn btn--primary btn--block" style={{ marginBottom: 12 }}>
           Mes restaurants

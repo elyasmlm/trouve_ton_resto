@@ -16,6 +16,7 @@ const cuisineRoutes = require('./routes/cuisines');
 const notificationRoutes = require('./routes/notifications');
 const claimRoutes = require('./routes/claims');
 const disputeRoutes = require('./routes/disputes');
+const trackProgress = require('./middleware/trackProgress');
 const { notFound, errorHandler } = require('./middleware/errorHandler');
 
 const app = express();
@@ -32,6 +33,8 @@ app.use(
   '/uploads',
   (req, res, next) => express.static(uploadDir(), { index: false, dotfiles: 'deny', maxAge: '30d', immutable: true, setHeaders: (r) => r.set('X-Content-Type-Options', 'nosniff') })(req, res, next)
 );
+
+app.use(['/api/restos', '/api/lists', '/api/admin'], trackProgress);
 
 app.use('/api/health', healthRoutes);
 app.use('/api/auth', authRoutes);

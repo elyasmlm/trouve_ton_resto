@@ -38,6 +38,7 @@ const userSchema = new mongoose.Schema(
     subscription: { type: mongoose.Schema.Types.ObjectId, ref: 'Subscription' },
     rank: { type: mongoose.Schema.Types.ObjectId, ref: 'Rank' },
     restos: [{ type: mongoose.Schema.Types.ObjectId, ref: 'Resto' }],
+    badges: [{ _id: false, badge: { type: mongoose.Schema.Types.ObjectId, ref: 'Badge' }, unlocked_at: Date }],
     exp_points: { type: Number, default: 0 },
     level: { type: Number, default: 1 },
     social_networks: socialNetworks,

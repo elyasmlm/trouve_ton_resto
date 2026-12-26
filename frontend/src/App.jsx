@@ -3,6 +3,7 @@ import Layout from './components/Layout.jsx'
 import RequireAuth from './auth/RequireAuth.jsx'
 import Home from './pages/Home.jsx'
 import Login from './pages/Login.jsx'
+import Badges from './pages/Badges.jsx'
 import ForgotPassword from './pages/ForgotPassword.jsx'
 import Register from './pages/Register.jsx'
 import Account from './pages/Account.jsx'
@@ -105,6 +106,14 @@ export default function App() {
           element={
             <RequireAuth>
               <Admin />
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="badges"
+          element={
+            <RequireAuth>
+              <Badges />
             </RequireAuth>
           }
         />

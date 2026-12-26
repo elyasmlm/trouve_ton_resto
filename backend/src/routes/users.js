@@ -3,6 +3,7 @@ const mongoose = require('mongoose');
 const Cuisine = require('../models/Cuisine');
 const { requireAuth, httpError } = require('../middleware/auth');
 const { signToken, needsRenewal } = require('../services/tokens');
+const { syncProgress } = require('../services/progress');
 
 const router = express.Router();
 
@@ -10,6 +11,15 @@ const router = express.Router();
 router.get('/me', requireAuth, (req, res) => {
   const renewed = req.tokenPayload && needsRenewal(req.tokenPayload) ? { token: signToken(req.user) } : {};
   res.json({ user: req.user, ...renewed });
+});
+
+// XP, grade et badges, recalculés à la demande
+router.get('/me/progress', requireAuth, async (req, res, next) => {
+  try {
+    res.json(await syncProgress(req.user._id));
+  } catch (err) {
+    next(err);
+  }
 });
 
 // PATCH { username } : le nom du profil est libre (un groupe peut mettre son nom plutôt que celui d'un resto)
