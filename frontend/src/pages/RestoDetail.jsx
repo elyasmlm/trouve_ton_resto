@@ -148,6 +148,9 @@ export default function RestoDetail() {
           {phone && <a href={`tel:${phone.replace(/[^\d+]/g, '')}`}><PhoneIcon /> {phone}</a>}
           {website && <a href={website} target="_blank" rel="noopener noreferrer"><GlobeIcon /> Site web</a>}
           <ReportButton resto={r} photo={photos[0]} />
+          {user?.role === 'restaurateur' && r.has_owner && !(user.restos || []).includes(r._id) && (
+            <Link to={`/restos/${r._id}/usurpation`} className="report-link">C’est mon resto : contester</Link>
+          )}
         </div>
       </section>
 

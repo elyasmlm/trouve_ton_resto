@@ -4,6 +4,10 @@ const Resto = require('../models/Resto');
 const Photo = require('../models/Photo');
 const Review = require('../models/Review');
 const Report = require('../models/Report');
+const Claim = require('../models/Claim');
+const Dispute = require('../models/Dispute');
+const User = require('../models/User');
+const { startChallenge, publicView } = require('../services/challenges');
 const { requireAuth, requireRole, httpError } = require('../middleware/auth');
 const { notify } = require('../services/notifications');
 const { removeImageFiles } = require('../services/images');
@@ -19,11 +23,13 @@ const validId = (id) => mongoose.isValidObjectId(id);
 
 router.get('/stats', async (req, res, next) => {
   try {
-    const [pending, reports] = await Promise.all([
+    const [pending, reports, claims, disputes] = await Promise.all([
       Resto.countDocuments(PENDING),
       Report.aggregate([{ $match: { status: 'open' } }, { $group: { _id: { type: '$type', target: '$target' } } }, { $count: 'n' }]),
+      Claim.countDocuments({ status: 'pending' }),
+      Dispute.countDocuments({ status: { $ne: 'resolved' } }),
     ]);
-    res.json({ pending, reports: reports[0] ? reports[0].n : 0 });
+    res.json({ pending, reports: reports[0] ? reports[0].n : 0, claims, disputes });
   } catch (err) {
     next(err);
   }
@@ -74,6 +80,148 @@ router.post('/restos/:id/reject', (req, res, next) => {
 
 // remet une fiche refusée dans la file « à vérifier »
 router.post('/restos/:id/restore', (req, res, next) => moderate(req, res, next, { $set: { verified: false, status: 'active' }, $unset: { rejection_reason: '' } }));
+
+// ---------- demandes de rattachement des restaurateurs ----------
+// GET /api/admin/claims : les demandes en attente, la plus ancienne d'abord
+router.get('/claims', async (req, res, next) => {
+  try {
+    const p = pageParams(req.query);
+    const filter = { status: 'pending' };
+    const [items, total] = await Promise.all([
+      Claim.find(filter).sort({ created_at: 1 }).skip(p.skip).limit(p.limit).populate('user', 'username mail').populate('resto', 'name location verified status website').populate('proof.challenge', 'target channel source').lean(),
+      Claim.countDocuments(filter),
+    ]);
+    // combien de comptes sont déjà rattachés à chaque resto (pour repérer une demande sur un resto déjà pris)
+    for (const c of items) if (c.resto) c.owners = await User.countDocuments({ restos: c.resto._id });
+    res.json(pageResult(items, total, p));
+  } catch (err) {
+    next(err);
+  }
+});
+
+async function loadPendingClaim(req) {
+  if (!validId(req.params.id)) throw httpError(404, 'Request not found');
+  const claim = await Claim.findOne({ _id: req.params.id, status: 'pending' });
+  if (!claim) throw httpError(404, 'Request not found');
+  return claim;
+}
+
+// L'admin a vérifié que la personne est bien du resto : on la rattache et on certifie la fiche
+router.post('/claims/:id/approve', async (req, res, next) => {
+  try {
+    const claim = await loadPendingClaim(req);
+    const resto = await Resto.findByIdAndUpdate(claim.resto, { $set: { verified: true, status: 'active', siret: claim.siret }, $unset: { rejection_reason: '' } }, { new: true }).catch((err) => {
+      if (err.code === 11000) throw httpError(409, 'This SIRET is already linked to another resto');
+      throw err;
+    });
+    if (!resto) throw httpError(404, 'Resto not found');
+    await User.updateOne({ _id: claim.user }, { $addToSet: { restos: resto._id } });
+    Object.assign(claim, { status: 'approved', resolved_by: req.user._id, resolved_at: new Date() });
+    await claim.save();
+    await notify(claim.user, 'claim_approved', `Tu es maintenant rattaché à « ${resto.name} » : tu peux modifier la fiche et répondre aux avis.`, { resto: resto._id });
+    res.json({ claim });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.post('/claims/:id/reject', async (req, res, next) => {
+  try {
+    const reason = typeof req.body?.reason === 'string' ? req.body.reason.trim() : '';
+    if (reason.length < 3 || reason.length > 300) throw httpError(400, 'reason must be 3 to 300 characters');
+    const claim = await loadPendingClaim(req);
+    Object.assign(claim, { status: 'rejected', rejection_reason: reason, resolved_by: req.user._id, resolved_at: new Date() });
+    await claim.save();
+    const resto = await Resto.findById(claim.resto).select('name').lean();
+    await notify(claim.user, 'claim_rejected', `Ta demande pour « ${resto?.name || 'ce resto'} » a été refusée : ${reason}`, { resto: claim.resto });
+    res.json({ claim });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// ---------- litiges : un restaurateur affirme qu'un resto rattaché à un autre compte est le sien ----------
+// GET /api/admin/disputes : les litiges non résolus, le plus ancien d'abord, avec les deux parties
+router.get('/disputes', async (req, res, next) => {
+  try {
+    const p = pageParams(req.query);
+    const filter = { status: { $ne: 'resolved' } };
+    const [items, total] = await Promise.all([
+      Dispute.find(filter)
+        .sort({ created_at: 1 })
+        .skip(p.skip)
+        .limit(p.limit)
+        .populate('challenger', 'username mail')
+        .populate('against', 'username mail')
+        .populate('resto', 'name location siret website phone_numbers')
+        .populate('challenge', 'channel target source status expires_at attempts')
+        .lean(),
+      Dispute.countDocuments(filter),
+    ]);
+    res.json(pageResult(items, total, p));
+  } catch (err) {
+    next(err);
+  }
+});
+
+async function loadOpenDispute(req) {
+  if (!validId(req.params.id)) throw httpError(404, 'Report not found');
+  const dispute = await Dispute.findOne({ _id: req.params.id, status: { $ne: 'resolved' } });
+  if (!dispute) throw httpError(404, 'Report not found');
+  return dispute;
+}
+
+// POST { channel, target } : l'admin saisit LUI-MÊME le contact du restaurant (trouvé indépendamment : appel au numéro public,
+// site officiel...) et un code y est envoyé. Les deux parties sont invitées à le saisir ; seul celui qui contrôle ce contact le connaît.
+router.post('/disputes/:id/verification', async (req, res, next) => {
+  try {
+    const dispute = await loadOpenDispute(req);
+    const { channel, target } = req.body || {};
+    const challenge = await startChallenge({ purpose: 'dispute', ref: dispute._id, resto: dispute.resto, channel, target, source: 'admin', createdBy: req.user._id });
+    dispute.challenge = challenge._id;
+    dispute.status = 'verifying';
+    dispute.verified_by = undefined;
+    dispute.verified_role = undefined;
+    await dispute.save();
+    const resto = await Resto.findById(dispute.resto).select('name').lean();
+    const text = `Un code a été envoyé au contact du restaurant « ${resto?.name} » (${publicView(challenge).masked}). Si c’est le tien, saisis-le dans « Mes restaurants » pour prouver que tu contrôles ce contact. Il est valable 15 minutes.`;
+    await notify([dispute.challenger, ...dispute.against], 'dispute_verification', text, { dispute: dispute._id, resto: dispute.resto });
+    res.json({ challenge: publicView(challenge) });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// POST { outcome: 'transfer' | 'keep', note } : l'admin départage. « transfer » rattache le resto au signalant et le retire aux autres comptes.
+router.post('/disputes/:id/resolve', async (req, res, next) => {
+  try {
+    const { outcome } = req.body || {};
+    const note = typeof req.body?.note === 'string' ? req.body.note.trim() : '';
+    if (!['transfer', 'keep'].includes(outcome)) throw httpError(400, 'outcome must be transfer or keep');
+    if (note.length < 3 || note.length > 300) throw httpError(400, 'note must be 3 to 300 characters');
+    const dispute = await loadOpenDispute(req);
+    const resto = await Resto.findById(dispute.resto).select('name');
+    if (!resto) throw httpError(404, 'Resto not found');
+
+    if (outcome === 'transfer') {
+      await Resto.updateOne({ _id: resto._id }, { $set: { siret: dispute.siret, verified: true } }).catch((err) => {
+        if (err.code === 11000) throw httpError(409, 'This SIRET is already linked to another resto');
+        throw err;
+      });
+      await User.updateMany({ _id: { $in: dispute.against } }, { $pull: { restos: resto._id } });
+      await User.updateOne({ _id: dispute.challenger }, { $addToSet: { restos: resto._id } });
+    }
+    Object.assign(dispute, { status: 'resolved', outcome, note, resolved_by: req.user._id, resolved_at: new Date() });
+    await dispute.save();
+
+    const transfer = outcome === 'transfer';
+    await notify(dispute.challenger, 'dispute_resolved', transfer ? `« ${resto.name} » est maintenant rattaché à ton compte. ${note}` : `Ton signalement sur « ${resto.name} » n’a pas été retenu : ${note}`, { resto: resto._id });
+    await notify(dispute.against, 'dispute_resolved', transfer ? `« ${resto.name} » n’est plus rattaché à ton compte après vérification : ${note}` : `Le litige sur « ${resto.name} » est clos : ton rattachement est confirmé. ${note}`, { resto: resto._id });
+    res.json({ dispute });
+  } catch (err) {
+    next(err);
+  }
+});
 
 // ---------- signalements ----------
 // GET /api/admin/reports : un élément par contenu signalé, avec le nombre de signalements et leurs motifs

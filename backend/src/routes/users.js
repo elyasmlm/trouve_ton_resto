@@ -12,6 +12,20 @@ router.get('/me', requireAuth, (req, res) => {
   res.json({ user: req.user, ...renewed });
 });
 
+// PATCH { username } : le nom du profil est libre (un groupe peut mettre son nom plutôt que celui d'un resto)
+router.patch('/me', requireAuth, async (req, res, next) => {
+  try {
+    const username = typeof req.body?.username === 'string' ? req.body.username.trim() : '';
+    if (username.length < 3 || username.length > 30) throw httpError(400, 'username must be 3 to 30 characters');
+    req.user.username = username;
+    await req.user.save();
+    res.json({ user: req.user });
+  } catch (err) {
+    if (err.code === 11000) return next(httpError(409, 'username already used'));
+    next(err);
+  }
+});
+
 const PRICE_RE = /^€{1,4}$/;
 const unique = (list) => [...new Set(list)];
 
@@ -20,7 +34,8 @@ router.put('/me/preferences', requireAuth, async (req, res, next) => {
   try {
     const { cuisines = [], price_ranges: prices = [], tags = [] } = req.body || {};
     if (![cuisines, prices, tags].every(Array.isArray)) throw httpError(400, 'cuisines, price_ranges and tags must be arrays');
-    if (cuisines.length > 20 || tags.length > 20 || prices.length > 4) throw httpError(400, 'too many values');
+    // cuisines : tout le catalogue doit pouvoir être coché, la borne ne sert qu'à refuser une requête démesurée
+    if (cuisines.length > 100 || tags.length > 20 || prices.length > 4) throw httpError(400, 'too many values');
     if (!cuisines.every((id) => mongoose.isValidObjectId(id))) throw httpError(400, 'invalid cuisine id');
     if (!prices.every((p) => typeof p === 'string' && PRICE_RE.test(p))) throw httpError(400, 'price_ranges must look like € to €€€€');
     if (!tags.every((t) => typeof t === 'string' && t.trim().length >= 1 && t.trim().length <= 30)) {

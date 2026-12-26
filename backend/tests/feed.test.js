@@ -74,6 +74,16 @@ describe('PUT /api/users/me/preferences', () => {
     }
   });
 
+  it('accepts a whole catalogue of more than 20 cuisines', async () => {
+    const all = await Cuisine.insertMany(Array.from({ length: 25 }, (_, i) => ({ cuisine_name: `Cuisine ${i}` })));
+    const res = await request(app)
+      .put(url)
+      .set(as(token))
+      .send({ cuisines: all.map((c) => c.id) });
+    expect(res.status).toBe(200);
+    expect(res.body.user.preferences.cuisines).toHaveLength(25);
+  });
+
   it('saves cleaned preferences and ignores unknown cuisines', async () => {
     const res = await request(app)
       .put(url)

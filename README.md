@@ -12,6 +12,14 @@ Pour tester sur téléphone : même Wi-Fi que le PC, puis ouvrir `http://<IP du 
 
 mongo-express est accessible sur http://localhost:8081.
 
+## Restaurateurs : preuve de propriété
+
+Un compte restaurateur se rattache à un resto en fournissant le **SIRET** et le **nom de l'entreprise**. Le SIRET est comparé à la base officielle Sirene (API publique « Recherche d'entreprises », sans clé) : existence, établissement ouvert, activité de restauration, adresse, nom. Il peut ensuite prouver qu'il contrôle un contact du restaurant avec un **code** envoyé par e-mail (ou SMS), puis un admin valide la demande.
+
+Un autre restaurateur peut signaler une **usurpation** : un admin saisit lui-même un contact fiable du restaurant, un code y est envoyé, et les deux parties sont invitées à le saisir avant que l'admin départage.
+
+Les codes partent par e-mail (`SMTP_URL`, `MAIL_FROM`) ou SMS (`SMS_WEBHOOK_URL`), voir `backend/.env.example`. Sans configuration, les messages sont écrits dans la console du backend en développement, et refusés en production.
+
 ## Base de données
 
 Les scripts de `init/` (`init.js` : collections, validateurs, index ; `seed.js` : données d'exemple) sont lancés automatiquement par Mongo **uniquement à la première création** du dossier `data/`.

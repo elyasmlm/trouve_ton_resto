@@ -14,6 +14,8 @@ const { attachUser } = require('./middleware/auth');
 const restoRoutes = require('./routes/restos');
 const cuisineRoutes = require('./routes/cuisines');
 const notificationRoutes = require('./routes/notifications');
+const claimRoutes = require('./routes/claims');
+const disputeRoutes = require('./routes/disputes');
 const { notFound, errorHandler } = require('./middleware/errorHandler');
 
 const app = express();
@@ -40,6 +42,8 @@ app.use('/api/lists', listRoutes);
 app.use('/api/restos', restoRoutes);
 app.use('/api/cuisines', cuisineRoutes);
 app.use('/api/notifications', notificationRoutes);
+app.use('/api/claims', claimRoutes);
+app.use('/api/disputes', disputeRoutes);
 
 app.use(notFound);
 app.use(errorHandler);

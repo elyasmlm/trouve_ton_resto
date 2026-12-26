@@ -48,8 +48,8 @@ export default function AuthProvider({ children }) {
   )
 
   const register = useCallback(
-    async (username, mail, password) =>
-      startSession((await api.post('/auth/register', { username, mail, password })).data),
+    async (username, mail, password, role = 'user') =>
+      startSession((await api.post('/auth/register', { username, mail, password, role })).data),
     [startSession],
   )
 
@@ -68,14 +68,23 @@ export default function AuthProvider({ children }) {
 
   const updateUser = useCallback((next) => setUser(next), [])
 
+  // Recharge le profil (par exemple après un rattachement de resto, qui change user.restos)
+  const refreshUser = useCallback(async () => {
+    try {
+      setUser((await api.get('/users/me')).data.user)
+    } catch {
+      /* on garde le profil déjà chargé */
+    }
+  }, [])
+
   const continueAsGuest = useCallback(() => {
     storage.set(GUEST_KEY, '1')
     setGuest(true)
   }, [])
 
   const value = useMemo(
-    () => ({ user, loading, guest, justLoggedOut, login, register, logout, logoutEverywhere, updateUser, continueAsGuest }),
-    [user, loading, guest, justLoggedOut, login, register, logout, logoutEverywhere, updateUser, continueAsGuest],
+    () => ({ user, loading, guest, justLoggedOut, login, register, logout, logoutEverywhere, updateUser, refreshUser, continueAsGuest }),
+    [user, loading, guest, justLoggedOut, login, register, logout, logoutEverywhere, updateUser, refreshUser, continueAsGuest],
   )
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>

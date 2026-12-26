@@ -11,6 +11,9 @@ import ListDetail from './pages/ListDetail.jsx'
 import AddResto from './pages/AddResto.jsx'
 import Admin from './pages/Admin.jsx'
 import EditResto from './pages/EditResto.jsx'
+import MesRestos from './pages/MesRestos.jsx'
+import ReportUsurpation from './pages/ReportUsurpation.jsx'
+import ProfileEdit from './pages/ProfileEdit.jsx'
 import RestoDetail from './pages/RestoDetail.jsx'
 import Notifications from './pages/Notifications.jsx'
 import NotFound from './pages/NotFound.jsx'
@@ -45,6 +48,30 @@ export default function App() {
           element={
             <RequireAuth>
               <EditResto />
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="restos/:id/usurpation"
+          element={
+            <RequireAuth>
+              <ReportUsurpation />
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="mes-restos"
+          element={
+            <RequireAuth>
+              <MesRestos />
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="compte/profil"
+          element={
+            <RequireAuth>
+              <ProfileEdit />
             </RequireAuth>
           }
         />
