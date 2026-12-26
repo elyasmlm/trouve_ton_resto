@@ -1,6 +1,8 @@
 const express = require('express');
 const mongoose = require('mongoose');
 const Resto = require('../models/Resto');
+const User = require('../models/User');
+const { prepareClaim, submitClaim } = require('../services/claims');
 const OpenHours = require('../models/OpenHours');
 const Rating = require('../models/Rating');
 const Review = require('../models/Review');
@@ -81,12 +83,14 @@ router.get('/:id', loadResto, async (req, res, next) => {
   try {
     const seesRejected = req.user && (req.user.role === 'admin' || (req.resto.added_by && req.resto.added_by.equals(req.user._id)));
     if (req.resto.status === 'rejected' && !seesRejected) throw httpError(404, 'Resto not found');
-    const [resto, hours, ratings] = await Promise.all([
+    const [resto, hours, ratings, owner] = await Promise.all([
       Resto.findById(req.resto._id).populate('cuisines').lean(),
       OpenHours.findOne({ resto: req.resto._id }).lean(),
       Rating.find({ resto: req.resto._id }).lean(),
+      User.exists({ restos: req.resto._id }),
     ]);
-    res.json({ resto: { ...resto, open_hours: hours || null, ratings, is_open: isOpenAt(hours) } });
+    // has_owner : un compte est rattaché à la fiche (sans dire lequel) ; il permet de proposer « contester ce rattachement »
+    res.json({ resto: { ...resto, open_hours: hours || null, ratings, is_open: isOpenAt(hours), has_owner: Boolean(owner) } });
   } catch (err) {
     next(err);
   }
@@ -103,11 +107,17 @@ router.post('/', requireAuth, async (req, res, next) => {
         throw httpError(429, `You can add up to ${MAX_NEW_RESTOS_PER_DAY} restos per day`);
       }
     }
+    // « C'est mon resto » : réservé aux restaurateurs. Comme pour un resto existant, ils prouvent leur lien avec le SIRET ;
+    // la fiche reste « non vérifiée » et le rattachement en attente tant qu'un admin n'a pas validé la demande.
+    const mine = req.body?.mine === true;
+    if (mine && req.user.role !== 'restaurateur') throw httpError(403, 'Only restaurateur accounts can claim a new resto');
     const resto = new Resto({ added_by: req.user._id });
     applyBody(resto, req.body || {}, req.user.role === 'admin');
     checkDiet(resto);
+    const prepared = mine ? await prepareClaim(req.body, resto) : null; // avant l'enregistrement : un SIRET refusé ne crée aucune fiche
     await resto.save();
-    res.status(201).json({ resto });
+    const claim = prepared ? await submitClaim(req.user, resto, prepared) : undefined;
+    res.status(201).json({ resto, ...(claim && { claim }) });
   } catch (err) {
     next(err);
   }

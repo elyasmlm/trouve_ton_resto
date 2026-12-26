@@ -51,7 +51,15 @@ export default function Account() {
           <span>Badges</span>
         </div>
       </div>
-      <Link to="/preferences" className="btn btn--primary btn--block" style={{ marginBottom: 12 }}>
+      {user.role === 'restaurateur' && (
+        <Link to="/mes-restos" className="btn btn--primary btn--block" style={{ marginBottom: 12 }}>
+          Mes restaurants
+        </Link>
+      )}
+      <Link to="/compte/profil" className={`btn btn--block ${user.role === 'restaurateur' ? 'btn--secondary' : 'btn--primary'}`} style={{ marginBottom: 12 }}>
+        Modifier mon profil
+      </Link>
+      <Link to="/preferences" className="btn btn--secondary btn--block" style={{ marginBottom: 12 }}>
         Modifier mes préférences
       </Link>
       {user.role === 'admin' && (

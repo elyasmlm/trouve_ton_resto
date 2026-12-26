@@ -1,6 +1,9 @@
 import { useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useLocation, useSearchParams } from 'react-router-dom'
 import api from '../api/client.js'
+import { useAuth } from '../auth/useAuth.js'
+import CompanyFields from '../components/CompanyFields.jsx'
+import { cleanSiret, isValidSiret } from '../utils/siret.js'
 import { errorMessage } from '../api/errors.js'
 import { CheckCircleIcon, MapPinIcon } from '../components/Icons.jsx'
 import PhotoPicker from '../components/PhotoPicker.jsx'
@@ -16,6 +19,14 @@ const showSlots = (slots = []) =>
   !slots.length ? 'Fermé' : slots.map((s) => (s.open === s.close ? '24 h/24' : `${s.open}–${s.close}`)).join(' · ')
 
 export default function AddResto() {
+  const { user } = useAuth()
+  const location = useLocation()
+  const [params] = useSearchParams()
+  const isPro = user?.role === 'restaurateur'
+  // « C'est mon resto » : proposé aux restaurateurs, déjà cochée quand on arrive depuis l'inscription (?mon-resto=1)
+  const [mine, setMine] = useState(params.get('mon-resto') === '1')
+  const [proof, setProof] = useState({ siret: '', companyName: '' })
+  const back = location.state?.back
   const [phase, setPhase] = useState('search') // search | form | photos | done
   const [form, setForm] = useState(EMPTY)
   const [position, setPosition] = useState(null)
@@ -122,6 +133,10 @@ export default function AddResto() {
       document.getElementById('diet')?.scrollIntoView({ behavior: 'smooth', block: 'center' })
       return
     }
+    if (!target && isPro && mine && (!isValidSiret(proof.siret) || proof.companyName.trim().length < 2)) {
+      setError('Renseigne un SIRET valide (14 chiffres) et le nom de l’entreprise, ou décoche « C’est mon resto ».')
+      return
+    }
     setBusy(true)
     setError('')
     let resto = target
@@ -146,8 +161,10 @@ export default function AddResto() {
           ...(web && { website: /^https?:\/\//i.test(web) ? web : `https://${web}` }),
           ...(hasSocials && { social_networks: Object.fromEntries(Object.entries(socials).filter(([, v]) => v)) }),
           tags: tagList(form.tags),
+          ...(isPro && mine && { mine: true, siret: cleanSiret(proof.siret), company_name: proof.companyName.trim() }),
         }
-        resto = (await api.post('/restos', body)).data.resto
+        const made = (await api.post('/restos', body)).data
+        resto = { ...made.resto, mine: Boolean(made.claim) }
         created = true
         setTarget(resto) // si l'envoi des photos échoue, on ne recrée pas le resto au nouvel essai
         if (hours && useHours) {
@@ -193,13 +210,23 @@ export default function AddResto() {
         <h1>Merci !</h1>
         <p className="auth__sub">
           <strong>{target?.name}</strong>{' '}
-          {target?.verified === false && !target?.added_existing ? 'est ajouté. Il apparaîtra comme « non vérifié » jusqu’à ce qu’un admin le contrôle.' : 'a bien reçu tes photos.'}
+          {target?.added_existing
+            ? 'a bien reçu tes photos.'
+            : target?.mine
+              ? 'est ajouté. Ta demande de rattachement est en attente : un admin vérifie ton SIRET, tu seras prévenu dans tes notifications.'
+              : 'est ajouté. Il apparaîtra comme « non vérifié » jusqu’à ce qu’un admin le contrôle.'}
         </p>
         {note && <p className="notice notice--soft">{note}</p>}
         <div className="prefs__actions" style={{ justifyItems: 'center' }}>
-          <Link to="/" className="btn btn--primary">
-            Voir le fil
-          </Link>
+          {back ? (
+            <Link to={back} className="btn btn--primary">
+              Retour à mes restaurants
+            </Link>
+          ) : (
+            <Link to="/" className="btn btn--primary">
+              Voir le fil
+            </Link>
+          )}
           <button type="button" className="btn btn--link" onClick={reset}>
             Ajouter un autre resto
           </button>
@@ -304,6 +331,18 @@ export default function AddResto() {
                 <input type="checkbox" checked={useHours} onChange={(e) => setUseHours(e.target.checked)} />
                 <span>Enregistrer ces horaires</span>
               </label>
+            </fieldset>
+          )}
+
+          {isPro && !target && (
+            <fieldset className="fieldset">
+              <legend>Ton restaurant</legend>
+              <label className="switch">
+                <input type="checkbox" checked={mine} onChange={(e) => setMine(e.target.checked)} />
+                <span>C’est mon resto</span>
+              </label>
+              <p className="field__hint">Pour prouver que c’est bien ton restaurant, renseigne son SIRET. Il est comparé à la base officielle Sirene, puis un admin valide : tu pourras ensuite modifier la fiche et répondre aux avis.</p>
+              {mine && <CompanyFields siret={proof.siret} companyName={proof.companyName} onChange={(patch) => setProof((p) => ({ ...p, ...patch }))} />}
             </fieldset>
           )}
 

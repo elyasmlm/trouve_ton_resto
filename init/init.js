@@ -189,11 +189,13 @@ ensureCollection("restos", {
     phone_numbers: { bsonType: "array", items: { bsonType: "string" } },
     website: { bsonType: "string" },
     description: { bsonType: "string", maxLength: 1000 },
+    siret: { bsonType: "string" }, // 14 chiffres, posé quand un admin valide le rattachement d'un restaurateur
     tags: { bsonType: "array", items: { bsonType: "string" } }
   }
 });
 db.restos.createIndex({ "location.city": 1 });
 db.restos.createIndex({ tags: 1 });
+db.restos.createIndex({ siret: 1 }, { unique: true, partialFilterExpression: { siret: { $type: "string" } } });
 db.restos.createIndex({ name: "text", tags: "text" });
 db.restos.createIndex({ geo: "2dsphere" });
 db.restos.createIndex({ cuisines: 1 });
@@ -245,6 +247,69 @@ ensureCollection("notifications", {
   }
 });
 db.notifications.createIndex({ user: 1, read: 1, created_at: -1 });
+
+//CLAIMS : demandes de rattachement d'un restaurateur à un resto existant (validées par un admin)
+ensureCollection("claims", {
+  bsonType: "object",
+  required: ["user", "resto", "siret", "company_name", "status", "created_at"],
+  properties: {
+    user: { bsonType: "objectId" },
+    resto: { bsonType: "objectId" },
+    siret: { bsonType: "string" },
+    company_name: { bsonType: "string" },
+    checks: { bsonType: "object" }, // comparaison avec la base Sirene faite à l'envoi de la demande
+    status: { enum: ["pending", "approved", "rejected"] },
+    rejection_reason: { bsonType: "string" },
+    resolved_by: { bsonType: "objectId" },
+    resolved_at: { bsonType: "date" },
+    created_at: { bsonType: "date" }
+  }
+});
+db.claims.createIndex({ user: 1, resto: 1 }, { unique: true });
+db.claims.createIndex({ status: 1, created_at: 1 });
+
+//CHALLENGES : codes de vérification envoyés à un contact (e-mail ou téléphone) d'un restaurant, supprimés au bout de 30 jours
+ensureCollection("challenges", {
+  bsonType: "object",
+  required: ["purpose", "ref", "resto", "channel", "target", "source", "code_hash", "expires_at", "status", "created_at"],
+  properties: {
+    purpose: { enum: ["claim", "dispute"] },
+    ref: { bsonType: "objectId" },
+    resto: { bsonType: "objectId" },
+    channel: { enum: ["email", "sms"] },
+    target: { bsonType: "string" },
+    source: { enum: ["known", "typed", "admin"] },
+    code_hash: { bsonType: "string" },
+    expires_at: { bsonType: "date" },
+    attempts: { bsonType: NUM },
+    status: { enum: ["pending", "verified", "failed"] },
+    created_at: { bsonType: "date" }
+  }
+});
+db.challenges.createIndex({ purpose: 1, ref: 1, created_at: -1 });
+db.challenges.createIndex({ target: 1, created_at: -1 });
+db.challenges.createIndex({ created_by: 1, created_at: -1 });
+db.challenges.createIndex({ created_at: 1 }, { expireAfterSeconds: 2592000 });
+
+//DISPUTES : un restaurateur conteste le rattachement d'un resto à un autre compte (usurpation), départagé par un admin
+ensureCollection("disputes", {
+  bsonType: "object",
+  required: ["resto", "challenger", "siret", "company_name", "message", "status", "created_at"],
+  properties: {
+    resto: { bsonType: "objectId" },
+    challenger: { bsonType: "objectId" },
+    against: { bsonType: "array", items: { bsonType: "objectId" } },
+    siret: { bsonType: "string" },
+    company_name: { bsonType: "string" },
+    message: { bsonType: "string", maxLength: 1000 },
+    status: { enum: ["open", "verifying", "verified", "resolved"] },
+    outcome: { enum: ["transfer", "keep"] },
+    created_at: { bsonType: "date" }
+  }
+});
+db.disputes.createIndex({ status: 1, created_at: 1 });
+db.disputes.createIndex({ challenger: 1, resto: 1 });
+db.disputes.createIndex({ against: 1 });
 
 //BADGES : définitions des succès à débloquer (le déblocage est stocké dans users.badges)
 ensureCollection("badges", {

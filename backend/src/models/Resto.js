@@ -53,6 +53,7 @@ const restoSchema = new mongoose.Schema(
     phone_numbers: [{ type: String, trim: true, maxlength: 30 }],
     website: { type: String, trim: true, maxlength: 300, match: [/^https?:\/\/\S+$/i, 'website must be an http(s) link'] },
     description: { type: String, trim: true, maxlength: 1000 },
+    siret: { type: String, match: /^\d{14}$/ }, // posé quand un admin valide le rattachement d'un restaurateur (un SIRET = un resto)
     tags: [{ type: String, trim: true, maxlength: 30 }],
     search_norm: String, // nom, ville, code postal et mots-clés sans accents ni majuscules (voir plus bas)
   },
@@ -62,6 +63,7 @@ const restoSchema = new mongoose.Schema(
   }
 );
 restoSchema.index({ geo: '2dsphere' });
+restoSchema.index({ siret: 1 }, { unique: true, partialFilterExpression: { siret: { $type: 'string' } } }); // un SIRET = un resto
 
 // Texte utilisé par la recherche : « Café de l'Été, Paris 75001, terrasse » -> « cafe de l ete paris 75001 terrasse »
 restoSchema.pre('validate', function buildSearchText() {

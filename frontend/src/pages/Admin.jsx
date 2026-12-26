@@ -5,6 +5,7 @@ import { errorMessage } from '../api/errors.js'
 import { useAuth } from '../auth/useAuth.js'
 import Loader from '../components/Loader.jsx'
 import { REASON_LABEL, TYPE_LABEL } from '../utils/reports.js'
+import { formatSiret } from '../utils/siret.js'
 
 const REFUSAL_PRESETS = ['Adresse introuvable', 'Doublon d’un resto déjà présent', 'Ce n’est pas un restaurant', 'Informations insuffisantes', 'Contenu inapproprié']
 const date = (d) => new Date(d).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' })
@@ -272,10 +273,323 @@ function ReportQueue({ onChange }) {
   )
 }
 
+// ---------- demandes de rattachement des restaurateurs ----------
+const CLAIM_REFUSALS = ['Impossible de vérifier que tu es du restaurant', 'Ce restaurant a déjà un responsable', 'Informations insuffisantes']
+
+// Résultat de la comparaison automatique avec la base Sirene : ✓ concordant, ⚠ à vérifier à la main
+function SireneChecks({ checks }) {
+  if (!checks || checks.status === 'unavailable') {
+    return <p className="alert">La base Sirene n’était pas joignable au moment de la demande : vérifie le SIRET à la main avec le lien ci-dessous.</p>
+  }
+  const rows = [
+    [checks.company_name_match, 'Nom d’entreprise', `déclaré ≈ « ${checks.legal_name} »`, `ne correspond pas à « ${checks.legal_name} »`],
+    [checks.zip_match && checks.street_match ? true : checks.zip_match ? 'partial' : false, 'Adresse', checks.address, `${checks.address} (autre que la fiche)`],
+    [checks.restaurant_activity, 'Activité', `restauration (${checks.naf})`, `pas de la restauration (${checks.naf})`],
+    [checks.resto_name_match, 'Nom du resto', 'proche du nom légal ou de l’enseigne', 'différent du nom légal et des enseignes (normal pour un groupe)'],
+  ]
+  return (
+    <ul className="checks">
+      {rows.map(([ok, label, good, bad]) => (
+        <li key={label} className={ok === true ? 'is-ok' : 'is-warn'}>
+          <span aria-hidden="true">{ok === true ? '✓' : '⚠'}</span> <b>{label}</b> · {ok === true ? good : ok === 'partial' ? `même code postal, rue différente (${checks.address})` : bad}
+        </li>
+      ))}
+      {checks.directors?.length > 0 && <li className="is-info">Dirigeants : {checks.directors.slice(0, 4).join(', ')}</li>}
+    </ul>
+  )
+}
+
+function ClaimItem({ claim, onDone }) {
+  const [refusing, setRefusing] = useState(false)
+  const [reason, setReason] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const r = claim.resto
+
+  const act = async (path, body) => {
+    setBusy(true)
+    setError('')
+    try {
+      await api.post(`/admin/claims/${claim._id}/${path}`, body)
+      onDone(claim._id)
+    } catch (err) {
+      setError(errorMessage(err))
+      setBusy(false)
+    }
+  }
+
+  return (
+    <article className="mod">
+      <header>
+        <h3>{r?.name || 'resto supprimé'}</h3>
+        <span className="tag">{date(claim.created_at)}</span>
+      </header>
+      <p className="mod__line">{[r?.location?.street, r?.location?.city].filter(Boolean).join(', ')}</p>
+      <p className="mod__line mod__meta">
+        Demandé par <b>{claim.user?.username}</b> ({claim.user?.mail})
+        {r && !r.verified && ' · fiche non vérifiée'}
+        {claim.owners > 0 && ` · ${claim.owners} compte${claim.owners > 1 ? 's' : ''} déjà rattaché${claim.owners > 1 ? 's' : ''}`}
+      </p>
+      <p className="mod__line">
+        SIRET <b>{formatSiret(claim.siret)}</b> · entreprise déclarée : <b>{claim.company_name}</b>
+      </p>
+      <SireneChecks checks={claim.checks} />
+      {claim.proof?.verified_at ? (
+        <p className="checks is-ok" style={{ padding: '6px 10px', borderRadius: 8 }}>
+          ✓ <b>Contact vérifié par code</b> · {claim.proof.channel === 'email' ? 'e-mail' : 'SMS'} <b>{claim.proof.challenge?.target || claim.proof.masked}</b>
+          {claim.proof.source === 'known' ? ' (connu de l’appli)' : ' (saisi par le demandeur : à confirmer)'}
+          {claim.proof.channel === 'email' && (claim.proof.same_domain ? ' · même domaine que le site du resto' : ' · domaine différent du site du resto')}
+        </p>
+      ) : (
+        <p className="mod__line mod__meta">Aucune preuve par code pour l’instant.</p>
+      )}
+      <p className="mod__line mod__meta">
+        {r && (
+          <>
+            <Link to={`/restos/${r._id}`} target="_blank" rel="noopener noreferrer">Voir la fiche</Link>
+            {' · '}
+          </>
+        )}
+        <a href={`https://annuaire-entreprises.data.gouv.fr/etablissement/${claim.siret}`} target="_blank" rel="noopener noreferrer">Voir sur l’Annuaire des entreprises</a>
+      </p>
+      {refusing ? (
+        <form
+          className="mod__refuse"
+          onSubmit={(e) => {
+            e.preventDefault()
+            act('reject', { reason })
+          }}
+        >
+          <ul className="pills">
+            {CLAIM_REFUSALS.map((p) => (
+              <li key={p}>
+                <button type="button" className="pill" aria-pressed={reason === p} onClick={() => setReason(p)}>
+                  {p}
+                </button>
+              </li>
+            ))}
+          </ul>
+          <input value={reason} onChange={(e) => setReason(e.target.value)} maxLength={300} placeholder="Motif du refus" aria-label="Motif du refus" required minLength={3} />
+          <div className="mod__actions">
+            <button className="btn btn--primary btn--small" disabled={busy || reason.trim().length < 3}>
+              Confirmer le refus
+            </button>
+            <button type="button" className="btn btn--link" onClick={() => setRefusing(false)}>
+              Annuler
+            </button>
+          </div>
+        </form>
+      ) : (
+        <div className="mod__actions">
+          <button type="button" className="btn btn--primary btn--small" disabled={busy || !r} onClick={() => act('approve')}>
+            Accepter et certifier
+          </button>
+          <button type="button" className="btn btn--secondary btn--small" disabled={busy} onClick={() => setRefusing(true)}>
+            Refuser…
+          </button>
+        </div>
+      )}
+      {error && (
+        <p className="alert" role="alert">
+          {error}
+        </p>
+      )}
+    </article>
+  )
+}
+
+function ClaimQueue({ onChange }) {
+  const [state, setState] = useState({ status: 'loading', items: [], total: 0 })
+
+  const load = useCallback(() => {
+    setState((s) => ({ ...s, status: 'loading' }))
+    api
+      .get('/admin/claims', { params: { limit: 20 } })
+      .then((res) => setState({ status: 'ok', items: res.data.items, total: res.data.total }))
+      .catch(() => setState((s) => ({ ...s, status: 'error' })))
+  }, [])
+
+  useEffect(() => {
+    load()
+  }, [load])
+
+  const done = (id) => {
+    setState((s) => ({ ...s, items: s.items.filter((c) => c._id !== id), total: s.total - 1 }))
+    onChange()
+  }
+
+  if (state.status === 'loading' && !state.items.length) return <Loader />
+  if (state.status === 'error')
+    return (
+      <div className="state">
+        <p>Impossible de charger les demandes.</p>
+        <button type="button" className="btn btn--primary" onClick={load}>
+          Réessayer
+        </button>
+      </div>
+    )
+  if (!state.items.length) return <Empty>Aucune demande de rattachement en attente.</Empty>
+  return (
+    <div className="mod__list">
+      {state.items.map((c) => (
+        <ClaimItem key={c._id} claim={c} onDone={done} />
+      ))}
+      {state.total > state.items.length && <p className="side__hint">Il en reste {state.total - state.items.length} après celles-ci.</p>}
+    </div>
+  )
+}
+
+// ---------- litiges d'usurpation ----------
+function DisputeItem({ dispute: d, channels, onDone, onChanged }) {
+  const [channel, setChannel] = useState('email')
+  const [target, setTarget] = useState('')
+  const [note, setNote] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const r = d.resto
+  const ch = d.challenge
+
+  const run = async (call) => {
+    setBusy(true)
+    setError('')
+    try {
+      await call()
+    } catch (err) {
+      setError(errorMessage(err))
+    } finally {
+      setBusy(false)
+    }
+  }
+  const sendCode = (e) => {
+    e.preventDefault()
+    run(async () => {
+      await api.post(`/admin/disputes/${d._id}/verification`, { channel, target: target.trim() })
+      setTarget('')
+      onChanged()
+    })
+  }
+  const resolve = (outcome) =>
+    run(async () => {
+      await api.post(`/admin/disputes/${d._id}/resolve`, { outcome, note })
+      onDone(d._id)
+    })
+
+  return (
+    <article className="mod">
+      <header>
+        <h3>{r?.name || 'resto supprimé'}</h3>
+        <span className="tag">{date(d.created_at)}</span>
+      </header>
+      <p className="mod__line">{[r?.location?.street, r?.location?.city].filter(Boolean).join(', ')}</p>
+      <p className="mod__line mod__meta">
+        Rattaché à : <b>{d.against.map((u) => `${u.username} (${u.mail})`).join(', ') || 'plus personne'}</b>
+        {r?.siret && ` · SIRET de la fiche ${formatSiret(r.siret)}`}
+      </p>
+      <p className="mod__line">
+        Signalé par <b>{d.challenger?.username}</b> ({d.challenger?.mail}) · SIRET <b>{formatSiret(d.siret)}</b>
+        {d.same_siret_as_resto ? ' (identique à la fiche)' : ' (différent de la fiche)'} · entreprise : <b>{d.company_name}</b>
+      </p>
+      <blockquote className="mod__quote">{d.message}</blockquote>
+      <SireneChecks checks={d.checks} />
+      <p className="mod__line mod__meta">
+        {r && <><Link to={`/restos/${r._id}`} target="_blank" rel="noopener noreferrer">Voir la fiche</Link>{' · '}</>}
+        <a href={`https://annuaire-entreprises.data.gouv.fr/etablissement/${d.siret}`} target="_blank" rel="noopener noreferrer">SIRET du signalant</a>
+        {r?.website && <>{' · '}<a href={r.website} target="_blank" rel="noopener noreferrer">Site du resto</a></>}
+        {r?.phone_numbers?.[0] && ` · tél. de la fiche ${r.phone_numbers[0]}`}
+      </p>
+
+      {ch && (
+        <p className={`checks ${d.status === 'verified' ? 'is-ok' : 'is-info'}`} style={{ padding: '6px 10px', borderRadius: 8 }}>
+          Code envoyé à <b>{ch.target}</b> ({ch.channel === 'email' ? 'e-mail' : 'SMS'}).{' '}
+          {d.status === 'verified'
+            ? `✓ Le bon code a été saisi par ${d.verified_role === 'challenger' ? 'le signalant' : 'le compte rattaché'}.`
+            : `En attente de saisie (${ch.attempts} mauvais essai${ch.attempts > 1 ? 's' : ''}).`}
+        </p>
+      )}
+
+      {d.status !== 'verified' && (
+        <form className="mod__refuse" onSubmit={sendCode}>
+          <p className="side__hint">
+            Trouve toi-même un contact fiable du restaurant (appelle le numéro public, consulte son site officiel) : ne reprends pas celui d’une des parties.
+          </p>
+          <div className="form-grid">
+            <select value={channel} onChange={(e) => setChannel(e.target.value)} aria-label="Type de contact">
+              <option value="email">E-mail</option>
+              {channels.sms && <option value="sms">SMS</option>}
+            </select>
+            <input value={target} onChange={(e) => setTarget(e.target.value)} type={channel === 'email' ? 'email' : 'tel'} placeholder={channel === 'email' ? 'contact@restaurant.fr' : '06 12 34 56 78'} aria-label="Contact du restaurant" required />
+          </div>
+          <button className="btn btn--secondary btn--small" disabled={busy || !target.trim()}>
+            {ch ? 'Renvoyer à ce contact' : 'Envoyer un code à ce contact'}
+          </button>
+        </form>
+      )}
+
+      <div className="mod__refuse">
+        <input value={note} onChange={(e) => setNote(e.target.value)} maxLength={300} placeholder="Motif de la décision (visible par les deux parties)" aria-label="Motif de la décision" />
+        <div className="mod__actions">
+          <button type="button" className="btn btn--primary btn--small" disabled={busy || note.trim().length < 3} onClick={() => resolve('transfer')}>
+            Rattacher au signalant
+          </button>
+          <button type="button" className="btn btn--secondary btn--small" disabled={busy || note.trim().length < 3} onClick={() => resolve('keep')}>
+            Garder le compte actuel
+          </button>
+        </div>
+      </div>
+      {error && (
+        <p className="alert" role="alert">
+          {error}
+        </p>
+      )}
+    </article>
+  )
+}
+
+function DisputeQueue({ onChange }) {
+  const [state, setState] = useState({ status: 'loading', items: [], total: 0 })
+  const [channels, setChannels] = useState({ email: true, sms: false })
+
+  const load = useCallback(() => {
+    api
+      .get('/admin/disputes', { params: { limit: 20 } })
+      .then((res) => setState({ status: 'ok', items: res.data.items, total: res.data.total }))
+      .catch(() => setState((s) => ({ ...s, status: 'error' })))
+  }, [])
+
+  useEffect(() => {
+    load()
+    api.get('/claims/channels').then((res) => setChannels(res.data)).catch(() => {})
+  }, [load])
+
+  const done = (id) => {
+    setState((s) => ({ ...s, items: s.items.filter((d) => d._id !== id), total: s.total - 1 }))
+    onChange()
+  }
+
+  if (state.status === 'loading') return <Loader />
+  if (state.status === 'error')
+    return (
+      <div className="state">
+        <p>Impossible de charger les litiges.</p>
+        <button type="button" className="btn btn--primary" onClick={load}>
+          Réessayer
+        </button>
+      </div>
+    )
+  if (!state.items.length) return <Empty>Aucun litige en cours.</Empty>
+  return (
+    <div className="mod__list">
+      {state.items.map((d) => (
+        <DisputeItem key={d._id} dispute={d} channels={channels} onDone={done} onChanged={load} />
+      ))}
+    </div>
+  )
+}
+
 export default function Admin() {
   const { user } = useAuth()
   const [tab, setTab] = useState('pending')
-  const [stats, setStats] = useState({ pending: 0, reports: 0 })
+  const [stats, setStats] = useState({ pending: 0, reports: 0, claims: 0, disputes: 0 })
   const isAdmin = user?.role === 'admin'
 
   const refreshStats = useCallback(() => {
@@ -301,6 +615,8 @@ export default function Admin() {
 
   const tabs = [
     ['pending', 'À vérifier', stats.pending],
+    ['claims', 'Rattachements', stats.claims],
+    ['disputes', 'Litiges', stats.disputes],
     ['reports', 'Signalements', stats.reports],
     ['rejected', 'Refusées', null],
   ]
@@ -316,7 +632,15 @@ export default function Admin() {
           </button>
         ))}
       </div>
-      {tab === 'reports' ? <ReportQueue key="reports" onChange={refreshStats} /> : <RestoQueue key={tab} filter={tab} onChange={refreshStats} />}
+      {tab === 'reports' ? (
+        <ReportQueue key="reports" onChange={refreshStats} />
+      ) : tab === 'claims' ? (
+        <ClaimQueue key="claims" onChange={refreshStats} />
+      ) : tab === 'disputes' ? (
+        <DisputeQueue key="disputes" onChange={refreshStats} />
+      ) : (
+        <RestoQueue key={tab} filter={tab} onChange={refreshStats} />
+      )}
     </section>
   )
 }

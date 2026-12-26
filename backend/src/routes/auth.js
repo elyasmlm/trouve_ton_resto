@@ -22,8 +22,10 @@ router.post('/register', async (req, res, next) => {
       throw httpError(400, 'password must be at least 8 characters');
     }
 
-    // role is never taken from the request: everybody starts as a plain user
-    const user = await User.create({ username, mail, password });
+    // seuls « user » et « restaurateur » peuvent se choisir à l'inscription ; admin et premium ne viennent jamais de la requête.
+    // Un restaurateur n'a aucun droit sur un resto tant qu'un admin n'a pas validé son rattachement (routes/claims.js).
+    const role = req.body.role === 'restaurateur' ? 'restaurateur' : 'user';
+    const user = await User.create({ username, mail, password, role });
     await ensureDefaultLists(user._id).catch(() => {}); // sinon créées au premier accès à /api/lists
     res.status(201).json({ token: signToken(user), user });
   } catch (err) {
