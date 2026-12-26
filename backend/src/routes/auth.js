@@ -3,13 +3,27 @@ const User = require('../models/User');
 const { httpError, requireAuth } = require('../middleware/auth');
 const { signToken } = require('../services/tokens');
 const { ensureDefaultLists } = require('../services/lists');
+const { createLimiter, perIp, tooMany } = require('../middleware/rateLimit');
+const { available } = require('../services/messaging');
+const { sendResetCode, resetPassword } = require('../services/passwordReset');
 
 const router = express.Router();
 
 const MAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
+const MINUTE = 60 * 1000;
+// Connexion : seuls les échecs comptent, par adresse IP et compte visé, puis par adresse IP tous comptes confondus.
+// Pas de blocage par compte seul : n'importe qui pourrait alors empêcher quelqu'un de se connecter.
+const loginByAccount = createLimiter({ max: 5, windowMs: 15 * MINUTE });
+const loginByIp = createLimiter({ max: 30, windowMs: 15 * MINUTE });
+const limiters = {
+  register: createLimiter({ max: 20, windowMs: 60 * MINUTE }),
+  forgot: createLimiter({ max: 10, windowMs: 60 * MINUTE }),
+  reset: createLimiter({ max: 20, windowMs: 15 * MINUTE }),
+};
+const pendingSends = new Set(); // envois de codes en cours, attendus par les tests
 
-router.post('/register', async (req, res, next) => {
+router.post('/register', perIp(limiters.register), async (req, res, next) => {
   try {
     const { username, mail, password } = req.body || {};
     if (typeof username !== 'string' || username.trim().length < 3) {
@@ -40,11 +54,46 @@ router.post('/login', async (req, res, next) => {
     if (typeof mail !== 'string' || typeof password !== 'string') {
       throw httpError(400, 'mail and password are required');
     }
-    const user = await User.findOne({ mail: mail.trim().toLowerCase() }).select('+password');
+    const address = mail.trim().toLowerCase();
+    // la tentative est comptée avant de vérifier le mot de passe : des requêtes simultanées ne passent pas la limite
+    const account = `${req.ip} ${address}`;
+    const waitIp = loginByIp.take(req.ip);
+    if (waitIp) throw tooMany(res, waitIp);
+    const waitAccount = loginByAccount.take(account);
+    if (waitAccount) throw tooMany(res, waitAccount);
+    const user = await User.findOne({ mail: address }).select('+password');
     if (!user || !(await user.checkPassword(password))) {
       throw httpError(401, 'Invalid credentials');
     }
+    loginByAccount.reset(account);
+    loginByIp.giveBack(req.ip);
     res.json({ token: signToken(user), user });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// Mot de passe oublié : la réponse est la même que l'adresse ait un compte ou non, et l'envoi se fait après (même durée)
+router.post('/forgot-password', perIp(limiters.forgot), (req, res, next) => {
+  const mail = typeof req.body?.mail === 'string' ? req.body.mail.trim().toLowerCase() : '';
+  if (!MAIL_RE.test(mail)) return next(httpError(400, 'mail is invalid'));
+  if (!available().email) return next(httpError(503, 'Sending by e-mail is not configured'));
+  const send = sendResetCode(mail)
+    .catch((err) => console.warn('Reset code not sent:', err.message))
+    .finally(() => pendingSends.delete(send));
+  pendingSends.add(send);
+  res.status(204).end();
+});
+
+router.post('/reset-password', perIp(limiters.reset), async (req, res, next) => {
+  try {
+    const { mail, code, password } = req.body || {};
+    if (typeof mail !== 'string' || typeof code !== 'string') throw httpError(400, 'mail and code are required');
+    if (typeof password !== 'string' || password.length < 8) throw httpError(400, 'password must be at least 8 characters');
+    const address = mail.trim().toLowerCase();
+    if (!(await resetPassword(address, code.replace(/\s/g, ''), password))) throw httpError(400, 'Invalid or expired code');
+    loginByAccount.reset(`${req.ip} ${address}`);
+    res.status(204).end();
   } catch (err) {
     next(err);
   }
@@ -59,5 +108,9 @@ router.post('/logout-all', requireAuth, async (req, res, next) => {
     next(err);
   }
 });
+
+// pour les tests
+router.resetLimits = () => [loginByAccount, loginByIp, ...Object.values(limiters)].forEach((l) => l.clear());
+router.sendsSettled = () => Promise.all(pendingSends);
 
 module.exports = router;

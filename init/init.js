@@ -291,6 +291,21 @@ db.challenges.createIndex({ target: 1, created_at: -1 });
 db.challenges.createIndex({ created_by: 1, created_at: -1 });
 db.challenges.createIndex({ created_at: 1 }, { expireAfterSeconds: 2592000 });
 
+//PASSWORD_RESETS : code de réinitialisation du mot de passe (un par compte), supprimé au bout d'un jour
+ensureCollection("password_resets", {
+  bsonType: "object",
+  required: ["user"],
+  properties: {
+    user: { bsonType: "objectId" },
+    code_hash: { bsonType: "string" },
+    expires_at: { bsonType: "date" },
+    attempts: { bsonType: NUM },
+    sent_at: { bsonType: "array", items: { bsonType: "date" } }
+  }
+});
+db.password_resets.createIndex({ user: 1 }, { unique: true });
+db.password_resets.createIndex({ updated_at: 1 }, { expireAfterSeconds: 86400 });
+
 //DISPUTES : un restaurateur conteste le rattachement d'un resto à un autre compte (usurpation), départagé par un admin
 ensureCollection("disputes", {
   bsonType: "object",

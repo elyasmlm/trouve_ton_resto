@@ -52,6 +52,9 @@ export default function Login() {
             />
           </div>
           <PasswordField autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
+          <p className="auth__forgot">
+            <Link to="/mot-de-passe-oublie" state={{ mail }}>Mot de passe oublié ?</Link>
+          </p>
           {error && (
             <p className="alert" role="alert">
               {error}
