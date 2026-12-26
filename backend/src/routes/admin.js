@@ -62,6 +62,7 @@ async function moderate(req, res, next, update) {
       if (resto.verified) await notify(resto.added_by, 'resto_verified', `Ta fiche « ${resto.name} » a été validée, elle est visible par tous.`, { resto: resto._id });
       else if (resto.status === 'rejected') await notify(resto.added_by, 'resto_rejected', `Ta fiche « ${resto.name} » a été refusée : ${resto.rejection_reason}`, { resto: resto._id });
     }
+    res.locals.progressFor = [resto.added_by];
     res.json({ resto });
   } catch (err) {
     next(err);
@@ -119,6 +120,7 @@ router.post('/claims/:id/approve', async (req, res, next) => {
     Object.assign(claim, { status: 'approved', resolved_by: req.user._id, resolved_at: new Date() });
     await claim.save();
     await notify(claim.user, 'claim_approved', `Tu es maintenant rattaché à « ${resto.name} » : tu peux modifier la fiche et répondre aux avis.`, { resto: resto._id });
+    res.locals.progressFor = [claim.user];
     res.json({ claim });
   } catch (err) {
     next(err);
@@ -306,6 +308,7 @@ router.post('/reports/:id/resolve', async (req, res, next) => {
       if (author) await notify(author, 'content_removed', `${what} a été retiré(e) suite à un signalement.`, { resto: report.resto });
     }
 
+    res.locals.progressFor = [report.reporter];
     const { modifiedCount } = await Report.updateMany(
       { type: report.type, target: report.target, status: 'open' },
       { $set: { status: 'resolved', resolution: action === 'remove' ? 'removed' : 'dismissed', resolved_by: req.user._id, resolved_at: new Date() } }

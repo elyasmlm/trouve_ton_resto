@@ -100,7 +100,7 @@ describe('notification triggers', () => {
     const resto = await Resto.create({ name: 'Chez Bob', location: address, added_by: bob.id });
     await request(app).post(`/api/admin/restos/${resto._id}/verify`).set(as(root)).expect(200);
     await request(app).post(`/api/admin/restos/${resto._id}/reject`).set(as(root)).send({ reason: 'Doublon' }).expect(200);
-    const items = (await mine(bob)).items;
+    const items = (await mine(bob)).items.filter((n) => n.type !== 'new_badge'); // la validation débloque aussi un badge
     expect(items.map((n) => n.type)).toEqual(['resto_rejected', 'resto_verified']);
     expect(items[0].message).toContain('Doublon');
     expect(await Notification.countDocuments({ user: root.id })).toBe(0);
@@ -132,6 +132,6 @@ describe('notification triggers', () => {
     expect(items).toHaveLength(1);
     expect(items[0]).toMatchObject({ type: 'new_review' });
     expect(items[0].message).toContain('bob');
-    expect(await Notification.countDocuments({ user: bob.id })).toBe(0);
+    expect(await Notification.countDocuments({ user: bob.id, type: { $ne: 'new_badge' } })).toBe(0); // son avis débloque un badge
   });
 });

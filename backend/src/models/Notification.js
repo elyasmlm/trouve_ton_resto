@@ -1,6 +1,6 @@
 const mongoose = require('mongoose');
 
-const TYPES = ['list_invite', 'resto_verified', 'resto_rejected', 'content_removed', 'new_review', 'review_reply', 'claim_request', 'claim_approved', 'claim_rejected', 'dispute_report', 'dispute_opened', 'dispute_verification', 'dispute_verified', 'dispute_resolved'];
+const TYPES = ['list_invite', 'resto_verified', 'resto_rejected', 'content_removed', 'new_review', 'review_reply', 'claim_request', 'claim_approved', 'claim_rejected', 'dispute_report', 'dispute_opened', 'dispute_verification', 'dispute_verified', 'dispute_resolved', 'new_badge'];
 
 // Notification affichée dans la cloche d'un utilisateur ; créée par services/notifications.js
 const notificationSchema = new mongoose.Schema(

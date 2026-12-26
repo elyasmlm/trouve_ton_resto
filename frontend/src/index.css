@@ -797,3 +797,16 @@ p.checks.is-ok { background: #e6f5ec; color: #1f6b3d; }
   text-align: right;
   font-size: 0.9rem;
 }
+
+/* ---------- Badges ---------- */
+.stats--link { color: inherit; text-decoration: none; }
+.xpbar { display: block; width: 100%; height: 10px; accent-color: var(--gold); }
+.level { text-align: center; }
+.badges { list-style: none; padding: 0; margin: 12px 0 28px; display: grid; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); }
+.medal { background: var(--cream); border: 1px solid var(--line); border-top: 5px solid var(--taupe); border-radius: var(--radius-sm); padding: 14px; box-shadow: var(--shadow-sm); display: grid; gap: 6px; align-content: start; }
+.medal--locked { opacity: 0.6; box-shadow: none; }
+.medal--bronze:not(.medal--locked) { border-top-color: #b7743f; }
+.medal--silver:not(.medal--locked) { border-top-color: #8d97a5; }
+.medal--gold:not(.medal--locked) { border-top-color: var(--gold); }
+.medal p { color: var(--ink-soft); font-size: 0.9rem; }
+.medal small { color: var(--ink-soft); }
