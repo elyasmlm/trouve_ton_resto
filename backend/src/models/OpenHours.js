@@ -1,4 +1,6 @@
 const mongoose = require('mongoose');
+const { openIndex } = require('../utils/openHours');
+require('./Resto'); // mis à jour après chaque enregistrement d'horaires
 
 const HHMM = /^([01][0-9]|2[0-3]):[0-5][0-9]$/;
 
@@ -38,5 +40,10 @@ const openHoursSchema = new mongoose.Schema(
   },
   { collection: 'open_hours' }
 );
+
+// Le resto garde une copie des horaires sous une forme filtrable (« ouvert maintenant » sur tout le catalogue)
+openHoursSchema.post('save', async function updateResto() {
+  await mongoose.model('Resto').updateOne({ _id: this.resto }, { $set: { open_index: openIndex(this) } }, { timestamps: false });
+});
 
 module.exports = mongoose.model('OpenHours', openHoursSchema);

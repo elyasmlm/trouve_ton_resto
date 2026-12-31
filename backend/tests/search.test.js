@@ -6,6 +6,7 @@ process.env.JWT_SECRET = 'test-secret';
 const app = require('../src/app');
 const Resto = require('../src/models/Resto');
 const Cuisine = require('../src/models/Cuisine');
+const OpenHours = require('../src/models/OpenHours');
 
 let mongod;
 const address = (city, zip = '75000') => ({ street: '1 rue Test', city, state: 'IDF', zip });
@@ -60,7 +61,7 @@ describe('free-text search', () => {
   });
 
   it('never treats the text as a regular expression', async () => {
-    for (const q of ['.*', '(', '[a-z]', '\\']) {
+    for (const q of ['.*', '(', '[x]+', '\\']) {
       const res = await get(`q=${encodeURIComponent(q)}`);
       expect(res.status).toBe(200);
       expect(res.body.total).toBe(0);
@@ -73,6 +74,70 @@ describe('free-text search', () => {
     await resto.save();
     expect(names(await get('q=eclair'))).toEqual(['Ramen Éclair']);
     expect(names(await get('q=zen'))).toEqual([]);
+  });
+});
+
+describe('searching like you talk', () => {
+  const ask = (q, extra = '') => get(`q=${encodeURIComponent(q)}${extra}`);
+
+  it('ignores filler words and turns wishes into filters', async () => {
+    const res = await ask('une pizzeria pas chère à Paris');
+    expect(names(res)).toEqual(['Pizzeria Napoli']);
+    expect(res.body.understood).toEqual(['pas cher']);
+    expect(names(await ask('café pas cher'))).toEqual([]); // le Café de Flore est à €€€
+  });
+
+  it('fixes typos and says so', async () => {
+    const res = await ask('pizzza');
+    expect(names(res)).toEqual(['Pizzeria Napoli']);
+    expect(res.body.corrected).toEqual([{ from: 'pizzza', to: 'pizza' }]);
+  });
+
+  it('drops a word nobody uses rather than showing nothing, but not when it is the only one', async () => {
+    const res = await ask('bouchon romantique');
+    expect(names(res)).toEqual(['Chez Léon']);
+    expect(res.body.ignored).toEqual(['romantique']);
+    expect((await ask('romantique')).body.total).toBe(0);
+  });
+
+  it('finds a district', async () => {
+    expect(names(await ask('paris 11e'))).toEqual(['Pizzeria Napoli']);
+  });
+
+  it('puts the resto whose name is typed first', async () => {
+    expect((await ask('chez léon', '&sort=for_you')).body.items[0].name).toBe('Chez Léon');
+  });
+
+  it('knows what is open at a given moment, over the whole catalogue', async () => {
+    const resto = await Resto.findOne({ name: 'Pizzeria Napoli' });
+    const always = [{ open: '00:00', close: '00:00' }];
+    await OpenHours.create({ resto: resto._id, timezone: 'Europe/Paris', weekly: Object.fromEntries(['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'].map((d) => [d, always])) });
+    expect(names(await ask('pizza ouverte ce soir'))).toEqual(['Pizzeria Napoli']);
+    expect(names(await get('open=now'))).toEqual(['Pizzeria Napoli']);
+    expect(names(await ask('sushi ouvert ce soir'))).toEqual([]);
+    const hours = await OpenHours.findOne({ resto: resto._id });
+    hours.temporaryClosures = { from: '2000-01-01', to: '2999-01-01' };
+    await hours.save();
+    expect(names(await get('open=now'))).toEqual([]);
+  });
+
+  it('never leaks the internal search fields', async () => {
+    const [item] = (await get('limit=1')).body.items;
+    expect(item).not.toHaveProperty('search_words');
+    expect(item).not.toHaveProperty('open_index');
+    expect((await request(app).get(`/api/restos/${item._id}`)).body.resto).not.toHaveProperty('search_words');
+  });
+});
+
+describe('crowded map', () => {
+  it('groups close restos, and keeps lonely ones as points', async () => {
+    const crowd = await Resto.create(Array.from({ length: 160 }, (_, i) => ({ name: `Foule ${i}`, location: address('Nice', '06000'), geo: { coordinates: [7.26 + (i % 10) / 1000, 43.7] }, vegan: true })));
+    const alone = await Resto.create({ name: 'Isolé', location: address('Nice', '06000'), geo: { coordinates: [7.9, 43.7] }, vegan: true });
+    const { body } = await get('view=map&zoom=10&bbox=7,43,8,44');
+    expect(body.total).toBe(161);
+    expect(body.clusters.reduce((n, c) => n + c.count, 0)).toBe(160);
+    expect(body.items.map((r) => r.name)).toEqual(['Isolé']);
+    await Resto.deleteMany({ _id: { $in: [...crowd, alone].map((r) => r._id) } });
   });
 });
 

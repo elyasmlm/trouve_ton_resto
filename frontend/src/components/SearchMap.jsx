@@ -9,14 +9,35 @@ import { useLists } from '../lists/useLists.js'
 import { apiParams } from '../utils/searchParams.js'
 import { distance, fmt, mapsUrl } from '../utils/resto.js'
 import { ListPlusIcon, MapIcon } from './Icons.jsx'
+import SearchHints from './SearchHints.jsx'
 
 // Fond de carte OpenStreetMap (usage modéré). Pour un fort trafic, mettre son propre fournisseur dans VITE_TILE_URL.
 const TILE_URL = import.meta.env.VITE_TILE_URL || 'https://tile.openstreetmap.org/{z}/{x}/{y}.png'
 const FRANCE = [46.6, 2.4]
-const MIN_ZOOM_FETCH = 9
 
+// cadrage de départ : l'outre-mer ne doit pas faire dézoomer sur le monde entier
+const inFrance = ([lat, lng]) => lat > 41 && lat < 52 && lng > -6 && lng < 11
 const pin = (cls) => L.divIcon({ className: 'pin-wrap', html: `<span class="pin ${cls}"></span>`, iconSize: [30, 36], iconAnchor: [15, 34] })
 const ICONS = { normal: pin(''), selected: pin('pin--on'), sponsored: pin('pin--sponso'), sponsoredOn: pin('pin--sponso pin--on') }
+
+const clusterIcon = (count) => {
+  const size = count < 10 ? 34 : count < 100 ? 42 : count < 1000 ? 50 : 58
+  return L.divIcon({ className: 'cluster-wrap', html: `<span class="cluster">${count < 1000 ? count : `${Math.round(count / 100) / 10} k`.replace('.', ',')}</span>`, iconSize: [size, size] })
+}
+
+function Clusters({ clusters }) {
+  const map = useMap()
+  return clusters.map((c) => (
+    <Marker
+      key={`${c.lng},${c.lat},${c.count}`}
+      position={[c.lat, c.lng]}
+      icon={clusterIcon(c.count)}
+      title={`${c.count} restos : zoomer`}
+      keyboard
+      eventHandlers={{ click: () => map.flyTo([c.lat, c.lng], Math.min(map.getZoom() + 2, 18), { duration: 0.4 }) }}
+    />
+  ))
+}
 
 // Recharge les restos de la zone visible quand la carte s'arrête de bouger (ou quand les filtres changent)
 function Loader({ filters, coords, onData, onState }) {
@@ -26,23 +47,20 @@ function Loader({ filters, coords, onData, onState }) {
 
   const load = useCallback(() => {
     const id = ++request.current
-    const zoomedOut = map.getZoom() < MIN_ZOOM_FETCH
-    if (zoomedOut && !first.current) {
-      onState('far')
-      return
-    }
     const b = map.getBounds()
-    const bbox = zoomedOut ? {} : { bbox: [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()].map((n) => n.toFixed(5)).join(',') }
+    const clamp = (n, max) => Math.max(-max, Math.min(max, n))
+    // à la première ouverture sans position, on cherche partout pour cadrer les résultats
+    const bbox = first.current && !coords ? {} : { bbox: [clamp(b.getWest(), 180), clamp(b.getSouth(), 85), clamp(b.getEast(), 180), clamp(b.getNorth(), 85)].map((n) => n.toFixed(5)).join(',') }
     onState('loading')
     api
-      .get('/restos', { params: { ...apiParams(filters, coords), ...bbox, view: 'map' } })
+      .get('/restos', { params: { ...apiParams(filters, coords), ...bbox, view: 'map', zoom: map.getZoom() } })
       .then(({ data }) => {
         if (id !== request.current) return
         onData(data)
         onState('ok')
         // première ouverture sans position : on cadre les résultats
-        if (first.current && !coords && data.items.length) {
-          const pts = data.items.filter((r) => r.geo).map((r) => [r.geo.coordinates[1], r.geo.coordinates[0]])
+        if (first.current && !coords && data.total) {
+          const pts = [...data.items.filter((r) => r.geo).map((r) => [r.geo.coordinates[1], r.geo.coordinates[0]]), ...(data.clusters || []).map((c) => [c.lat, c.lng])].filter(inFrance)
           if (pts.length) map.fitBounds(pts, { padding: [40, 40], maxZoom: 14 })
         }
         first.current = false
@@ -120,7 +138,7 @@ function Preview({ resto: r, cuisineNames, onClose }) {
   )
 }
 
-export default function SearchMap({ filters, coords, cuisineNames, onStatus }) {
+export default function SearchMap({ filters, coords, cuisineNames, onStatus, onLocate }) {
   const [data, setData] = useState({ items: [], total: 0 })
   const [state, setState] = useState('loading')
   const [selected, setSelected] = useState(null)
@@ -130,13 +148,11 @@ export default function SearchMap({ filters, coords, cuisineNames, onStatus }) {
   const current = points.find((r) => r._id === selected)
 
   const status =
-    state === 'far'
-      ? 'Zoome pour voir les restos de la zone.'
-      : state === 'error'
+    state === 'error'
         ? 'La carte n’a pas pu charger les restos.'
         : state === 'loading'
           ? 'Chargement…'
-          : data.total > data.items.length
+          : !data.clusters && data.total > data.items.length
             ? `${data.items.length} restos affichés sur ${data.total} : zoome pour tout voir.`
             : `${data.total} resto${data.total > 1 ? 's' : ''} dans cette zone`
 
@@ -144,6 +160,7 @@ export default function SearchMap({ filters, coords, cuisineNames, onStatus }) {
 
   return (
     <div className="searchmap">
+      <SearchHints meta={data} hasPosition={!!coords} onLocate={onLocate} />
       <MapContainer center={coords ? [coords.lat, coords.lng] : FRANCE} zoom={coords ? 13 : 6} minZoom={4} scrollWheelZoom zoomControl={false} className="searchmap__map" attributionControl>
         <ZoomControl position="bottomright" />
         <Deselect onClear={() => setSelected(null)} />
@@ -151,6 +168,7 @@ export default function SearchMap({ filters, coords, cuisineNames, onStatus }) {
         <Loader filters={filters} coords={coords} onData={onData} onState={onState} />
         <Recenter coords={coords} />
         {coords && <CircleMarker center={[coords.lat, coords.lng]} radius={8} pathOptions={{ color: '#fff', weight: 3, fillColor: '#2b6cb0', fillOpacity: 1 }} interactive={false} />}
+        <Clusters clusters={data.clusters || []} />
         {points.map((r) => (
           <Marker
             key={r._id}

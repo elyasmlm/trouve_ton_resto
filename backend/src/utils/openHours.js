@@ -58,4 +58,41 @@ function isOpenAt(hours, date = new Date()) {
   return false;
 }
 
-module.exports = { isOpenAt };
+const WEEK = 7 * 1440;
+const WEEKDAYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
+
+/**
+ * Horaires sous une forme que la base sait filtrer : des intervalles [s, e[ en minutes depuis lundi 0 h (heure du resto).
+ * Un créneau qui déborde de dimanche sur lundi est coupé en deux.
+ */
+function openIndex(hours) {
+  const slots = [];
+  WEEKDAYS.forEach((day, i) => {
+    for (const slot of hours?.weekly?.[day] || []) {
+      const s = i * 1440 + toMinutes(slot.open);
+      let e = i * 1440 + toMinutes(slot.close);
+      if (e <= s) e += 1440;
+      slots.push({ s, e: Math.min(e, WEEK) });
+      if (e > WEEK) slots.push({ s: 0, e: e - WEEK });
+    }
+  });
+  const closure = [].concat(hours?.temporaryClosures || [])[0] || {};
+  return { tz: hours?.timezone || 'UTC', slots, ...(closure.from && closure.to && { closed_from: closure.from, closed_to: closure.to }) };
+}
+
+/** Condition MongoDB équivalente à isOpenAt(), pour les fuseaux donnés. */
+function openFilter(date, timezones) {
+  return {
+    $or: timezones.map((tz) => {
+      const p = localParts(date, tz);
+      const minute = ((p.day + 6) % 7) * 1440 + p.minutes;
+      return {
+        'open_index.tz': tz,
+        'open_index.slots': { $elemMatch: { s: { $lte: minute }, e: { $gt: minute } } },
+        $nor: [{ 'open_index.closed_from': { $lte: p.dateStr }, 'open_index.closed_to': { $gte: p.dateStr } }],
+      };
+    }),
+  };
+}
+
+module.exports = { isOpenAt, openIndex, openFilter };

@@ -18,7 +18,8 @@ const { pageParams, pageResult } = require('../utils/pagination');
 const router = express.Router();
 router.use(requireAuth, requireRole('admin'));
 
-const PENDING = { verified: false, status: { $ne: 'rejected' } };
+// Les fiches importées de données ouvertes n'encombrent pas la file : elles s'affichent « à confirmer » et se corrigent par signalement
+const PENDING = { verified: false, status: { $ne: 'rejected' }, 'source.id': { $exists: false } };
 const validId = (id) => mongoose.isValidObjectId(id);
 
 router.get('/stats', async (req, res, next) => {

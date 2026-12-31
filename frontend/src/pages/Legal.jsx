@@ -31,7 +31,7 @@ export function MentionsLegales() {
       </p>
       <h2>Données et crédits</h2>
       <p>
-        Cartes et recherche d’adresses : © les contributeurs d’OpenStreetMap. Une partie des informations sur les restaurants provient d’Overture Maps. Les vérifications de SIRET
+        Cartes, recherche d’adresses et une partie des fiches : © les contributeurs d’OpenStreetMap (licence ODbL). Adresses complétées avec la Base Adresse Nationale (Licence Ouverte 2.0). Une partie des informations sur les restaurants provient d’Overture Maps. Les vérifications de SIRET
         utilisent l’API Recherche d’entreprises de l’État.
       </p>
     </Page>
