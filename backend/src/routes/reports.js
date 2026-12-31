@@ -1,6 +1,8 @@
 const express = require('express');
 const mongoose = require('mongoose');
 const Report = require('../models/Report');
+const Group = require('../models/Group');
+const Message = require('../models/Message');
 const Resto = require('../models/Resto');
 const Photo = require('../models/Photo');
 const Review = require('../models/Review');
@@ -18,7 +20,7 @@ async function restoOf(type, target) {
   return doc ? doc.resto : null;
 }
 
-// POST /api/reports { type: 'resto' | 'photo' | 'review' | 'user', target, reason, details? }
+// POST /api/reports { type: 'resto' | 'photo' | 'review' | 'user' | 'message', target, reason, details? }
 router.post('/', requireAuth, async (req, res, next) => {
   try {
     const { type, target, reason, details } = req.body || {};
@@ -27,8 +29,11 @@ router.post('/', requireAuth, async (req, res, next) => {
     if (!mongoose.isValidObjectId(target)) throw httpError(400, 'target must be a valid id');
     if (details !== undefined && (typeof details !== 'string' || details.length > 500)) throw httpError(400, 'details must be at most 500 characters');
 
-    const resto = type === 'user' ? undefined : await restoOf(type, target);
-    if (type === 'user' ? !(await User.exists({ _id: target })) : !resto) throw httpError(404, 'Content not found');
+    // un message de groupe ne peut être signalé que par un membre du groupe
+    const message = type === 'message' && (await Message.findOne({ _id: target, user: { $exists: true } }).select('group').lean());
+    const known = type === 'user' ? await User.exists({ _id: target }) : type === 'message' ? message && (await Group.exists({ _id: message.group, 'members.user': req.user._id })) : true;
+    const resto = ['user', 'message'].includes(type) ? undefined : await restoOf(type, target);
+    if (!known || (!resto && !['user', 'message'].includes(type))) throw httpError(404, 'Content not found');
 
     const since = new Date(Date.now() - 24 * 3600 * 1000);
     if ((await Report.countDocuments({ reporter: req.user._id, created_at: { $gte: since } })) >= MAX_REPORTS_PER_DAY) {

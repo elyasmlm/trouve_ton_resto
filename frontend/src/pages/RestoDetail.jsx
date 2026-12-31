@@ -15,6 +15,7 @@ import { memberPath } from '../utils/members.js'
 import { canEditResto, fmt, isVideo, mapsUrl, safeWebsite } from '../utils/resto.js'
 import { usePageTitle } from '../hooks/usePageTitle.js'
 import LogSheet from '../components/LogSheet.jsx'
+import ProposeSheet from '../components/ProposeSheet.jsx'
 import ShareButton from '../components/ShareButton.jsx'
 import NotFound from './NotFound.jsx'
 
@@ -41,6 +42,7 @@ export default function RestoDetail() {
   const location = useLocation()
   const [state, setState] = useState({ status: 'loading', resto: null })
   const [photos, setPhotos] = useState([])
+  const [proposing, setProposing] = useState(false)
   const [notice, setNotice] = useState('')
   const [log, setLog] = useState(null) // fenêtre « J'y ai mangé » : { canReview }
   const [logged, setLogged] = useState(0) // change après un avis publié depuis le journal, pour recharger les avis
@@ -130,6 +132,11 @@ export default function RestoDetail() {
             J’y ai mangé
           </button>
         )}
+        {user && (
+          <button type="button" className="btn btn--secondary btn--small" onClick={() => setProposing(true)}>
+            Proposer à un groupe
+          </button>
+        )}
         <ShareButton path={`/restos/${r._id}`} title={r.name} text={`${r.name}, ${r.location.city}`} />
         {canEdit && (
           <Link to={`/restos/${r._id}/modifier`} className="btn btn--secondary btn--small">
@@ -196,6 +203,7 @@ export default function RestoDetail() {
         <OpeningHours hours={r.open_hours} />
       </div>
       <ReviewsSection key={logged} resto={r} onChange={loadResto} />
+      {proposing && <ProposeSheet resto={r} onClose={() => setProposing(false)} />}
       {log && (
         <LogSheet
           resto={r}

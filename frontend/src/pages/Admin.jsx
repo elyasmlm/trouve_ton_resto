@@ -186,7 +186,7 @@ function ReportItem({ item, onDone }) {
     <article className="mod">
       <header>
         <h3>
-          {TYPE_LABEL[item.type]} · {item.type === 'user' ? item.content?.username || 'compte supprimé' : item.resto?.name || 'resto supprimé'}
+          {TYPE_LABEL[item.type]} · {item.type === 'message' ? item.content?.user?.username || 'message supprimé' : item.type === 'user' ? item.content?.username || 'compte supprimé' : item.resto?.name || 'resto supprimé'}
         </h3>
         <span className="tag">
           {item.count} signalement{item.count > 1 ? 's' : ''}
@@ -211,6 +211,7 @@ function ReportItem({ item, onDone }) {
       {item.type === 'user' && [c?.profile?.style?.avatar, c?.profile?.style?.banner].filter((i) => i?.thumb).map((i) => (
         <span className="mod__preview" key={i.thumb}><img src={i.thumb} alt="Image du profil signalé" /></span>
       ))}
+      {item.type === 'message' && c && <blockquote className="mod__quote">{c.text}</blockquote>}
       {item.type === 'user' && c && (
         <blockquote className="mod__quote">{[c.profile?.bio, c.profile?.city, ...(c.profile?.links || [])].filter(Boolean).join(' · ') || <i>(profil vide)</i>}</blockquote>
       )}

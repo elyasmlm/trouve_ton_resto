@@ -20,7 +20,7 @@ function ago(date) {
 const ADMIN_TYPES = ['suggestion_review', 'claim_request', 'dispute_report', 'dispute_verified']
 const MINE_TYPES = ['suggestion_new', 'dispute_opened', 'dispute_verification']
 const target = (n) =>
-  n.type === 'new_follower' && n.data?.username ? memberPath(n.data.username) : n.type === 'new_badge' ? '/badges' : ADMIN_TYPES.includes(n.type) ? '/admin' : MINE_TYPES.includes(n.type) ? '/mes-restos' : n.data?.list ? `/listes/${n.data.list}` : n.data?.resto ? `/restos/${n.data.resto}` : null
+  n.type === 'new_follower' && n.data?.username ? memberPath(n.data.username) : n.type === 'new_badge' ? '/badges' : ADMIN_TYPES.includes(n.type) ? '/admin' : MINE_TYPES.includes(n.type) ? '/mes-restos' : n.data?.group ? `/groupes/${n.data.group}` : n.data?.list ? `/listes/${n.data.list}` : n.data?.resto ? `/restos/${n.data.resto}` : null
 
 export default function Notifications() {
   const { setUnread, refresh } = useNotifications()

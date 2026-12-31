@@ -64,6 +64,12 @@ Après une mise à jour du code de recherche : `npm run backfill:search`.
 
 Chaque membre a une page publique (`/membres/<pseudo>`) : présentation, 4 restos préférés, avis, listes publiques. Son **journal** (un repas par ligne, plusieurs passages possibles) n'est vu par défaut que de ses **amis**, c'est-à-dire des membres qu'il suit et qui le suivent ; les personnes avec qui il a mangé ne sont montrées qu'à lui. Voir `services/members.js`.
 
+## Groupes de graille
+
+Un groupe réunit des amis pour décider où manger : sorties avec propositions et votes (oui 2 points, pourquoi pas 1, non -2, tirage au sort à égalité), et discussion. On y entre par un lien d'invitation, renouvelable, ou en étant ajouté par un ami. Tout y est privé ; un message signalé est montré à la modération.
+
+Les nouveautés arrivent en direct par Server-Sent Events (`services/live.js`). Les connexions sont gardées en mémoire : avec plusieurs processus backend, il faudra un relais entre eux.
+
 ## Personnalisation et premium
 
 Les choix possibles et ce qui est réservé au premium sont dans `backend/src/utils/style.js` et `frontend/src/utils/style.js` (mêmes noms des deux côtés). Un compte est premium quand son `role` est `premium` ; rien ne se vend encore. Quand un compte ne l'est plus, ses choix premium sont cachés, pas effacés. Le premium ne change jamais l'ordre des avis, le poids des notes ni les informations d'un resto.
