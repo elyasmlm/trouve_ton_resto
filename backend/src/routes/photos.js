@@ -2,7 +2,7 @@ const express = require('express');
 const mongoose = require('mongoose');
 const Photo = require('../models/Photo');
 const loadResto = require('../middleware/loadResto');
-const { requireAuth, httpError } = require('../middleware/auth');
+const { requireAuth, requireVerifiedMail, httpError } = require('../middleware/auth');
 const { pageParams, pageResult } = require('../utils/pagination');
 const { uploadFiles } = require('../middleware/upload');
 const { saveImage, removeImageFiles } = require('../services/images');
@@ -27,7 +27,7 @@ router.get('/', loadResto, async (req, res, next) => {
 
 // Envoi de photos : multipart/form-data, champ « files » (6 maximum), champ texte « caption » facultatif.
 // Un admin peut aussi donner un lien externe (JSON { url }) ; les autres doivent envoyer un fichier.
-router.post('/', requireAuth, loadResto, uploadFiles, async (req, res, next) => {
+router.post('/', requireAuth, requireVerifiedMail, loadResto, uploadFiles, async (req, res, next) => {
   const saved = [];
   try {
     const caption = req.body?.caption;

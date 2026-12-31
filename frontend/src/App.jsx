@@ -1,28 +1,34 @@
+import { lazy } from 'react'
 import { Route, Routes } from 'react-router-dom'
 import Layout from './components/Layout.jsx'
 import RequireAuth from './auth/RequireAuth.jsx'
 import Home from './pages/Home.jsx'
 import Login from './pages/Login.jsx'
-import DeleteAccount from './pages/DeleteAccount.jsx'
-import { Conditions, Confidentialite, MentionsLegales } from './pages/Legal.jsx'
-import RestoStats from './pages/RestoStats.jsx'
-import Badges from './pages/Badges.jsx'
-import ForgotPassword from './pages/ForgotPassword.jsx'
-import Register from './pages/Register.jsx'
-import Account from './pages/Account.jsx'
-import Preferences from './pages/Preferences.jsx'
-import Lists from './pages/Lists.jsx'
-import ListDetail from './pages/ListDetail.jsx'
-import AddResto from './pages/AddResto.jsx'
-import Admin from './pages/Admin.jsx'
-import EditResto from './pages/EditResto.jsx'
-import MesRestos from './pages/MesRestos.jsx'
-import ReportUsurpation from './pages/ReportUsurpation.jsx'
-import ProfileEdit from './pages/ProfileEdit.jsx'
-import RestoDetail from './pages/RestoDetail.jsx'
-import Notifications from './pages/Notifications.jsx'
-import NotFound from './pages/NotFound.jsx'
-import Search from './pages/Search.jsx'
+
+// Chaque page n'est téléchargée que quand on l'ouvre : la première visite reste légère
+const Security = lazy(() => import('./pages/Security.jsx'))
+const DeleteAccount = lazy(() => import('./pages/DeleteAccount.jsx'))
+const Conditions = lazy(() => import('./pages/Legal.jsx').then((m) => ({ default: m.Conditions })))
+const Confidentialite = lazy(() => import('./pages/Legal.jsx').then((m) => ({ default: m.Confidentialite })))
+const MentionsLegales = lazy(() => import('./pages/Legal.jsx').then((m) => ({ default: m.MentionsLegales })))
+const RestoStats = lazy(() => import('./pages/RestoStats.jsx'))
+const Badges = lazy(() => import('./pages/Badges.jsx'))
+const ForgotPassword = lazy(() => import('./pages/ForgotPassword.jsx'))
+const Register = lazy(() => import('./pages/Register.jsx'))
+const Account = lazy(() => import('./pages/Account.jsx'))
+const Preferences = lazy(() => import('./pages/Preferences.jsx'))
+const Lists = lazy(() => import('./pages/Lists.jsx'))
+const ListDetail = lazy(() => import('./pages/ListDetail.jsx'))
+const AddResto = lazy(() => import('./pages/AddResto.jsx'))
+const Admin = lazy(() => import('./pages/Admin.jsx'))
+const EditResto = lazy(() => import('./pages/EditResto.jsx'))
+const MesRestos = lazy(() => import('./pages/MesRestos.jsx'))
+const ReportUsurpation = lazy(() => import('./pages/ReportUsurpation.jsx'))
+const ProfileEdit = lazy(() => import('./pages/ProfileEdit.jsx'))
+const RestoDetail = lazy(() => import('./pages/RestoDetail.jsx'))
+const Notifications = lazy(() => import('./pages/Notifications.jsx'))
+const NotFound = lazy(() => import('./pages/NotFound.jsx'))
+const Search = lazy(() => import('./pages/Search.jsx'))
 
 export default function App() {
   return (
@@ -125,6 +131,14 @@ export default function App() {
           element={
             <RequireAuth>
               <RestoStats />
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="compte/securite"
+          element={
+            <RequireAuth>
+              <Security />
             </RequireAuth>
           }
         />

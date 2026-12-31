@@ -306,6 +306,22 @@ ensureCollection("password_resets", {
 db.password_resets.createIndex({ user: 1 }, { unique: true });
 db.password_resets.createIndex({ updated_at: 1 }, { expireAfterSeconds: 86400 });
 
+//MAIL_CODES : code de confirmation d'une adresse mail (un par compte), supprimé au bout d'un jour
+ensureCollection("mail_codes", {
+  bsonType: "object",
+  required: ["user"],
+  properties: {
+    user: { bsonType: "objectId" },
+    mail: { bsonType: "string" },
+    code_hash: { bsonType: "string" },
+    expires_at: { bsonType: "date" },
+    attempts: { bsonType: NUM },
+    sent_at: { bsonType: "array", items: { bsonType: "date" } }
+  }
+});
+db.mail_codes.createIndex({ user: 1 }, { unique: true });
+db.mail_codes.createIndex({ updated_at: 1 }, { expireAfterSeconds: 86400 });
+
 //RESTO_STATS : fréquentation d'une fiche, des totaux par jour
 ensureCollection("resto_stats", {
   bsonType: "object",

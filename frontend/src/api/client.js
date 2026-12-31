@@ -1,6 +1,9 @@
 import axios from 'axios'
 
-export const TOKEN_KEY = 'ttr_token'
+// La session est dans un cookie que JavaScript ne peut pas lire (posé par le serveur). Ici, on retient seulement
+// qu'une session existe, pour ne pas interroger le serveur à chaque visite d'un invité.
+export const SESSION_KEY = 'ttr_session'
+export const OLD_TOKEN_KEY = 'ttr_token' // ancien fonctionnement : le jeton était gardé ici
 
 export const storage = {
   get: (key) => {
@@ -26,21 +29,19 @@ export const storage = {
   },
 }
 
-const api = axios.create({ baseURL: import.meta.env.VITE_API_URL || '/api' })
-
-api.interceptors.request.use((config) => {
-  const token = storage.get(TOKEN_KEY)
-  if (token) config.headers.Authorization = `Bearer ${token}`
-  return config
+const api = axios.create({
+  baseURL: import.meta.env.VITE_API_URL || '/api',
+  withCredentials: true,
+  headers: { 'X-Requested-With': 'web' }, // exigé par le serveur avec le cookie : un autre site ne peut pas l'envoyer
 })
 
-// Token expiré ou invalide : on déconnecte (sauf pendant la connexion elle-même)
+// Session expirée ou invalide : on déconnecte (sauf pendant la connexion elle-même)
 api.interceptors.response.use(
   (response) => response,
   (error) => {
     const isAuthCall = error.config?.url?.startsWith('/auth/')
-    if (error.response?.status === 401 && !isAuthCall && storage.get(TOKEN_KEY)) {
-      storage.remove(TOKEN_KEY)
+    if (error.response?.status === 401 && !isAuthCall && storage.get(SESSION_KEY)) {
+      storage.remove(SESSION_KEY)
       window.dispatchEvent(new Event('ttr:unauthorized'))
     }
     return Promise.reject(error)

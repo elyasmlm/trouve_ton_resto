@@ -44,6 +44,7 @@ async function resetPassword(mail, code, password) {
   if (!used.modifiedCount) return false; // déjà utilisé par une autre requête
   const user = await User.findById(found._id).select('+password');
   user.password = password;
+  user.mail_verified = true; // le code reçu prouve que l'adresse est la sienne
   user.token_version += 1; // déconnecte tous les appareils
   await user.save({ validateModifiedOnly: true });
   return true;

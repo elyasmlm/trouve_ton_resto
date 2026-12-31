@@ -1,5 +1,7 @@
 const express = require('express');
 const cors = require('cors');
+const cookieParser = require('cookie-parser');
+const helmet = require('helmet');
 const healthRoutes = require('./routes/health');
 const authRoutes = require('./routes/auth');
 const userRoutes = require('./routes/users');
@@ -17,6 +19,7 @@ const notificationRoutes = require('./routes/notifications');
 const claimRoutes = require('./routes/claims');
 const disputeRoutes = require('./routes/disputes');
 const trackProgress = require('./middleware/trackProgress');
+const { createLimiter, perIp } = require('./middleware/rateLimit');
 const { notFound, errorHandler } = require('./middleware/errorHandler');
 
 const app = express();
@@ -24,8 +27,12 @@ const app = express();
 // Derrière un proxy inverse, indiquer le nombre de proxys : sinon les limites de tentatives voient une seule adresse IP
 if (process.env.TRUST_PROXY) app.set('trust proxy', Number(process.env.TRUST_PROXY));
 
-app.use(cors({ origin: process.env.CORS_ORIGIN || 'http://localhost:5173' }));
-app.use(express.json());
+// same-site : le site peut afficher les photos même si l'API est sur un sous-domaine
+app.use(helmet({ crossOriginResourcePolicy: { policy: 'same-site' } }));
+app.use(cors({ origin: process.env.CORS_ORIGIN || 'http://localhost:5173', credentials: true }));
+app.use('/api', perIp(createLimiter({ max: 600, windowMs: 60 * 1000 }))); // garde-fou général, très au-dessus d'un usage normal
+app.use(express.json({ limit: '200kb' }));
+app.use(cookieParser());
 app.use(attachUser);
 
 // Photos envoyées par les utilisateurs : noms aléatoires, donc cache très long ; jamais interprétées comme autre chose qu'une image

@@ -56,7 +56,7 @@ router.get('/restos', async (req, res, next) => {
 async function moderate(req, res, next, update) {
   try {
     if (!validId(req.params.id)) throw httpError(404, 'Resto not found');
-    const resto = await Resto.findByIdAndUpdate(req.params.id, update, { new: true });
+    const resto = await Resto.findByIdAndUpdate(req.params.id, update, { returnDocument: 'after' });
     if (!resto) throw httpError(404, 'Resto not found');
     if (resto.added_by && !resto.added_by.equals(req.user._id)) {
       if (resto.verified) await notify(resto.added_by, 'resto_verified', `Ta fiche « ${resto.name} » a été validée, elle est visible par tous.`, { resto: resto._id });
@@ -111,7 +111,7 @@ async function loadPendingClaim(req) {
 router.post('/claims/:id/approve', async (req, res, next) => {
   try {
     const claim = await loadPendingClaim(req);
-    const resto = await Resto.findByIdAndUpdate(claim.resto, { $set: { verified: true, status: 'active', siret: claim.siret }, $unset: { rejection_reason: '' } }, { new: true }).catch((err) => {
+    const resto = await Resto.findByIdAndUpdate(claim.resto, { $set: { verified: true, status: 'active', siret: claim.siret }, $unset: { rejection_reason: '' } }, { returnDocument: 'after' }).catch((err) => {
       if (err.code === 11000) throw httpError(409, 'This SIRET is already linked to another resto');
       throw err;
     });

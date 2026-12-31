@@ -12,6 +12,15 @@ Pour tester sur téléphone : même Wi-Fi que le PC, puis ouvrir `http://<IP du 
 
 mongo-express est accessible sur http://localhost:8081.
 
+## Vérifications
+
+`npm test` dans `backend/` et dans `frontend/`, `npm run lint` dans `frontend/`. GitHub les relance à chaque pull request (`.github/workflows/ci.yml`), avec le contrôle des failles connues des dépendances.
+
+## Comptes et sessions
+
+- Sur le site, la session est dans un cookie que JavaScript ne peut pas lire. Les autres clients (sans l'en-tête `X-Requested-With: web`) reçoivent un jeton à envoyer dans `Authorization: Bearer`.
+- L'adresse mail se confirme par un code. En production, il faut l'avoir confirmée pour publier (resto, avis, photo) ; en développement, `REQUIRE_VERIFIED_MAIL=1` active la même règle.
+
 ## Restaurateurs : preuve de propriété
 
 Un compte restaurateur se rattache à un resto en fournissant le **SIRET** et le **nom de l'entreprise**. Le SIRET est comparé à la base officielle Sirene (API publique « Recherche d'entreprises », sans clé) : existence, établissement ouvert, activité de restauration, adresse, nom. Il peut ensuite prouver qu'il contrôle un contact du restaurant avec un **code** envoyé par e-mail (ou SMS), puis un admin valide la demande.

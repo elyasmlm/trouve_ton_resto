@@ -1,7 +1,7 @@
 const express = require('express');
 const User = require('../models/User');
 const { httpError, requireAuth } = require('../middleware/auth');
-const { signToken } = require('../services/tokens');
+const { openSession, closeSession } = require('../services/session');
 const { ensureDefaultLists } = require('../services/lists');
 const { createLimiter, perIp, tooMany } = require('../middleware/rateLimit');
 const { available } = require('../services/messaging');
@@ -41,7 +41,7 @@ router.post('/register', perIp(limiters.register), async (req, res, next) => {
     const role = req.body.role === 'restaurateur' ? 'restaurateur' : 'user';
     const user = await User.create({ username, mail, password, role });
     await ensureDefaultLists(user._id).catch(() => {}); // sinon créées au premier accès à /api/lists
-    res.status(201).json({ token: signToken(user), user });
+    res.status(201).json({ ...openSession(req, res, user), user });
   } catch (err) {
     if (err.code === 11000) return next(httpError(409, 'username or mail already used'));
     next(err);
@@ -67,7 +67,7 @@ router.post('/login', async (req, res, next) => {
     }
     loginByAccount.reset(account);
     loginByIp.giveBack(req.ip);
-    res.json({ token: signToken(user), user });
+    res.json({ ...openSession(req, res, user), user });
   } catch (err) {
     next(err);
   }
@@ -99,10 +99,22 @@ router.post('/reset-password', perIp(limiters.reset), async (req, res, next) => 
   }
 });
 
+// Déconnecte cet appareil : le cookie n'est pas lisible par le site, c'est donc au serveur de l'effacer
+router.post('/logout', (req, res) => {
+  closeSession(res);
+  res.status(204).end();
+});
+
+// Échange un ancien jeton (gardé par le navigateur avant le passage au cookie) contre une session par cookie
+router.post('/session', requireAuth, (req, res) => {
+  res.json({ ...openSession(req, res, req.user), user: req.user });
+});
+
 // « Se déconnecter de tous les appareils » : tous les jetons déjà émis deviennent invalides
 router.post('/logout-all', requireAuth, async (req, res, next) => {
   try {
     await User.updateOne({ _id: req.user._id }, { $inc: { token_version: 1 } });
+    closeSession(res);
     res.status(204).end();
   } catch (err) {
     next(err);

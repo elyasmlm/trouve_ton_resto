@@ -1,28 +1,37 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import api, { TOKEN_KEY, storage } from '../api/client.js'
+import api, { OLD_TOKEN_KEY, SESSION_KEY, storage } from '../api/client.js'
 import { AuthContext } from './AuthContext.js'
 
 const GUEST_KEY = 'ttr_guest'
 
+// Profil de la session en cours. Un ancien jeton gardé par le navigateur est échangé contre un cookie, puis effacé.
+async function loadSession() {
+  const old = storage.get(OLD_TOKEN_KEY)
+  if (!old) return (await api.get('/users/me')).data.user
+  const { data } = await api.post('/auth/session', null, { headers: { Authorization: `Bearer ${old}` } })
+  storage.set(SESSION_KEY, '1')
+  storage.remove(OLD_TOKEN_KEY)
+  return data.user
+}
+
 export default function AuthProvider({ children }) {
   const [user, setUser] = useState(null)
-  const [loading, setLoading] = useState(() => Boolean(storage.get(TOKEN_KEY)))
+  const [loading, setLoading] = useState(() => Boolean(storage.get(SESSION_KEY) || storage.get(OLD_TOKEN_KEY)))
   const [guest, setGuest] = useState(() => storage.get(GUEST_KEY) === '1')
   // vrai juste après une déconnexion volontaire (pour renvoyer vers l'accueil, pas vers la connexion)
   const [justLoggedOut, setJustLoggedOut] = useState(false)
 
-  // Au chargement : si on a un token, on récupère le profil
+  // Au chargement : si une session existe, on récupère le profil (le serveur la prolonge à chaque ouverture)
   useEffect(() => {
-    if (!storage.get(TOKEN_KEY)) return
+    if (!storage.get(SESSION_KEY) && !storage.get(OLD_TOKEN_KEY)) return
     let cancelled = false
-    api
-      .get('/users/me')
-      .then((res) => {
-        // le serveur renvoie un jeton neuf quand l'ancien a plus de 7 jours : la session se prolonge à chaque ouverture
-        if (res.data.token) storage.set(TOKEN_KEY, res.data.token)
-        if (!cancelled) setUser(res.data.user)
+    loadSession()
+      .then((me) => !cancelled && setUser(me))
+      .catch((err) => {
+        if (err.response?.status !== 401) return // serveur injoignable : la session reste valable pour la prochaine fois
+        storage.remove(SESSION_KEY)
+        storage.remove(OLD_TOKEN_KEY)
       })
-      .catch(() => !cancelled && storage.remove(TOKEN_KEY))
       .finally(() => !cancelled && setLoading(false))
     return () => {
       cancelled = true
@@ -36,7 +45,7 @@ export default function AuthProvider({ children }) {
   }, [])
 
   const startSession = useCallback((data) => {
-    storage.set(TOKEN_KEY, data.token)
+    storage.set(SESSION_KEY, '1')
     storage.remove(GUEST_KEY)
     setGuest(false)
     setUser(data.user)
@@ -48,13 +57,16 @@ export default function AuthProvider({ children }) {
   )
 
   const register = useCallback(
-    async (username, mail, password, role = 'user') =>
-      startSession((await api.post('/auth/register', { username, mail, password, role })).data),
+    async (username, mail, password, role = 'user') => {
+      startSession((await api.post('/auth/register', { username, mail, password, role })).data)
+      api.post('/users/me/mail/code').catch(() => {}) // le code peut être redemandé depuis « Connexion et sécurité »
+    },
     [startSession],
   )
 
   const logout = useCallback(() => {
-    storage.remove(TOKEN_KEY)
+    api.post('/auth/logout').catch(() => {}) // le serveur efface le cookie
+    storage.remove(SESSION_KEY)
     setUser(null)
     setJustLoggedOut(true)
     setTimeout(() => setJustLoggedOut(false), 1000)

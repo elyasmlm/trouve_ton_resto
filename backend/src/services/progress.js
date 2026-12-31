@@ -102,7 +102,7 @@ async function saveBadges(user, earned) {
   const known = await Badge.find({ code: { $in: earned.map((b) => b.code) } }).lean();
   const ids = new Map(known.map((b) => [b.code, b._id]));
   for (const b of earned.filter((e) => !ids.has(e.code))) {
-    const doc = await Badge.findOneAndUpdate({ code: b.code }, { $setOnInsert: { name: b.name, description: b.description } }, { upsert: true, new: true });
+    const doc = await Badge.findOneAndUpdate({ code: b.code }, { $setOnInsert: { name: b.name, description: b.description } }, { upsert: true, returnDocument: 'after' });
     ids.set(b.code, doc._id);
   }
   const fresh = [];

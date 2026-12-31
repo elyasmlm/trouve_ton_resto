@@ -3,6 +3,7 @@ const Challenge = require('../models/Challenge');
 const Claim = require('../models/Claim');
 const Dispute = require('../models/Dispute');
 const List = require('../models/List');
+const MailCode = require('../models/MailCode');
 const Notification = require('../models/Notification');
 const PasswordReset = require('../models/PasswordReset');
 const Photo = require('../models/Photo');
@@ -55,6 +56,7 @@ async function deleteAccount(user) {
     Challenge.deleteMany({ $or: [{ ref: { $in: [...claims, ...disputes] } }, { created_by: id }] }),
     Report.deleteMany({ $or: [{ reporter: id }, { target: { $in: [...reviewIds, ...photos.map((p) => p._id)] } }] }),
     PasswordReset.deleteMany({ user: id }),
+    MailCode.deleteMany({ user: id }),
     Resto.updateMany({ added_by: id }, { $unset: { added_by: '' } }),
     // ses notifications, et celles d'autres comptes qui la citent (avis, invitation, demande, litige)
     Notification.deleteMany({

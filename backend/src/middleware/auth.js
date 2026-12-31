@@ -1,13 +1,9 @@
 const jwt = require('jsonwebtoken');
 const User = require('../models/User');
+const { requestToken } = require('../services/session');
 
 function httpError(status, message) {
   return Object.assign(new Error(message), { status });
-}
-
-function bearerToken(req) {
-  const [scheme, token] = (req.headers.authorization || '').split(' ');
-  return scheme === 'Bearer' && token ? token : null;
 }
 
 // Vérifie la signature, la date et la « version » du jeton (augmentée par « se déconnecter partout »)
@@ -21,7 +17,7 @@ async function authenticate(token) {
 // Identifie l'utilisateur quand un token valide est fourni, sinon continue en anonyme (jamais d'erreur)
 async function attachUser(req, res, next) {
   try {
-    const token = bearerToken(req);
+    const token = requestToken(req);
     const session = token && (await authenticate(token));
     if (session) {
       req.user = session.user;
@@ -36,7 +32,7 @@ async function attachUser(req, res, next) {
 async function requireAuth(req, res, next) {
   if (req.user) return next();
   try {
-    const token = bearerToken(req);
+    const token = requestToken(req);
     if (!token) throw httpError(401, 'Authentication required');
     let session;
     try {
@@ -62,4 +58,10 @@ function requireRole(...roles) {
   };
 }
 
-module.exports = { requireAuth, requireRole, attachUser, httpError };
+// Publier demande une adresse mail confirmée. Actif en production (ou avec REQUIRE_VERIFIED_MAIL=1), pour ne pas gêner le développement.
+const mailCheckOn = () => process.env.NODE_ENV === 'production' || process.env.REQUIRE_VERIFIED_MAIL === '1';
+function requireVerifiedMail(req, res, next) {
+  next(mailCheckOn() && !req.user?.mail_verified ? httpError(403, 'Confirm your mail address first') : undefined);
+}
+
+module.exports = { requireAuth, requireRole, requireVerifiedMail, attachUser, httpError };

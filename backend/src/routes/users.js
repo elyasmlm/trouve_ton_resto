@@ -3,7 +3,10 @@ const mongoose = require('mongoose');
 const Cuisine = require('../models/Cuisine');
 const User = require('../models/User');
 const { requireAuth, httpError } = require('../middleware/auth');
-const { signToken, needsRenewal } = require('../services/tokens');
+const { needsRenewal } = require('../services/tokens');
+const { openSession, closeSession } = require('../services/session');
+const { sendMailCode, confirmMailCode } = require('../services/mailCodes');
+const { sendMessage } = require('../services/messaging');
 const { syncProgress } = require('../services/progress');
 const { MAX_SHOWCASE } = require('../services/badges');
 const { createLimiter, tooMany } = require('../middleware/rateLimit');
@@ -13,7 +16,7 @@ const router = express.Router();
 
 // Profil. Si le jeton a plus de 7 jours, on en renvoie un neuf : la session se prolonge à chaque ouverture de l'appli.
 router.get('/me', requireAuth, (req, res) => {
-  const renewed = req.tokenPayload && needsRenewal(req.tokenPayload) ? { token: signToken(req.user) } : {};
+  const renewed = req.tokenPayload && needsRenewal(req.tokenPayload) ? openSession(req, res, req.user) : {};
   res.json({ user: req.user, ...renewed });
 });
 
@@ -26,18 +29,82 @@ router.get('/me/export', requireAuth, async (req, res, next) => {
   }
 });
 
-// Suppression définitive, confirmée par le mot de passe. 403 et non 401 : une faute de frappe ne doit pas déconnecter.
-const deleteAttempts = createLimiter({ max: 5, windowMs: 15 * 60 * 1000 });
+// Les actions sensibles redemandent le mot de passe. 403 et non 401 : une faute de frappe ne doit pas déconnecter.
+const passwordAttempts = createLimiter({ max: 5, windowMs: 15 * 60 * 1000 });
+
+async function checkPassword(req, res) {
+  const key = String(req.user._id);
+  const wait = passwordAttempts.take(key);
+  if (wait) throw tooMany(res, wait);
+  const { password } = req.body || {};
+  const user = await User.findById(req.user._id).select('+password');
+  if (typeof password !== 'string' || !(await user.checkPassword(password))) throw httpError(403, 'Wrong password');
+  passwordAttempts.reset(key);
+  return user;
+}
+
+// PUT { password, new_password } : change le mot de passe et déconnecte tous les autres appareils
+router.put('/me/password', requireAuth, async (req, res, next) => {
+  try {
+    const fresh = req.body?.new_password;
+    if (typeof fresh !== 'string' || fresh.length < 8) throw httpError(400, 'password must be at least 8 characters');
+    const user = await checkPassword(req, res);
+    user.password = fresh;
+    user.token_version = (user.token_version || 0) + 1;
+    await user.save({ validateModifiedOnly: true });
+    res.json({ ...openSession(req, res, user), user });
+  } catch (err) {
+    next(err);
+  }
+});
+
+const MAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+// POST { mail?, password? } : envoie un code à l'adresse du compte, ou à une nouvelle adresse (le mot de passe est alors exigé).
+// L'adresse du compte ne change qu'une fois le code confirmé.
+router.post('/me/mail/code', requireAuth, async (req, res, next) => {
+  try {
+    let mail = req.user.mail;
+    if (req.body?.mail !== undefined) {
+      mail = typeof req.body.mail === 'string' ? req.body.mail.trim().toLowerCase() : '';
+      if (!MAIL_RE.test(mail) || mail.length > 254) throw httpError(400, 'mail is invalid');
+      await checkPassword(req, res);
+      if (mail !== req.user.mail && (await User.exists({ mail }))) throw httpError(409, 'mail already used');
+    }
+    if (mail === req.user.mail && req.user.mail_verified) throw httpError(409, 'This mail address is already confirmed');
+    await sendMailCode(req.user._id, mail);
+    res.status(204).end();
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.post('/me/mail/confirm', requireAuth, async (req, res, next) => {
+  try {
+    const code = typeof req.body?.code === 'string' ? req.body.code.replace(/\s/g, '') : '';
+    const mail = await confirmMailCode(req.user._id, code);
+    if (!mail) throw httpError(400, 'Invalid or expired code');
+    const before = req.user.mail;
+    const user = await User.findByIdAndUpdate(req.user._id, { $set: { mail, mail_verified: true } }, { returnDocument: 'after' });
+    if (mail !== before) {
+      // l'ancienne adresse est prévenue : si ce n'était pas la personne, elle peut réagir
+      await sendMessage({ channel: 'email', to: before, subject: 'Ton adresse mail a changé', text: 'L’adresse mail de ton compte Trouve Ton Resto vient d’être changée. Si ce n’est pas toi, contacte-nous vite.' }).catch(() => {});
+    }
+    res.json({ user });
+  } catch (err) {
+    if (err.code === 11000) return next(httpError(409, 'mail already used'));
+    next(err);
+  }
+});
+
+// Suppression définitive, confirmée par le mot de passe
 
 router.delete('/me', requireAuth, async (req, res, next) => {
   try {
     if (req.user.role === 'admin') throw httpError(409, 'An admin account cannot be deleted from the app');
-    const wait = deleteAttempts.take(String(req.user._id));
-    if (wait) throw tooMany(res, wait);
-    const { password } = req.body || {};
-    const user = await User.findById(req.user._id).select('+password');
-    if (typeof password !== 'string' || !(await user.checkPassword(password))) throw httpError(403, 'Wrong password');
+    await checkPassword(req, res);
     await deleteAccount(req.user);
+    closeSession(res);
     res.status(204).end();
   } catch (err) {
     next(err);
@@ -63,7 +130,7 @@ router.put('/me/showcase', requireAuth, async (req, res, next) => {
     const { badges } = await syncProgress(req.user._id);
     const earned = new Set(badges.filter((b) => b.unlocked_at).map((b) => b.code));
     if (!codes.every((c) => earned.has(c))) throw httpError(400, 'You have not unlocked this badge');
-    const user = await User.findByIdAndUpdate(req.user._id, { $set: { showcase: codes } }, { new: true });
+    const user = await User.findByIdAndUpdate(req.user._id, { $set: { showcase: codes } }, { returnDocument: 'after' });
     res.json({ user });
   } catch (err) {
     next(err);
