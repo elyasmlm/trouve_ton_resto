@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Link } from 'react-router-dom'
 import api from '../api/client.js'
 import { usePages } from '../hooks/usePages.js'
 import { dayLabel, memberPath } from '../utils/members.js'
@@ -27,9 +28,12 @@ export default function JournalList({ username, mine }) {
   return (
     <div>
       {mine && (
-        <button type="button" className="btn btn--primary" onClick={() => setSheet({})}>
-          Ajouter un repas
-        </button>
+        <div className="manage">
+          <button type="button" className="btn btn--primary" onClick={() => setSheet({})}>
+            Ajouter un repas
+          </button>
+          <Link to="/bilan" className="btn btn--secondary">Mon année</Link>
+        </div>
       )}
       {journal.items.length === 0 && <p className="detail__muted">{mine ? 'Ton journal est vide. Note ton dernier resto pour commencer.' : 'Rien pour le moment.'}</p>}
       <ol className="journal">

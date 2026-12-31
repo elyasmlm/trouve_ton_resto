@@ -208,6 +208,9 @@ function ReportItem({ item, onDone }) {
           {c.name}, {c.location?.city} {c.status === 'rejected' && <b>(déjà refusé)</b>}
         </p>
       )}
+      {item.type === 'user' && [c?.profile?.style?.avatar, c?.profile?.style?.banner].filter((i) => i?.thumb).map((i) => (
+        <span className="mod__preview" key={i.thumb}><img src={i.thumb} alt="Image du profil signalé" /></span>
+      ))}
       {item.type === 'user' && c && (
         <blockquote className="mod__quote">{[c.profile?.bio, c.profile?.city, ...(c.profile?.links || [])].filter(Boolean).join(' · ') || <i>(profil vide)</i>}</blockquote>
       )}

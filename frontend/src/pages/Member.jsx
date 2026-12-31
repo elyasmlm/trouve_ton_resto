@@ -12,6 +12,8 @@ import ReportButton from '../components/ReportButton.jsx'
 import ShareButton from '../components/ShareButton.jsx'
 import Showcase from '../components/Showcase.jsx'
 import Stars from '../components/Stars.jsx'
+import { Banner } from '../components/StyleForm.jsx'
+import { accentOf } from '../utils/style.js'
 import { usePages } from '../hooks/usePages.js'
 import { usePageTitle } from '../hooks/usePageTitle.js'
 import { memberPath } from '../utils/members.js'
@@ -145,10 +147,12 @@ export default function Member() {
 
   const { member, relation, counts, journal, lists } = state.data
   const { bio, city, links = [] } = member.profile
+  const accent = accentOf(member.profile.style)
   const open = (key) => setParams(key === 'profil' ? {} : { onglet: key }, { replace: true })
 
   return (
-    <article className="wrap fade-in member" style={{ maxWidth: 760 }}>
+    <article className="wrap fade-in member" style={{ maxWidth: 760, ...(accent && { '--accent': accent }) }} data-accent={accent ? '' : undefined}>
+      <Banner style={member.profile.style} />
       <header className="member__head">
         <Avatar member={member} size={92} />
         <div>

@@ -68,9 +68,8 @@ const BADGES = [
   secret('secret_range', 'Toute la gamme', 'Avoir mis les notes 1, 2, 3, 4 et 5', (s) => s.ratings, 5),
 ];
 
-const MAX_SHOWCASE = 3;
 const byCode = new Map(BADGES.map((b) => [b.code, b]));
 // ce qu'on montre des badges choisis par quelqu'un, dans l'ordre de son choix
 const publicBadges = (codes) => (codes || []).map((c) => byCode.get(c)).filter(Boolean).map(({ code, name, tier }) => ({ code, name, tier }));
 
-module.exports = { BADGES, MAX_SHOWCASE, publicBadges };
+module.exports = { BADGES, publicBadges };

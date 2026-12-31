@@ -64,6 +64,12 @@ Après une mise à jour du code de recherche : `npm run backfill:search`.
 
 Chaque membre a une page publique (`/membres/<pseudo>`) : présentation, 4 restos préférés, avis, listes publiques. Son **journal** (un repas par ligne, plusieurs passages possibles) n'est vu par défaut que de ses **amis**, c'est-à-dire des membres qu'il suit et qui le suivent ; les personnes avec qui il a mangé ne sont montrées qu'à lui. Voir `services/members.js`.
 
+## Personnalisation et premium
+
+Les choix possibles et ce qui est réservé au premium sont dans `backend/src/utils/style.js` et `frontend/src/utils/style.js` (mêmes noms des deux côtés). Un compte est premium quand son `role` est `premium` ; rien ne se vend encore. Quand un compte ne l'est plus, ses choix premium sont cachés, pas effacés. Le premium ne change jamais l'ordre des avis, le poids des notes ni les informations d'un resto.
+
+Les thèmes de l'appli sont des variables CSS (fin de `frontend/src/index.css`). Un élément à fond jaune ou brun doit rejoindre la liste « Fonds jaunes ou bruns » pour rester lisible en mode sombre.
+
 ## Corrections de fiches
 
 Tout membre peut proposer une correction ; la fiche ne change qu'une fois la correction acceptée, champ par champ. Elle est traitée par le restaurateur rattaché ou, à défaut (ou après 14 jours sans réponse), par la modération. Un changement de régime (halal / végé) est **toujours** décidé par la modération. Une fiche devenue ni halal ni végé n'est plus affichée.

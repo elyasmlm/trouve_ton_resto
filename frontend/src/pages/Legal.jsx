@@ -54,7 +54,7 @@ export function Confidentialite() {
           <b>Ce que tu publies</b> (avis, réponses, photos, listes, restos ajoutés, signalements) : pour faire fonctionner le site. Base : le service que tu demandes.
         </li>
         <li>
-          <b>Ton journal et ton profil</b> (restos où tu as mangé, dates, notes, présentation, membres suivis) : pour te les montrer et les partager selon tes choix. Base : le service
+          <b>Ton journal et ton profil</b> (restos où tu as mangé, dates, notes, présentation, photo, membres suivis) : pour te les montrer et les partager selon tes choix. Base : le service
           que tu demandes. Les personnes avec qui tu manges ne sont visibles que de toi.
         </li>
         <li>

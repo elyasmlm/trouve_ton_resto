@@ -18,6 +18,7 @@ const TITLES = [
   ['/notifications', 'Notifications'],
   ['/badges', 'Mes badges'],
   ['/amis', 'Amis'],
+  ['/bilan', 'Mon année'],
   ['/admin', 'Modération'],
   ['/connexion', 'Connexion'],
   ['/inscription', 'Inscription'],

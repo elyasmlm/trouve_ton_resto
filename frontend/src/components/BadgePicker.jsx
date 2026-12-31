@@ -3,15 +3,16 @@ import { Link } from 'react-router-dom'
 import api from '../api/client.js'
 import { errorMessage } from '../api/errors.js'
 import { useAuth } from '../auth/useAuth.js'
+import { showcaseLimit } from '../utils/style.js'
 import Emblem from './Emblem.jsx'
 import Loader from './Loader.jsx'
 import Showcase from './Showcase.jsx'
 
-const MAX = 3
 
 // Choix des badges affichés à côté du pseudo, avec un aperçu
 export default function BadgePicker() {
   const { user, updateUser } = useAuth()
+  const max = showcaseLimit(user)
   const [earned, setEarned] = useState(null)
   const [chosen, setChosen] = useState(user.showcase || [])
   const [busy, setBusy] = useState(false)
@@ -33,7 +34,7 @@ export default function BadgePicker() {
 
   const toggle = (code) => {
     setSaved(false)
-    setChosen((c) => (c.includes(code) ? c.filter((x) => x !== code) : [...c, code].slice(0, MAX)))
+    setChosen((c) => (c.includes(code) ? c.filter((x) => x !== code) : [...c, code].slice(0, max)))
   }
 
   const save = async () => {
@@ -62,12 +63,12 @@ export default function BadgePicker() {
       ) : (
         <>
           <p>
-            Choisis jusqu’à {MAX} badges ({chosen.length}/{MAX}). Ils apparaissent à côté de ton pseudo, sur ton compte et sur tes avis.
+            Choisis jusqu’à {max} badges ({chosen.length}/{max}). Ils apparaissent à côté de ton pseudo, sur ton compte et sur tes avis.
           </p>
           <ul className="picker">
             {earned.map((b) => (
               <li key={b.code}>
-                <button type="button" aria-pressed={chosen.includes(b.code)} disabled={!chosen.includes(b.code) && chosen.length >= MAX} onClick={() => toggle(b.code)}>
+                <button type="button" aria-pressed={chosen.includes(b.code)} disabled={!chosen.includes(b.code) && chosen.length >= max} onClick={() => toggle(b.code)}>
                   <Emblem code={b.code} tier={b.tier} name={b.name} />
                   {b.name}
                 </button>

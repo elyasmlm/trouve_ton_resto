@@ -6,6 +6,11 @@ const Resto = require('../models/Resto');
 const User = require('../models/User');
 const { requireAuth, httpError } = require('../middleware/auth');
 const { ensureDefaultLists } = require('../services/lists');
+const { uploadFiles } = require('../middleware/upload');
+const Photo = require('../models/Photo');
+const { saveCropped } = require('../services/images');
+const { dropFiles } = require('../services/profile');
+const { isPremium } = require('../utils/style');
 
 const router = express.Router();
 
@@ -14,7 +19,7 @@ const MAX_RESTOS = 500;
 const MAX_COLLABORATORS = 10;
 const ORDER = { wishlist: 0, eatenlist: 1, custom: 2 };
 
-const populateList = (query) => query.populate('user', 'username').populate('collaborators', 'username');
+const populateList = (query) => query.populate('user', 'username role').populate('collaborators', 'username');
 const sameId = (a, b) => String(a) === String(b);
 
 function serialize(list, userId) {
@@ -29,6 +34,8 @@ function serialize(list, userId) {
     owner: { _id: l.user._id, username: l.user.username },
     collaborators: l.collaborators.map((c) => ({ _id: c._id, username: c.username })),
     is_owner: Boolean(userId) && sameId(l.user._id, userId),
+    // couverture choisie, tant que la personne est premium
+    ...(isPremium(l.user) && (l.cover?.url || l.cover?.preset) && { cover: l.cover.url ? { url: l.cover.url } : { preset: l.cover.preset } }),
     created_at: l.created_at,
     updated_at: l.updated_at,
   };
@@ -65,6 +72,11 @@ router.get('/', requireAuth, async (req, res, next) => {
     const items = lists
       .map((l) => serialize(l, req.user._id))
       .sort((a, b) => ORDER[a.type] - ORDER[b.type] || new Date(b.updated_at) - new Date(a.updated_at));
+    // couverture automatique : une photo de chacun des premiers restos de la liste
+    const firsts = items.map((l) => l.restos.slice(0, 6));
+    const photos = await Photo.aggregate([{ $match: { resto: { $in: firsts.flat().map((id) => new mongoose.Types.ObjectId(id)) } } }, { $sort: { created_at: -1 } }, { $group: { _id: '$resto', thumb: { $first: { $ifNull: ['$thumb', '$url'] } } } }]);
+    const thumbs = new Map(photos.map((p) => [String(p._id), p.thumb]));
+    items.forEach((l, i) => (l.thumbs = firsts[i].map((id) => thumbs.get(id)).filter(Boolean).slice(0, 3)));
     res.json({ items });
   } catch (err) {
     next(err);
@@ -119,9 +131,30 @@ router.patch('/:id', requireAuth, loadList, requireOwner, async (req, res, next)
   }
 });
 
+// Couverture (premium) : une image envoyée (multipart, champ « files ») ou un motif { preset } ; { preset: null } revient à l'automatique
+router.put('/:id/cover', requireAuth, loadList, requireOwner, uploadFiles, async (req, res, next) => {
+  try {
+    if (!isPremium(req.user)) throw httpError(403, 'This is for premium members');
+    const [file] = req.files || [];
+    const old = req.list.toObject().cover;
+    if (file) {
+      const { url, thumb } = await saveCropped(file.buffer, { width: 900, height: 450 });
+      req.list.set('cover', { url, thumb });
+    } else {
+      req.list.set('cover', req.body?.preset ? { preset: req.body.preset } : undefined);
+    }
+    await req.list.save();
+    await dropFiles([old]);
+    res.json({ list: await reload(req.list._id, req.user._id) });
+  } catch (err) {
+    next(err);
+  }
+});
+
 router.delete('/:id', requireAuth, loadList, requireOwner, requireCustom, async (req, res, next) => {
   try {
     await req.list.deleteOne();
+    await dropFiles([req.list.toObject().cover]);
     res.status(204).end();
   } catch (err) {
     next(err);

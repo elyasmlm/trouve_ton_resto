@@ -7,6 +7,7 @@ const Review = require('../models/Review');
 const User = require('../models/User');
 const Visit = require('../models/Visit');
 const { publicBadges } = require('./badges');
+const { showcaseLimit, visibleStyle } = require('../utils/style');
 
 const PUBLIC_FIELDS = 'username role profile showcase level created_at';
 
@@ -32,10 +33,12 @@ async function restoCards(ids) {
   return new Map(restos.map((r) => [String(r._id), { _id: r._id, name: r.name, city: r.location?.city, thumb: thumbs.get(String(r._id)) }]));
 }
 
-const publicMember = (user) => ({ username: user.username, profile: publicProfile(user), badges: publicBadges(user.showcase || []) });
+const shownBadges = (user) => publicBadges((user.showcase || []).slice(0, showcaseLimit(user)));
+const publicMember = (user) => ({ username: user.username, profile: publicProfile(user), badges: shownBadges(user) });
 const publicProfile = (user) => {
-  const { favorites: _favorites, journal_visibility: _visibility, ...profile } = user.profile || {};
-  return profile;
+  const { favorites: _favorites, journal_visibility: _visibility, style: _style, ...profile } = user.profile || {};
+  const style = visibleStyle(user);
+  return { ...profile, ...(Object.keys(style).length && { style }) };
 };
 
 async function profilePage(user, viewer) {
@@ -63,7 +66,7 @@ async function profilePage(user, viewer) {
   const names = new Map((await Cuisine.find({ _id: { $in: cuisines.map((c) => c._id) } }).lean()).map((c) => [String(c._id), c.cuisine_name]));
 
   return {
-    member: { _id: id, username: user.username, role: user.role, since: user.created_at, level: user.level || 1, profile: publicProfile(user), badges: publicBadges(user.showcase || []) },
+    member: { _id: id, username: user.username, role: user.role, since: user.created_at, level: user.level || 1, profile: publicProfile(user), badges: shownBadges(user) },
     relation: rel,
     favorites: (user.profile?.favorites || []).map((f) => favorites.get(String(f))).filter(Boolean),
     journal: seesJournal ? { year: yearVisits } : null,
@@ -103,4 +106,4 @@ async function activity(viewer, before, limit = 20) {
     .slice(0, limit);
 }
 
-module.exports = { PUBLIC_FIELDS, relation, canSeeJournal, profilePage, publicMember, publicProfile, journalItems, restoCards, activity };
+module.exports = { shownBadges, PUBLIC_FIELDS, relation, canSeeJournal, profilePage, publicMember, publicProfile, journalItems, restoCards, activity };

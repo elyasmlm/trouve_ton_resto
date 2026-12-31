@@ -1,9 +1,11 @@
 import { useSearchParams } from 'react-router-dom'
 import BadgePicker from '../components/BadgePicker.jsx'
 import ProfileForm from '../components/ProfileForm.jsx'
+import StyleForm from '../components/StyleForm.jsx'
 
 const TABS = [
   ['profil', 'Profil', ProfileForm],
+  ['apparence', 'Apparence', StyleForm],
   ['badges', 'Badges', BadgePicker],
 ]
 
@@ -16,7 +18,7 @@ export default function ProfileEdit() {
         <span className="eyebrow">Mon compte</span>
         <h1>Modifier mon profil</h1>
       </div>
-      <div className="authtabs" role="tablist" aria-label="Personnalisation du profil">
+      <div className="authtabs authtabs--3" role="tablist" aria-label="Personnalisation du profil">
         {TABS.map(([key, label]) => (
           <button key={key} type="button" role="tab" aria-selected={tab === key} onClick={() => setParams(key === 'profil' ? {} : { onglet: key }, { replace: true })}>
             {label}

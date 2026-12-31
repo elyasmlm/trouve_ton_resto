@@ -31,6 +31,7 @@ const NotFound = lazy(() => import('./pages/NotFound.jsx'))
 const Search = lazy(() => import('./pages/Search.jsx'))
 
 const Member = lazy(() => import('./pages/Member.jsx'))
+const Recap = lazy(() => import('./pages/Recap.jsx'))
 const Friends = lazy(() => import('./pages/Friends.jsx'))
 
 export default function App() {
@@ -164,6 +165,14 @@ export default function App() {
         <Route path="mentions-legales" element={<MentionsLegales />} />
         <Route path="confidentialite" element={<Confidentialite />} />
         <Route path="conditions" element={<Conditions />} />
+        <Route
+          path="bilan"
+          element={
+            <RequireAuth>
+              <Recap />
+            </RequireAuth>
+          }
+        />
         <Route path="membres/:username" element={<Member />} />
         <Route
           path="amis"

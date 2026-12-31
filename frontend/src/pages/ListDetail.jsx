@@ -7,6 +7,10 @@ import Loader from '../components/Loader.jsx'
 import RestoCard from '../components/RestoCard.jsx'
 import { useLists } from '../lists/useLists.js'
 import { usePageTitle } from '../hooks/usePageTitle.js'
+import ImageInput from '../components/ImageInput.jsx'
+import { imageForm } from '../utils/upload.js'
+import ListCover from '../components/ListCover.jsx'
+import { BANNERS, isPremium } from '../utils/style.js'
 import ShareButton from '../components/ShareButton.jsx'
 import { memberPath } from '../utils/members.js'
 
@@ -110,6 +114,7 @@ export default function ListDetail() {
           ← Mes listes
         </Link>
       )}
+      <ListCover list={{ ...list, thumbs: restos.map((r) => r.photos?.[0]?.thumb).filter(Boolean).slice(0, 3) }} className="cover--wide" />
       <div className="feed-head">
         <span className="eyebrow">{TYPE_LABEL[list.type]}</span>
         {renaming === null ? (
@@ -143,6 +148,15 @@ export default function ListDetail() {
             <span>Liste publique (visible avec le lien)</span>
           </label>
           {list.is_public && <ShareButton className="pill" path={`/listes/${list._id}`} title={list.name} text={`${list.name}, ma liste de restos`} />}
+          {isPremium(user) && (
+            <>
+              <ImageInput label="Changer la couverture" onPick={(file) => run(async () => apply((await api.put(`/lists/${list._id}/cover`, imageForm(file))).data.list))} />
+              <select className="pill" aria-label="Motif de couverture" value={list.cover?.preset || ''} onChange={(e) => run(async () => apply((await api.put(`/lists/${list._id}/cover`, { preset: e.target.value || null })).data.list))}>
+                <option value="">Couverture automatique</option>
+                {BANNERS.map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+              </select>
+            </>
+          )}
           {custom && (
             <>
               <button type="button" className="pill" onClick={() => setRenaming(list.name)}>

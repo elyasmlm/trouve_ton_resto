@@ -5,6 +5,7 @@ import { errorMessage } from '../api/errors.js'
 import { useAuth } from '../auth/useAuth.js'
 import { fmt } from '../utils/resto.js'
 import { CRITERIA, suggestedRating } from '../utils/criteria.js'
+import Avatar from './Avatar.jsx'
 import CriteriaBars from './CriteriaBars.jsx'
 import Loader from './Loader.jsx'
 import ReportButton from './ReportButton.jsx'
@@ -326,7 +327,7 @@ export default function ReviewsSection({ resto, onChange }) {
         {items.map((r) => (
           <li key={r._id} className="review">
             <div className="review__head">
-              {r.user ? <Link to={memberPath(r.user.username)} className="review__author">{r.user.username}</Link> : <b>Utilisateur supprimé</b>}
+              {r.user ? <Link to={memberPath(r.user.username)} className="review__author"><Avatar member={r.user} size={28} /> {r.user.username}</Link> : <b>Utilisateur supprimé</b>}
               <Showcase badges={r.user?.badges} />
               <Stars value={r.rating} />
               <time dateTime={r.date}>{date(r.date)}</time>

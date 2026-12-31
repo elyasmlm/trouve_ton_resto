@@ -2,6 +2,7 @@ import { Suspense, useEffect, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { useAuth } from '../auth/useAuth.js'
 import { ListIcon, LogoMark, PlusIcon, SearchIcon } from './Icons.jsx'
+import Avatar from './Avatar.jsx'
 import { usePageTitle } from '../hooks/usePageTitle.js'
 import { titleFor } from '../utils/titles.js'
 import Loader from './Loader.jsx'
@@ -64,8 +65,8 @@ function Header() {
           {user ? (
             <>
               <NotificationBell className="icon-btn" />
-              <Link to="/compte" className="pdp header__desktop" aria-label="Mon compte">
-                {user.username.charAt(0).toUpperCase()}
+              <Link to="/compte" className="header__desktop pdp-link" aria-label="Mon compte">
+                <Avatar member={user} size={36} />
               </Link>
             </>
           ) : (

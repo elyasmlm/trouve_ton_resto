@@ -15,6 +15,7 @@ const Follow = require('../models/Follow');
 const Visit = require('../models/Visit');
 const User = require('../models/User');
 const { removeImageFiles } = require('./images');
+const { dropFiles, profileImages } = require('./profile');
 const { recomputeInsideRating } = require('./ratings');
 
 async function exportData(user) {
@@ -40,13 +41,15 @@ async function exportData(user) {
 // Le compte est supprimé en dernier : si une étape échoue, la personne peut recommencer.
 async function deleteAccount(user) {
   const id = user._id;
-  const [reviews, photos, lists, claims, disputes] = await Promise.all([
+  const [reviews, photos, ownLists, claims, disputes] = await Promise.all([
     Review.find({ user: id }).select('resto').lean(),
     Photo.find({ user: id }).lean(),
-    List.find({ user: id }).distinct('_id'),
+    List.find({ user: id }).select('cover').lean(),
     Claim.find({ user: id }).distinct('_id'),
     Dispute.find({ challenger: id }).distinct('_id'),
   ]);
+  const lists = ownLists.map((l) => l._id);
+  await dropFiles([...profileImages(user.toObject()), ...ownLists.map((l) => l.cover)]);
   const reviewIds = reviews.map((r) => r._id);
 
   await Promise.all(photos.map((p) => removeImageFiles(p).catch((err) => console.warn('Photo file not removed:', err.message))));
