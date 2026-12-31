@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { Link } from 'react-router-dom'
 import { GEO_TEXT } from '../hooks/useGeolocation.js'
+import FeedToast from '../components/FeedToast.jsx'
 import { LogoMark, SearchIcon } from '../components/Icons.jsx'
 import Loader from '../components/Loader.jsx'
 import NotificationBell from '../components/NotificationBell.jsx'
@@ -60,7 +61,10 @@ export default function FeedReels({ f }) {
         {GEO_TEXT[geo.status] && geo.status !== 'asking' && <p className="reels__note">{GEO_TEXT[geo.status]}</p>}
         {feed.widened && <p className="reels__note">Rien à côté : voici les restos les plus proches.</p>}
         <div className="reels__chips">
-          <TrendChips trends={trends} tag={tag} cuisine={cuisine} onTag={(v) => setFilter('tag', v)} onCuisine={(v) => setFilter('cuisine', v)} />
+          {[['halal', 'Halal'], ['vegan', 'Végé']].map(([key, label]) => (
+            <button key={key} type="button" className="pill" aria-pressed={f.diet === key} onClick={() => f.setDiet(key)}>{label}</button>
+          ))}
+          <TrendChips trends={trends} tag={tag} cuisine={cuisine} trending={f.trending} setFilter={setFilter} />
         </div>
       </header>
 
@@ -96,7 +100,7 @@ export default function FeedReels({ f }) {
         )}
 
         {feed.items.map((r) => (
-          <ReelCard key={r._id} resto={r} cuisineNames={(r.cuisines || []).map((id) => cuisineNames[id]).filter(Boolean)} onTag={(t) => setFilter('tag', t)} />
+          <ReelCard key={r._id} resto={r} cuisineNames={(r.cuisines || []).map((id) => cuisineNames[id]).filter(Boolean)} onTag={(t) => setFilter('tag', t)} onHide={user ? f.hide : undefined} onSeen={f.onSeen} />
         ))}
 
         {status === 'ok' && feed.items.length > 0 && (hasMore ? <div ref={sentinel} className="reel reel--status" aria-hidden="true"><Loader /></div> : (
@@ -109,6 +113,7 @@ export default function FeedReels({ f }) {
           </div>
         ))}
       </div>
+      <FeedToast hidden={f.hidden} cuisineNames={cuisineNames} onUndo={f.undoHide} onMute={f.muteCuisine} onClose={f.closeHidden} />
     </>
   )
 }

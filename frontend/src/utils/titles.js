@@ -12,6 +12,7 @@ const TITLES = [
   ['/restos/:id/usurpation', 'Contester un rattachement'],
   ['/compte', 'Mon compte'],
   ['/compte/profil', 'Mon profil'],
+  ['/compte/algorithme', 'Mon algorithme'],
   ['/compte/securite', 'Connexion et sécurité'],
   ['/compte/supprimer', 'Mes données'],
   ['/preferences', 'Mes préférences'],

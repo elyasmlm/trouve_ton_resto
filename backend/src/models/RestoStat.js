@@ -9,9 +9,11 @@ const restoStatSchema = new mongoose.Schema(
     phone: { type: Number, default: 0 },
     website: { type: Number, default: 0 },
     directions: { type: Number, default: 0 },
+    saves: { type: Number, default: 0 }, // ajouts à une liste, pour les tendances
   },
   { collection: 'resto_stats' }
 );
 restoStatSchema.index({ resto: 1, day: 1 }, { unique: true });
+restoStatSchema.index({ day: 1 });
 
 module.exports = mongoose.model('RestoStat', restoStatSchema);

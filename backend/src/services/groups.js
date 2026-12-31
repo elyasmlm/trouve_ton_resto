@@ -12,6 +12,7 @@ const live = require('./live');
 const { PUBLIC_FIELDS, publicMember, restoCards } = require('./members');
 const { notify } = require('./notifications');
 const { searchRestos } = require('./restoSearch');
+const { mergeTastes, tastesOf } = require('./tastes');
 
 const newCode = () => crypto.randomBytes(12).toString('base64url');
 const POINTS = { yes: 2, maybe: 1, no: -2 }; // un « non » pèse autant qu'un « oui » : on cherche un resto qui va à tout le monde
@@ -92,10 +93,10 @@ async function decide(group, outing, user, choiceId) {
 
 /** Idées pour tout le groupe : le tri « Pour toi », avec les goûts de tous réunis. */
 async function ideas(group, query) {
-  const users = await User.find({ _id: { $in: group.members.map((m) => m.user) } }).select('preferences').lean();
-  const all = (key) => [...new Map(users.flatMap((u) => u.preferences?.[key] || []).map((v) => [String(v), v])).values()];
+  const users = await User.find({ _id: { $in: group.members.map((m) => m.user) } }).select('preferences learning profile.favorites').lean();
+  const tastes = mergeTastes(await Promise.all(users.map(tastesOf)));
   const params = { sort: 'for_you', limit: 6, ...(query.lat !== undefined && query.lng !== undefined ? { lat: query.lat, lng: query.lng, radius: 5 } : { q: String(query.city || '') }), ...(query.open && { open: query.open }) };
-  return (await searchRestos(params, { preferences: { cuisines: all('cuisines'), price_ranges: all('price_ranges'), tags: all('tags') } })).items;
+  return (await searchRestos(params, null, tastes)).items;
 }
 
 /** Fait sortir quelqu'un du groupe : ses votes partent, et le groupe passe au plus ancien membre si c'était le sien. */

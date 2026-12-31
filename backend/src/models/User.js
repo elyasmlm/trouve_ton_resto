@@ -38,6 +38,7 @@ const userSchema = new mongoose.Schema(
       price_ranges: [String],
       tags: [String],
     },
+    learning: Boolean, // false : le fil ne retient plus rien de ce que fait la personne
     subscription: { type: mongoose.Schema.Types.ObjectId, ref: 'Subscription' },
     rank: { type: mongoose.Schema.Types.ObjectId, ref: 'Rank' },
     restos: [{ type: mongoose.Schema.Types.ObjectId, ref: 'Resto' }],

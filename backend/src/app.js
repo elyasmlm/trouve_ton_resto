@@ -23,7 +23,9 @@ const pageRoutes = require('./routes/pages');
 const journalRoutes = require('./routes/journal');
 const memberRoutes = require('./routes/members');
 const groupRoutes = require('./routes/groups');
+const feedRoutes = require('./routes/feed');
 const trackProgress = require('./middleware/trackProgress');
+const refreshTastes = require('./middleware/refreshTastes');
 const { createLimiter, perIp } = require('./middleware/rateLimit');
 const { notFound, errorHandler } = require('./middleware/errorHandler');
 
@@ -47,6 +49,7 @@ app.use(
 );
 
 app.use(['/api/restos', '/api/lists', '/api/admin', '/api/suggestions', '/api/journal'], trackProgress);
+app.use(['/api/restos', '/api/lists', '/api/journal', '/api/groups', '/api/members', '/api/users', '/api/feed/search'], refreshTastes);
 
 app.use('/api/health', healthRoutes);
 app.use('/api/auth', authRoutes);
@@ -66,6 +69,7 @@ app.use('/api/suggestions', suggestionRoutes);
 app.use('/api/journal', journalRoutes);
 app.use('/api/members', memberRoutes);
 app.use('/api/groups', groupRoutes);
+app.use('/api/feed', feedRoutes);
 app.get('/api/activity', memberRoutes.activityRoute);
 
 app.use(pageRoutes); // le site lui-même, une fois construit

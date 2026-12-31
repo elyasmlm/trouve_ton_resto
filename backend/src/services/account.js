@@ -12,6 +12,7 @@ const Resto = require('../models/Resto');
 const Review = require('../models/Review');
 const Suggestion = require('../models/Suggestion');
 const Follow = require('../models/Follow');
+const Signal = require('../models/Signal');
 const Visit = require('../models/Visit');
 const Group = require('../models/Group');
 const Message = require('../models/Message');
@@ -23,7 +24,7 @@ const { recomputeInsideRating } = require('./ratings');
 
 async function exportData(user) {
   const id = user._id;
-  const [reviews, replies, photos, lists, claims, disputes, reports, notifications, restos, corrections, journal, following, groups, messages] = await Promise.all([
+  const [reviews, replies, photos, lists, claims, disputes, reports, notifications, restos, corrections, journal, following, groups, messages, signals] = await Promise.all([
     Review.find({ user: id }).select('-__v -reply.user').lean(),
     Review.find({ 'reply.user': id }).select('resto reply.text reply.date').lean(),
     Photo.find({ user: id }).select('-__v').lean(),
@@ -38,8 +39,9 @@ async function exportData(user) {
     Follow.find({ follower: id }).populate('member', 'username').lean(),
     Group.find({ 'members.user': id }).select('name').lean(),
     Message.find({ user: id }).select('group text created_at').lean(),
+    Signal.find({ user: id }).select('-_id -user').lean(),
   ]);
-  return { exported_at: new Date(), account: user.toJSON(), reviews, replies, photos, lists, claims, disputes, reports, notifications, restos_added: restos, corrections, journal, following: following.map((f) => f.member?.username).filter(Boolean), groups, messages };
+  return { exported_at: new Date(), account: user.toJSON(), reviews, replies, photos, lists, claims, disputes, reports, notifications, restos_added: restos, corrections, journal, following: following.map((f) => f.member?.username).filter(Boolean), groups, messages, feed_learning: signals };
 }
 
 // Efface le compte et ce que la personne a publié. Les fiches de restos qu'elle a ajoutées restent, sans son nom.
@@ -73,6 +75,7 @@ async function deleteAccount(user) {
     Report.deleteMany({ $or: [{ reporter: id }, { target: { $in: [...reviewIds, ...photos.map((p) => p._id)] } }] }),
     Suggestion.deleteMany({ user: id }),
     Visit.deleteMany({ user: id }),
+    Signal.deleteMany({ user: id }),
     Follow.deleteMany({ $or: [{ follower: id }, { member: id }] }),
     Report.deleteMany({ type: 'user', target: id }),
     PasswordReset.deleteMany({ user: id }),

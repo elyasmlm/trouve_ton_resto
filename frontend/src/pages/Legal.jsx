@@ -58,6 +58,11 @@ export function Confidentialite() {
           que tu demandes. Les personnes avec qui tu manges ne sont visibles que de toi.
         </li>
         <li>
+          <b>Ce qui affine ton fil</b> (restos montrés, ouverts ou écartés, cuisines et mots-clés cherchés) : pour te proposer des restos qui te ressemblent. Base : notre intérêt à
+          te proposer un fil utile. Personne d’autre ne le voit. Tu peux le consulter, le corriger, le couper ou l’effacer dans <Link to="/compte/algorithme">Mon algorithme</Link>. Le
+          fil ne déduit rien de ta religion ni de ta santé : les mots-clés comme « halal », « sans gluten » ou « accessible » ne sont pas retenus.
+        </li>
+        <li>
           <b>Tes groupes</b> (membres, votes, messages) : pour décider ensemble où manger. Base : le service que tu demandes. Seuls les membres du groupe les voient ; un message signalé
           est montré à notre équipe.
         </li>
@@ -69,7 +74,8 @@ export function Confidentialite() {
           <b>Adresse IP</b> : gardée en mémoire un court moment pour bloquer les abus. Base : la sécurité du site.
         </li>
         <li>
-          <b>Fréquentation des fiches</b> : des totaux par jour, sans rien sur les visiteurs.
+          <b>Fréquentation des fiches et tendances</b> : des totaux par jour (vues, ajouts à une liste, cuisines cherchées), sans rien sur les personnes. Les repas et les avis servent aussi à
+          calculer les restos en vogue et à conseiller les membres qui ont des goûts proches, sans dire de qui ils viennent.
         </li>
       </ul>
       <p>Ta position n’est demandée que si tu cherches autour de toi. Elle est arrondie à environ 100 m, sert à la recherche et n’est pas enregistrée dans ton compte.</p>
@@ -91,13 +97,13 @@ export function Confidentialite() {
       <h2>Stockage sur ton appareil</h2>
       <p>
         Pas de cookies publicitaires ni de mesure d’audience. Un seul cookie, nécessaire, garde ta session. Le stockage du navigateur retient seulement que tu es connecté, ton choix de
-        continuer en invité et le fait que tu as activé la position.
+        continuer en invité, le fait que tu as activé la position et le filtre « Halal » ou « Végé » de ton fil.
       </p>
 
       <h2>Durées</h2>
       <p>
         Ton compte et ce que tu publies sont gardés tant que ton compte existe. Les codes de réinitialisation sont effacés après un jour, les codes de vérification des
-        restaurateurs après 30 jours.
+        restaurateurs après 30 jours. Ce qui affine ton fil est effacé après 180 jours sans nouveauté, sauf ce que tu as écarté toi-même.
       </p>
 
       <h2>Tes droits</h2>

@@ -55,6 +55,15 @@ export default function Search() {
       .catch(() => {})
   }, [])
 
+  // une recherche sur laquelle on s'arrête compte pour les tendances, et pour le fil des membres (jamais la phrase tapée)
+  const wanted = JSON.stringify({ q: filters.q, cuisines: filters.cuisines, tags: filters.tags })
+  useEffect(() => {
+    const body = JSON.parse(wanted)
+    if (!body.q && !body.cuisines.length && !body.tags.length) return undefined
+    const t = setTimeout(() => api.post('/feed/search', body).catch(() => {}), 4000)
+    return () => clearTimeout(t)
+  }, [wanted])
+
   const set = useCallback((patch) => setParams(writeFilters({ ...readFilters(params), ...patch }), { replace: true }), [params, setParams])
   const reset = () => setParams(writeFilters({ ...EMPTY_FILTERS, q: filters.q, view: filters.view, sort: filters.sort }), { replace: true })
   const clearAll = useCallback(() => setParams(writeFilters({ ...EMPTY_FILTERS, view: filters.view }), { replace: true }), [filters.view, setParams])

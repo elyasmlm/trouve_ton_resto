@@ -245,6 +245,7 @@ ensureCollection("lists", {
 });
 db.lists.createIndex({ user: 1, name: 1 }, { unique: true });
 db.lists.createIndex({ collaborators: 1 });
+db.lists.createIndex({ restos: 1 });
 
 //NOTIFICATIONS
 ensureCollection("notifications", {
@@ -432,10 +433,42 @@ ensureCollection("resto_stats", {
     views: { bsonType: NUM },
     phone: { bsonType: NUM },
     website: { bsonType: NUM },
-    directions: { bsonType: NUM }
+    directions: { bsonType: NUM },
+    saves: { bsonType: NUM }
   }
 });
 db.resto_stats.createIndex({ resto: 1, day: 1 }, { unique: true });
+db.resto_stats.createIndex({ day: 1 });
+
+//SIGNALS : ce que le fil retient d'un membre (compteurs par resto, cuisine ou mot-clé), effacé après 180 jours sans nouveauté
+ensureCollection("signals", {
+  bsonType: "object",
+  required: ["user", "kind", "ref", "at"],
+  properties: {
+    user: { bsonType: "objectId" },
+    kind: { enum: ["resto", "cuisine", "tag", "hidden", "muted_cuisine", "muted_tag"] },
+    ref: { bsonType: ["objectId", "string"] },
+    at: { bsonType: "date" },
+    expires_at: { bsonType: "date" }
+  }
+});
+db.signals.createIndex({ user: 1, kind: 1, ref: 1 }, { unique: true });
+db.signals.createIndex({ expires_at: 1 }, { expireAfterSeconds: 0 });
+
+//SEARCH_STATS : cuisines et mots-clés cherchés, des totaux par jour sans rien sur les personnes
+ensureCollection("search_stats", {
+  bsonType: "object",
+  required: ["day", "kind", "ref"],
+  properties: {
+    day: { bsonType: "string" },
+    kind: { enum: ["cuisine", "tag"] },
+    ref: { bsonType: ["objectId", "string"] },
+    count: { bsonType: NUM },
+    expires_at: { bsonType: "date" }
+  }
+});
+db.search_stats.createIndex({ day: 1, kind: 1, ref: 1 }, { unique: true });
+db.search_stats.createIndex({ expires_at: 1 }, { expireAfterSeconds: 0 });
 
 //DISPUTES : un restaurateur conteste le rattachement d'un resto à un autre compte (usurpation), départagé par un admin
 ensureCollection("disputes", {

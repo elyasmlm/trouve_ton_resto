@@ -18,6 +18,7 @@ const listSchema = new mongoose.Schema(
 );
 listSchema.index({ user: 1, name: 1 }, { unique: true });
 listSchema.index({ collaborators: 1 });
+listSchema.index({ restos: 1 });
 
 module.exports = mongoose.model('List', listSchema);
 module.exports.TYPES = TYPES;

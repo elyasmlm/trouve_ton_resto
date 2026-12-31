@@ -1,10 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { useAuth } from '../auth/useAuth.js'
+import { useWatched } from '../hooks/useSeen.js'
 import { useLists } from '../lists/useLists.js'
 import { distance, fmt, isVideo, mapsUrl, safeWebsite } from '../utils/resto.js'
+import { track } from '../utils/track.js'
+import { whyText } from '../utils/why.js'
 import ShareButton from './ShareButton.jsx'
-import { BadgeCheckIcon, GlobeIcon, ListPlusIcon, MapIcon, MapPinIcon, PhoneIcon, ShareIcon, StarIcon } from './Icons.jsx'
+import { BadgeCheckIcon, GlobeIcon, ListPlusIcon, MapIcon, MapPinIcon, NotForMeIcon, PhoneIcon, ShareIcon, StarIcon } from './Icons.jsx'
 import PlateArt from './PlateArt.jsx'
 import ReportButton from './ReportButton.jsx'
 
@@ -51,13 +54,14 @@ function Media({ resto: r, visible, slide, onSlide }) {
   )
 }
 
-export default function ReelCard({ resto: r, cuisineNames = [], onTag }) {
+export default function ReelCard({ resto: r, cuisineNames = [], onTag, onHide, onSeen }) {
   const { user } = useAuth()
   const { isSaved, openSheet } = useLists()
   const location = useLocation()
   const root = useRef(null)
   const [visible, setVisible] = useState(false)
   const [slide, setSlide] = useState(0)
+  useWatched(root, r, onSeen)
   const saved = isSaved(r._id)
   const website = safeWebsite(r.website)
   const phone = r.phone_numbers?.[0]
@@ -100,14 +104,14 @@ export default function ReelCard({ resto: r, cuisineNames = [], onTag }) {
           </span>
           <span>{rating != null ? fmt(rating) : '—'}</span>
         </div>
-        <a className="reel__act" href={mapsUrl(r)} target="_blank" rel="noopener noreferrer" aria-label={`Itinéraire vers ${r.name}`}>
+        <a className="reel__act" href={mapsUrl(r)} onClick={track(r._id, 'directions')} target="_blank" rel="noopener noreferrer" aria-label={`Itinéraire vers ${r.name}`}>
           <span className="reel__btn">
             <MapIcon />
           </span>
           <span>Y aller</span>
         </a>
         {phone ? (
-          <a className="reel__act" href={`tel:${phone.replace(/[^\d+]/g, '')}`} aria-label={`Appeler ${r.name}`}>
+          <a className="reel__act" href={`tel:${phone.replace(/[^\d+]/g, '')}`} onClick={track(r._id, 'phone')} aria-label={`Appeler ${r.name}`}>
             <span className="reel__btn">
               <PhoneIcon />
             </span>
@@ -115,7 +119,7 @@ export default function ReelCard({ resto: r, cuisineNames = [], onTag }) {
           </a>
         ) : (
           website && (
-            <a className="reel__act" href={website} target="_blank" rel="noopener noreferrer" aria-label={`Site web de ${r.name}`}>
+            <a className="reel__act" href={website} onClick={track(r._id, 'website')} target="_blank" rel="noopener noreferrer" aria-label={`Site web de ${r.name}`}>
               <span className="reel__btn">
                 <GlobeIcon />
               </span>
@@ -133,9 +137,18 @@ export default function ReelCard({ resto: r, cuisineNames = [], onTag }) {
             </>
           )}
         </ShareButton>
+        {onHide && (
+          <button type="button" className="reel__act" onClick={() => onHide(r)} aria-label={`Ne plus me proposer ${r.name}`}>
+            <span className="reel__btn">
+              <NotForMeIcon />
+            </span>
+            <span>Pas pour moi</span>
+          </button>
+        )}
       </div>
 
       <div className="reel__info">
+        {r.why && <p className="reel__why">{whyText(r.why)}</p>}
         <div className="reel__flags">
           {r.sponsored && <span className="flag flag--sponso">Sponsorisé</span>}
           {r.is_open === true && (
