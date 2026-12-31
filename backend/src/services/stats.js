@@ -23,12 +23,16 @@ async function recordEvent(restoId, event) {
   }
 }
 
-// Moyenne des restos de la même ville partageant une cuisine
-async function peers(resto) {
-  if (!resto.cuisines?.length || !resto.location?.city) return null;
-  const others = await Resto.find({ _id: { $ne: resto._id }, cuisines: { $in: resto.cuisines }, 'location.city': resto.location.city, status: { $ne: 'rejected' } })
+// Les restos de la même ville partageant une cuisine
+async function neighbours(resto) {
+  if (!resto.cuisines?.length || !resto.location?.city) return [];
+  return Resto.find({ _id: { $ne: resto._id }, cuisines: { $in: resto.cuisines }, 'location.city': resto.location.city, status: { $ne: 'rejected' } })
     .collation({ locale: 'fr', strength: 2 })
     .distinct('_id');
+}
+
+async function peers(resto) {
+  const others = await neighbours(resto);
   const rated = await Review.aggregate([{ $match: { resto: { $in: others } } }, { $group: { _id: '$resto', avg: { $avg: '$rating' } } }]);
   return rated.length >= MIN_PEERS ? { average: average(rated.map((r) => r.avg)), restos: rated.length } : null;
 }
@@ -65,4 +69,4 @@ async function restoStats(resto, now = new Date()) {
   };
 }
 
-module.exports = { recordEvent, restoStats, dayKey };
+module.exports = { MIN_PEERS, recordEvent, restoStats, neighbours, dayKey };

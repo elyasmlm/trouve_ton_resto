@@ -2,11 +2,12 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom'
 import api from '../api/client.js'
 import { useAuth } from '../auth/useAuth.js'
-import { BadgeCheckIcon, GlobeIcon, ListPlusIcon, MapIcon, MapPinIcon, PhoneIcon } from '../components/Icons.jsx'
+import { BadgeCheckIcon, GlobeIcon, CameraIcon, ListPlusIcon, MapIcon, MapPinIcon, PhoneIcon } from '../components/Icons.jsx'
 import FollowResto from '../components/FollowResto.jsx'
 import Loader from '../components/Loader.jsx'
 import OpeningHours from '../components/OpeningHours.jsx'
 import PlateArt from '../components/PlateArt.jsx'
+import PhotosSheet from '../components/PhotosSheet.jsx'
 import PostsTab from '../components/PostsTab.jsx'
 import QuestionsTab from '../components/QuestionsTab.jsx'
 import RestoDescription from '../components/RestoDescription.jsx'
@@ -109,6 +110,9 @@ export default function RestoDetail() {
   const tab = TABS.some(([key]) => key === params.get('onglet')) ? params.get('onglet') : 'infos'
   const open = (key) => setParams(key === 'infos' ? {} : { onglet: key }, { replace: true })
 
+  // ?photos=1 : lien direct depuis les conseils au restaurateur
+  const showPhotos = (on) => setParams((p) => { if (on) p.set('photos', '1'); else p.delete('photos'); return p }, { replace: true })
+
   // l'avis n'est proposé que s'il n'existe pas déjà, et jamais sur son propre resto
   const openLog = async () => {
     const mine = await api.get(`/restos/${r._id}/reviews/mine`).catch(() => null)
@@ -117,6 +121,7 @@ export default function RestoDetail() {
 
   return (
     <article className="wrap fade-in detail">
+      <div className="detail__gallery">
       <div className="detail__photos" tabIndex={0} aria-label="Photos">
         {photos.length === 0 && (
           <div className="detail__photo detail__photo--empty">
@@ -129,6 +134,12 @@ export default function RestoDetail() {
             {p.caption && <figcaption>{p.caption}</figcaption>}
           </figure>
         ))}
+      </div>
+      {user && (
+        <button type="button" className="btn btn--secondary btn--small detail__addphoto" onClick={() => showPhotos(true)}>
+          <CameraIcon /> Ajouter des photos
+        </button>
+      )}
       </div>
 
       <div className="detail__head">
@@ -245,6 +256,7 @@ export default function RestoDetail() {
           </div>
         </>
       )}
+      {user && params.has('photos') && <PhotosSheet resto={r} photos={photos} onChange={setPhotos} onClose={() => showPhotos(false)} />}
       {proposing && <ProposeSheet resto={r} onClose={() => setProposing(false)} />}
       {log && (
         <LogSheet

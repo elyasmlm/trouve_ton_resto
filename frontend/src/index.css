@@ -1094,3 +1094,14 @@ html:is([data-theme='sombre'], [data-theme='minuit']) .leaflet-tile-pane { filte
 .detail__tools .btn svg { width: 18px; height: 18px; }
 .member__tabs { scroll-margin-top: 72px; }
 .post__actions .btn--link { padding-inline: 0; min-height: 36px; }
+
+/* ---------- conseils au restaurateur, photos d'une fiche ---------- */
+.tips { list-style: none; margin: 10px 0 16px; padding: 0; display: grid; gap: 12px; }
+.tip { display: grid; gap: 8px; justify-items: start; padding: 16px; background: var(--cream); border: 1px solid var(--line); border-radius: var(--radius-sm); }
+.tip[data-level='high'] { background: var(--yellow-soft); border-color: var(--gold); }
+.tip h3 { font-size: 1.05rem; color: var(--brown-deep); }
+.tips__more { margin-bottom: 16px; }
+.tips__more summary { padding: 8px 0; font-weight: 600; color: var(--brown-deep); }
+.detail__gallery { position: relative; min-width: 0; }
+.detail__addphoto { position: absolute; right: 12px; bottom: 12px; background: var(--page); }
+.detail__addphoto svg { width: 18px; height: 18px; }

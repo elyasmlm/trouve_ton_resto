@@ -2,6 +2,7 @@ import { Fragment, useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import api from '../api/client.js'
 import { errorMessage } from '../api/errors.js'
+import Advice from '../components/Advice.jsx'
 import CriteriaBars from '../components/CriteriaBars.jsx'
 import Loader from '../components/Loader.jsx'
 import { fmt } from '../utils/resto.js'
@@ -87,9 +88,11 @@ export default function RestoStats() {
   return (
     <section className="wrap fade-in" style={{ maxWidth: 720 }}>
       <div className="feed-head">
-        <span className="eyebrow">Statistiques</span>
+        <span className="eyebrow">Statistiques et conseils</span>
         <h1>{data.resto.name}</h1>
       </div>
+
+      <Advice items={data.advice} />
 
       <h2>Ta fiche, sur 30 jours</h2>
       <div className="stats stats--wrap">
@@ -116,7 +119,7 @@ export default function RestoStats() {
       </div>
       {replies.unanswered > 0 && (
         <p>
-          <Link to={`/restos/${id}`}>Répondre aux avis</Link>
+          <Link to={`/restos/${id}?onglet=avis`}>Répondre aux avis</Link>
         </p>
       )}
       <p className="detail__muted">

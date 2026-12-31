@@ -6,7 +6,7 @@ const TITLES = [
   ['/ajouter', 'Ajouter un resto'],
   ['/listes', 'Mes listes'],
   ['/mes-restos', 'Mes restaurants'],
-  ['/mes-restos/:id/statistiques', 'Statistiques'],
+  ['/mes-restos/:id/statistiques', 'Statistiques et conseils'],
   ['/restos/:id/modifier', 'Modifier une fiche'],
   ['/restos/:id/corriger', 'Corriger une fiche'],
   ['/restos/:id/usurpation', 'Contester un rattachement'],

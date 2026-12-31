@@ -19,6 +19,7 @@ const { deleteRestoCommunity, restoCommunity } = require('../services/community'
 const { isOpenAt } = require('../utils/openHours');
 const { createLimiter } = require('../middleware/rateLimit');
 const { recordEvent, restoStats } = require('../services/stats');
+const { restoAdvice } = require('../services/advice');
 const { trackContact, trackOpen } = require('../services/signals');
 const Suggestion = require('../models/Suggestion');
 const Visit = require('../models/Visit');
@@ -135,7 +136,8 @@ router.post('/:id/events', loadResto, async (req, res, next) => {
 router.get('/:id/stats', requireAuth, loadResto, async (req, res, next) => {
   try {
     if (!(req.user.restos || []).some((id) => id.equals(req.resto._id))) throw httpError(403, 'Only the resto owner can see its statistics');
-    res.json({ resto: { _id: req.resto._id, name: req.resto.name }, stats: await restoStats(req.resto) });
+    const stats = await restoStats(req.resto);
+    res.json({ resto: { _id: req.resto._id, name: req.resto.name }, stats, advice: await restoAdvice(req.resto, stats) });
   } catch (err) {
     next(err);
   }
