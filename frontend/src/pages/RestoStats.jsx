@@ -2,6 +2,7 @@ import { Fragment, useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import api from '../api/client.js'
 import { errorMessage } from '../api/errors.js'
+import CriteriaBars from '../components/CriteriaBars.jsx'
 import Loader from '../components/Loader.jsx'
 import { fmt } from '../utils/resto.js'
 
@@ -138,6 +139,13 @@ export default function RestoStats() {
           ))}
         </div>
       </section>
+
+      {Object.keys(rating.criteria || {}).length > 0 && (
+        <section className="chart">
+          <h2>Notes par critère</h2>
+          <CriteriaBars criteria={rating.criteria} />
+        </section>
+      )}
 
       <Columns
         title="Avis par mois"
