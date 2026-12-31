@@ -4,6 +4,7 @@ const Badge = require('../models/Badge');
 const Cuisine = require('../models/Cuisine');
 const List = require('../models/List');
 const Report = require('../models/Report');
+const Suggestion = require('../models/Suggestion');
 const Resto = require('../models/Resto');
 const Review = require('../models/Review');
 const User = require('../models/User');
@@ -26,11 +27,12 @@ const parisDate = (date) => Object.fromEntries(paris.formatToParts(date).map((p)
 async function collectStats(user) {
   const owned = user.restos || [];
   const isOwn = new Set(owned.map(String));
-  const [all, added, lists, reports, replies, cuisines, mine] = await Promise.all([
+  const [all, added, lists, reports, corrections, replies, cuisines, mine] = await Promise.all([
     Review.find({ user: user._id }).populate({ path: 'resto', select: 'cuisines price_range location vegan halal_certificate status' }).lean(),
     Resto.countDocuments({ added_by: user._id, verified: true, _id: { $nin: owned } }),
     List.find({ user: user._id }).select('type restos collaborators is_public').lean(),
     Report.countDocuments({ reporter: user._id, status: 'resolved', resolution: 'removed' }),
+    Suggestion.countDocuments({ user: user._id, status: 'accepted' }),
     Review.countDocuments({ 'reply.user': user._id }),
     Cuisine.find().select('cuisine_name').lean(),
     owned.length ? Review.aggregate([{ $match: { resto: { $in: owned } } }, { $group: { _id: '$resto', n: { $sum: 1 }, avg: { $avg: '$rating' } } }]) : [],
@@ -71,7 +73,7 @@ async function collectStats(user) {
     detailed: count((r) => (r.comment || '').length >= 200),
     pioneer: firsts.filter((f) => String(f.user) === String(user._id)).length,
     added,
-    reports,
+    reports: reports + corrections, // un signalement retenu ou une correction acceptée
     byCuisine,
     cuisineTotal: cuisines.length,
     vegan: count((r) => r.resto.vegan),

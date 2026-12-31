@@ -16,8 +16,8 @@ function ago(date) {
 }
 
 // Où mène une notification : la liste, ou à défaut la fiche du resto concerné
-const ADMIN_TYPES = ['claim_request', 'dispute_report', 'dispute_verified']
-const MINE_TYPES = ['dispute_opened', 'dispute_verification']
+const ADMIN_TYPES = ['suggestion_review', 'claim_request', 'dispute_report', 'dispute_verified']
+const MINE_TYPES = ['suggestion_new', 'dispute_opened', 'dispute_verification']
 const target = (n) =>
   n.type === 'new_badge' ? '/badges' : ADMIN_TYPES.includes(n.type) ? '/admin' : MINE_TYPES.includes(n.type) ? '/mes-restos' : n.data?.list ? `/listes/${n.data.list}` : n.data?.resto ? `/restos/${n.data.resto}` : null
 

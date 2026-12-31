@@ -63,6 +63,14 @@ export default function App() {
           }
         />
         <Route
+          path="restos/:id/corriger"
+          element={
+            <RequireAuth>
+              <EditResto />
+            </RequireAuth>
+          }
+        />
+        <Route
           path="restos/:id/usurpation"
           element={
             <RequireAuth>

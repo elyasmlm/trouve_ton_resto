@@ -10,13 +10,14 @@ const Photo = require('../models/Photo');
 const Report = require('../models/Report');
 const Resto = require('../models/Resto');
 const Review = require('../models/Review');
+const Suggestion = require('../models/Suggestion');
 const User = require('../models/User');
 const { removeImageFiles } = require('./images');
 const { recomputeInsideRating } = require('./ratings');
 
 async function exportData(user) {
   const id = user._id;
-  const [reviews, replies, photos, lists, claims, disputes, reports, notifications, restos] = await Promise.all([
+  const [reviews, replies, photos, lists, claims, disputes, reports, notifications, restos, corrections] = await Promise.all([
     Review.find({ user: id }).select('-__v -reply.user').lean(),
     Review.find({ 'reply.user': id }).select('resto reply.text reply.date').lean(),
     Photo.find({ user: id }).select('-__v').lean(),
@@ -26,8 +27,9 @@ async function exportData(user) {
     Report.find({ reporter: id }).select('type target reason details status created_at').lean(),
     Notification.find({ user: id }).select('message read created_at').lean(),
     Resto.find({ added_by: id }).select('name location created_at').lean(),
+    Suggestion.find({ user: id }).select('resto changes note status created_at').lean(),
   ]);
-  return { exported_at: new Date(), account: user.toJSON(), reviews, replies, photos, lists, claims, disputes, reports, notifications, restos_added: restos };
+  return { exported_at: new Date(), account: user.toJSON(), reviews, replies, photos, lists, claims, disputes, reports, notifications, restos_added: restos, corrections };
 }
 
 // Efface le compte et ce que la personne a publié. Les fiches de restos qu'elle a ajoutées restent, sans son nom.
@@ -56,6 +58,7 @@ async function deleteAccount(user) {
     Dispute.updateMany({ against: id }, { $pull: { against: id } }),
     Challenge.deleteMany({ $or: [{ ref: { $in: [...claims, ...disputes] } }, { created_by: id }] }),
     Report.deleteMany({ $or: [{ reporter: id }, { target: { $in: [...reviewIds, ...photos.map((p) => p._id)] } }] }),
+    Suggestion.deleteMany({ user: id }),
     PasswordReset.deleteMany({ user: id }),
     MailCode.deleteMany({ user: id }),
     Resto.updateMany({ added_by: id }, { $unset: { added_by: '' } }),

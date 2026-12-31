@@ -7,6 +7,7 @@ import { BadgeCheckIcon } from '../components/Icons.jsx'
 import ClaimProof from '../components/ClaimProof.jsx'
 import CompanyFields from '../components/CompanyFields.jsx'
 import DisputesSection from '../components/DisputesSection.jsx'
+import SuggestionQueue from '../components/SuggestionQueue.jsx'
 import Loader from '../components/Loader.jsx'
 import { cleanSiret, isValidSiret } from '../utils/siret.js'
 
@@ -135,6 +136,13 @@ export default function MesRestos() {
             ))}
           </ul>
         </section>
+      )}
+
+      {mine.restos.length > 0 && (
+        <SuggestionQueue>
+          <h2 id="corrections">Corrections proposées par des membres</h2>
+          <p>Accepte ce qui est juste : la fiche est mise à jour tout de suite. Sans réponse de ta part sous 14 jours, notre équipe s’en occupe.</p>
+        </SuggestionQueue>
       )}
 
       {mine.claims.length > 0 && (

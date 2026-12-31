@@ -51,6 +51,10 @@ Parti pris de l'appli : seuls les restos **halal** ou proposant une **option vé
 
 Après une mise à jour du code de recherche : `npm run backfill:search`.
 
+## Corrections de fiches
+
+Tout membre peut proposer une correction ; la fiche ne change qu'une fois la correction acceptée, champ par champ. Elle est traitée par le restaurateur rattaché ou, à défaut (ou après 14 jours sans réponse), par la modération. Un changement de régime (halal / végé) est **toujours** décidé par la modération. Une fiche devenue ni halal ni végé n'est plus affichée.
+
 ## Recherche
 
 `services/searchIntent.js` transforme une phrase (« pizza pas chère ouverte ce soir à Lyon ») en filtres, `services/vocabulary.js` connaît les mots du catalogue et sert à corriger les fautes de frappe. L'API renvoie ce qu'elle a compris (`understood`, `corrected`, `ignored`) et le site l'affiche.

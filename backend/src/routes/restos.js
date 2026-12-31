@@ -17,6 +17,8 @@ const ratingRoutes = require('./ratings');
 const { isOpenAt } = require('../utils/openHours');
 const { createLimiter } = require('../middleware/rateLimit');
 const { recordEvent, restoStats } = require('../services/stats');
+const Suggestion = require('../models/Suggestion');
+const { propose } = require('../services/suggestions');
 
 const router = express.Router();
 
@@ -162,6 +164,32 @@ router.patch('/:id', requireAuth, loadResto, requireEditor, async (req, res, nex
   }
 });
 
+// ---------- corrections proposées par les membres ----------
+const MAX_SUGGESTIONS_PER_DAY = 10;
+
+// Ma correction en attente sur ce resto (null sinon)
+router.get('/:id/suggestions/mine', requireAuth, loadResto, async (req, res, next) => {
+  try {
+    res.json({ suggestion: await Suggestion.findOne({ resto: req.resto._id, user: req.user._id, status: 'pending' }).lean() });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// POST { changes: { champ: valeur }, note, geo } : rien n'est publié avant validation
+router.post('/:id/suggestions', requireAuth, requireVerifiedMail, loadResto, async (req, res, next) => {
+  try {
+    if (req.resto.status === 'rejected') throw httpError(404, 'Resto not found');
+    if (canEdit(req.user, req.resto)) throw httpError(409, 'You can edit this resto directly');
+    const since = new Date(Date.now() - 24 * 3600 * 1000);
+    if ((await Suggestion.countDocuments({ user: req.user._id, created_at: { $gte: since } })) >= MAX_SUGGESTIONS_PER_DAY) throw httpError(429, `You can send up to ${MAX_SUGGESTIONS_PER_DAY} suggestions per day`);
+    res.status(201).json({ suggestion: await propose(req.user, req.resto, req.body || {}) });
+  } catch (err) {
+    if (err.code === 11000) return next(httpError(409, 'You already have a suggestion waiting for this resto'));
+    next(err);
+  }
+});
+
 router.put('/:id/open-hours', requireAuth, loadResto, requireEditor, async (req, res, next) => {
   try {
     const { timezone, weekly, exceptions, temporaryClosures } = req.body || {};
@@ -185,6 +213,7 @@ router.delete('/:id', requireAuth, requireRole('admin'), loadResto, async (req, 
     await Promise.all([
       OpenHours.deleteMany({ resto: id }),
       Rating.deleteMany({ resto: id }),
+      Suggestion.deleteMany({ resto: id }),
       Review.deleteMany({ resto: id }),
       Photo.find({ resto: id }).lean().then((photos) => Promise.all(photos.map((p) => removeImageFiles(p).catch(() => {})))).then(() => Photo.deleteMany({ resto: id })),
       db.collection('resto_stats').deleteMany({ resto: id }),
