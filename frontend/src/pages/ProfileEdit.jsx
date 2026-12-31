@@ -1,8 +1,9 @@
 import { useId, useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import api from '../api/client.js'
 import { errorMessage } from '../api/errors.js'
 import { useAuth } from '../auth/useAuth.js'
+import BadgePicker from '../components/BadgePicker.jsx'
 
 // Modifier le nom du profil : libre (pour un restaurateur, ce peut être le nom d'un groupe plutôt que d'un resto)
 export default function ProfileEdit() {
@@ -13,6 +14,8 @@ export default function ProfileEdit() {
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const pro = user.role === 'restaurateur'
+  const [params, setParams] = useSearchParams()
+  const tab = params.get('onglet') === 'badges' ? 'badges' : 'profil'
 
   const submit = async (e) => {
     e.preventDefault()
@@ -34,6 +37,16 @@ export default function ProfileEdit() {
         <span className="eyebrow">Mon compte</span>
         <h1>Modifier mon profil</h1>
       </div>
+      <div className="authtabs" role="tablist" aria-label="Personnalisation du profil">
+        {[['profil', 'Profil'], ['badges', 'Badges']].map(([key, label]) => (
+          <button key={key} type="button" role="tab" aria-selected={tab === key} onClick={() => setParams(key === 'badges' ? { onglet: key } : {}, { replace: true })}>
+            {label}
+          </button>
+        ))}
+      </div>
+      {tab === 'badges' ? (
+        <BadgePicker />
+      ) : (
       <form className="form" onSubmit={submit}>
         <div className="field">
           <label htmlFor={id}>{pro ? 'Nom du profil' : 'Pseudo'}</label>
@@ -54,6 +67,7 @@ export default function ProfileEdit() {
           </Link>
         </div>
       </form>
+      )}
     </section>
   )
 }

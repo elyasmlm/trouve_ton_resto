@@ -1,9 +1,11 @@
 const express = require('express');
 const mongoose = require('mongoose');
 const Cuisine = require('../models/Cuisine');
+const User = require('../models/User');
 const { requireAuth, httpError } = require('../middleware/auth');
 const { signToken, needsRenewal } = require('../services/tokens');
 const { syncProgress } = require('../services/progress');
+const { MAX_SHOWCASE } = require('../services/badges');
 
 const router = express.Router();
 
@@ -17,6 +19,23 @@ router.get('/me', requireAuth, (req, res) => {
 router.get('/me/progress', requireAuth, async (req, res, next) => {
   try {
     res.json(await syncProgress(req.user._id));
+  } catch (err) {
+    next(err);
+  }
+});
+
+// PUT { codes } : les badges (obtenus) à afficher à côté du pseudo
+router.put('/me/showcase', requireAuth, async (req, res, next) => {
+  try {
+    const { codes } = req.body || {};
+    if (!Array.isArray(codes) || codes.length > MAX_SHOWCASE || new Set(codes).size !== codes.length) {
+      throw httpError(400, `choose up to ${MAX_SHOWCASE} different badges`);
+    }
+    const { badges } = await syncProgress(req.user._id);
+    const earned = new Set(badges.filter((b) => b.unlocked_at).map((b) => b.code));
+    if (!codes.every((c) => earned.has(c))) throw httpError(400, 'You have not unlocked this badge');
+    const user = await User.findByIdAndUpdate(req.user._id, { $set: { showcase: codes } }, { new: true });
+    res.json({ user });
   } catch (err) {
     next(err);
   }

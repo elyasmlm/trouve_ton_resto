@@ -127,3 +127,28 @@ describe('progress', () => {
     expect(res.xp).toBe(0);
   });
 });
+
+describe('badges next to the username', () => {
+  const show = (codes, who = user) => request(app).put('/api/users/me/showcase').set(as(who)).send({ codes });
+
+  it('shows the chosen badges on reviews, and removes a lost one', async () => {
+    const resto = await makeResto();
+    await review(resto);
+    expect((await show(['review_1', 'pioneer_1'])).body.user.showcase).toEqual(['review_1', 'pioneer_1']);
+    const [item] = (await request(app).get(`/api/restos/${resto._id}/reviews`)).body.items;
+    expect(item.user.badges.map((b) => b.code)).toEqual(['review_1', 'pioneer_1']);
+    expect(item.user.showcase).toBeUndefined();
+
+    await Review.deleteMany({});
+    await progress();
+    expect((await User.findById(user.id).lean()).showcase).toEqual([]);
+  });
+
+  it('refuses locked, repeated or too many badges', async () => {
+    expect((await show(['review_100'])).status).toBe(400);
+    expect((await show(['a', 'b', 'c', 'd'])).status).toBe(400);
+    await review(await makeResto());
+    expect((await show(['review_1', 'review_1'])).status).toBe(400);
+    expect((await request(app).put('/api/users/me/showcase').send({ codes: [] })).status).toBe(401);
+  });
+});

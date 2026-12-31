@@ -29,7 +29,7 @@ const BADGES = [
   specialist('cuisine_italian', 'Pizzaiolo d’honneur', 'Italienne'),
   specialist('cuisine_japanese', 'Maître sushi', 'Japonaise'),
   specialist('cuisine_burger', 'Chasseur de burgers', 'Burger'),
-  specialist('cuisine_moroccan', 'Roi du couscous', 'Marocaine'),
+  specialist('cuisine_moroccan', 'Maître du tajine', 'Marocaine'),
   badge('Spécialistes', 'silver', 'asia_tour', 'Tour d’Asie', 'Donne ton avis sur 3 cuisines d’Asie', 3, (s) => ASIAN.filter((c) => s.byCuisine.has(c)).length),
   specialist('cuisine_french', 'French touch', 'Française'),
   badge('Régimes et budget', 'silver', 'vegan_5', 'Herbivore', 'Donne ton avis sur 5 restos avec options véganes', 5, (s) => s.vegan),
@@ -45,18 +45,18 @@ const BADGES = [
   badge('Pionnier', 'bronze', 'pioneer_1', 'Pionnier', 'Sois le premier à donner un avis sur un resto', 1, (s) => s.pioneer),
   badge('Pionnier', 'gold', 'pioneer_10', 'Défricheur', 'Sois le premier avis sur 10 restos', 10, (s) => s.pioneer),
   ...tiers('Découvreur', (s) => s.added, [
-    ['bronze', 'added_1', 'Découvreur', 'Ajoute un resto validé par un admin', 1],
-    ['silver', 'added_5', 'Explorateur', 'Ajoute 5 restos validés', 5],
-    ['gold', 'added_15', 'Cartographe', 'Ajoute 15 restos validés', 15],
-    ['gold', 'added_50', 'Légende du quartier', 'Ajoute 50 restos validés', 50],
+    ['bronze', 'added_1', 'Découvreur', 'Ajoute ton premier resto', 1],
+    ['silver', 'added_5', 'Explorateur', 'Ajoute 5 restos', 5],
+    ['gold', 'added_15', 'Cartographe', 'Ajoute 15 restos', 15],
+    ['gold', 'added_50', 'Légende du quartier', 'Ajoute 50 restos', 50],
   ]),
   list('bronze', 'eaten_10', 'Fourchette active', 'Marque 10 restos comme visités', 10, (s) => s.eaten),
   list('silver', 'eaten_50', 'Pilier de table', 'Marque 50 restos comme visités', 50, (s) => s.eaten),
   list('bronze', 'wishlist_20', 'Grande faim', 'Mets 20 restos dans tes envies', 20, (s) => s.wishlist),
   list('bronze', 'list_shared', 'À table ensemble', 'Partage une liste avec quelqu’un', 1, (s) => s.shared),
   list('bronze', 'list_public', 'Bonnes adresses', 'Rends publique une liste qui contient un resto', 1, (s) => s.published),
-  badge('Vigie', 'bronze', 'report_1', 'Œil ouvert', 'Fais un signalement confirmé par un admin', 1, (s) => s.reports),
-  badge('Vigie', 'silver', 'report_5', 'Vigie', 'Fais 5 signalements confirmés', 5, (s) => s.reports),
+  badge('Vigie', 'bronze', 'report_1', 'Œil ouvert', 'Aide à corriger une erreur avec un signalement', 1, (s) => s.reports),
+  badge('Vigie', 'silver', 'report_5', 'Vigie', 'Fais 5 signalements utiles', 5, (s) => s.reports),
   badge('Restaurateur', 'silver', 'pro_verified', 'Certifié', 'Fais rattacher ton resto à ton compte', 1, (s) => s.owned),
   badge('Restaurateur', 'silver', 'pro_replies', 'À l’écoute', 'Réponds à 10 avis', 10, (s) => s.replies),
   badge('Restaurateur', 'gold', 'pro_loved', 'Table adorée', 'Obtiens 4,5 de moyenne sur au moins 10 avis', 1, (s) => s.loved),
@@ -68,4 +68,9 @@ const BADGES = [
   secret('secret_range', 'Toute la gamme', 'Avoir mis les notes 1, 2, 3, 4 et 5', (s) => s.ratings, 5),
 ];
 
-module.exports = { BADGES };
+const MAX_SHOWCASE = 3;
+const byCode = new Map(BADGES.map((b) => [b.code, b]));
+// ce qu'on montre des badges choisis par quelqu'un, dans l'ordre de son choix
+const publicBadges = (codes) => (codes || []).map((c) => byCode.get(c)).filter(Boolean).map(({ code, name, tier }) => ({ code, name, tier }));
+
+module.exports = { BADGES, MAX_SHOWCASE, publicBadges };

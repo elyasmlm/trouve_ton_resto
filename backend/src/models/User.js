@@ -39,6 +39,7 @@ const userSchema = new mongoose.Schema(
     rank: { type: mongoose.Schema.Types.ObjectId, ref: 'Rank' },
     restos: [{ type: mongoose.Schema.Types.ObjectId, ref: 'Resto' }],
     badges: [{ _id: false, badge: { type: mongoose.Schema.Types.ObjectId, ref: 'Badge' }, unlocked_at: Date }],
+    showcase: [String], // codes des badges affichés à côté du pseudo
     exp_points: { type: Number, default: 0 },
     level: { type: Number, default: 1 },
     social_networks: socialNetworks,
