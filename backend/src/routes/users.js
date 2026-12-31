@@ -9,7 +9,10 @@ const { openSession, closeSession } = require('../services/session');
 const { sendMailCode, confirmMailCode } = require('../services/mailCodes');
 const { sendMessage } = require('../services/messaging');
 const { syncProgress } = require('../services/progress');
-const { MAX_SHOWCASE } = require('../services/badges');
+const { THEMES, APP_THEMES, isPremium, showcaseLimit } = require('../utils/style');
+const { uploadFiles } = require('../middleware/upload');
+const { saveCropped } = require('../services/images');
+const { setProfileImage } = require('../services/profile');
 const { createLimiter, tooMany } = require('../middleware/rateLimit');
 const { exportData, deleteAccount } = require('../services/account');
 
@@ -125,8 +128,9 @@ router.get('/me/progress', requireAuth, async (req, res, next) => {
 router.put('/me/showcase', requireAuth, async (req, res, next) => {
   try {
     const { codes } = req.body || {};
-    if (!Array.isArray(codes) || codes.length > MAX_SHOWCASE || new Set(codes).size !== codes.length) {
-      throw httpError(400, `choose up to ${MAX_SHOWCASE} different badges`);
+    const max = showcaseLimit(req.user);
+    if (!Array.isArray(codes) || codes.length > max || new Set(codes).size !== codes.length) {
+      throw httpError(400, `choose up to ${max} different badges`);
     }
     const { badges } = await syncProgress(req.user._id);
     const earned = new Set(badges.filter((b) => b.unlocked_at).map((b) => b.code));
@@ -176,6 +180,56 @@ router.patch('/me/profile', requireAuth, async (req, res, next) => {
     }
     if (visibility !== undefined) set('journal_visibility', visibility);
     await req.user.save({ validateModifiedOnly: true });
+    res.json({ user: req.user });
+  } catch (err) {
+    next(err);
+  }
+});
+
+function requirePremium(req, res, next) {
+  next(isPremium(req.user) ? undefined : httpError(403, 'This is for premium members'));
+}
+
+// PATCH { banner?, theme?, color?, frame?, app_theme? } : apparence du profil et de l'appli. null remet la valeur d'origine.
+router.patch('/me/style', requireAuth, async (req, res, next) => {
+  try {
+    const { banner, theme, color, frame, app_theme: appTheme } = req.body || {};
+    const paid = THEMES.premium.includes(theme) || Boolean(frame) || Boolean(color) || APP_THEMES.premium.includes(appTheme);
+    if (paid && !isPremium(req.user)) throw httpError(403, 'This is for premium members');
+    for (const [key, value] of [['profile.style.theme', theme], ['profile.style.color', color], ['profile.style.frame', frame], ['app_theme', appTheme]]) {
+      if (value !== undefined) req.user.set(key, value === null ? undefined : value);
+    }
+    if (banner === undefined) await req.user.save({ validateModifiedOnly: true });
+    else await setProfileImage(req.user, 'banner', banner === null ? null : { preset: banner }); // retire aussi une image envoyée
+    res.json({ user: req.user });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// Photo de profil et image de bannière (multipart, champ « files »)
+const imagesPerDay = createLimiter({ max: 30, windowMs: 24 * 60 * 60 * 1000 });
+const IMAGES = { avatar: { width: 320, height: 320 }, banner: { width: 1500, height: 500 } };
+
+const uploadProfileImage = (key) => async (req, res, next) => {
+  try {
+    const [file] = req.files || [];
+    if (!file) throw httpError(400, 'Send an image file (multipart/form-data, field "files")');
+    const wait = imagesPerDay.take(String(req.user._id));
+    if (wait) throw tooMany(res, wait);
+    const { url, thumb, animated } = await saveCropped(file.buffer, { ...IMAGES[key], animated: key === 'avatar' && isPremium(req.user) });
+    await setProfileImage(req.user, key, { url, thumb, ...(animated && { animated }) });
+    res.json({ user: req.user });
+  } catch (err) {
+    next(err);
+  }
+};
+router.put('/me/avatar', requireAuth, uploadFiles, uploadProfileImage('avatar'));
+router.put('/me/banner', requireAuth, requirePremium, uploadFiles, uploadProfileImage('banner'));
+
+router.delete('/me/avatar', requireAuth, async (req, res, next) => {
+  try {
+    await setProfileImage(req.user, 'avatar', null);
     res.json({ user: req.user });
   } catch (err) {
     next(err);

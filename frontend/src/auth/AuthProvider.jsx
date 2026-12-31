@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import api, { OLD_TOKEN_KEY, SESSION_KEY, storage } from '../api/client.js'
+import { applyTheme } from '../utils/theme.js'
 import { AuthContext } from './AuthContext.js'
 
 const GUEST_KEY = 'ttr_guest'
@@ -37,6 +38,12 @@ export default function AuthProvider({ children }) {
       cancelled = true
     }
   }, [])
+
+  // Les couleurs choisies suivent le compte d'un appareil à l'autre
+  const appTheme = user?.app_theme
+  useEffect(() => {
+    if (appTheme) applyTheme(appTheme)
+  }, [appTheme])
 
   useEffect(() => {
     const onUnauthorized = () => setUser(null)

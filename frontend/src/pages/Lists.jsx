@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { errorMessage } from '../api/errors.js'
 import { CheckCircleIcon, FolderIcon, ListIcon } from '../components/Icons.jsx'
+import ListCover from '../components/ListCover.jsx'
 import Loader from '../components/Loader.jsx'
 import { useLists } from '../lists/useLists.js'
 
@@ -45,6 +46,7 @@ export default function Lists() {
           return (
             <li key={list._id}>
               <Link to={`/listes/${list._id}`} className="list-card">
+                <ListCover list={list} className="list-card__cover" />
                 <span className="list-card__icon">
                   <Icon />
                 </span>

@@ -2,7 +2,8 @@ const express = require('express');
 const mongoose = require('mongoose');
 const Review = require('../models/Review');
 const User = require('../models/User');
-const { publicBadges } = require('../services/badges');
+const { shownBadges } = require('../services/members');
+const { visibleStyle } = require('../utils/style');
 const { notify } = require('../services/notifications');
 const loadResto = require('../middleware/loadResto');
 const { requireAuth, requireVerifiedMail, httpError } = require('../middleware/auth');
@@ -57,7 +58,7 @@ router.get('/', loadResto, async (req, res, next) => {
     if (!sort) throw httpError(400, `sort must be one of ${Object.keys(SORTS).join(', ')}`);
     const filter = { resto: req.resto._id };
     const [items, total] = await Promise.all([
-      Review.find(filter).sort({ ...sort, _id: 1 }).skip(p.skip).limit(p.limit).populate('user', 'username showcase').lean(),
+      Review.find(filter).sort({ ...sort, _id: 1 }).skip(p.skip).limit(p.limit).populate('user', 'username showcase role profile.style').lean(),
       Review.countDocuments(filter),
     ]);
     // les avis que la personne connectée a déjà trouvés utiles
@@ -65,8 +66,10 @@ router.get('/', loadResto, async (req, res, next) => {
     for (const review of items) if (voted.has(String(review._id))) review.voted = true;
     for (const { user } of items) {
       if (!user) continue;
-      if (user.showcase?.length) user.badges = publicBadges(user.showcase);
-      delete user.showcase;
+      if (user.showcase?.length) user.badges = shownBadges(user);
+      const { avatar, frame } = visibleStyle(user);
+      for (const key of ['showcase', 'role', 'profile']) delete user[key];
+      if (avatar || frame) user.profile = { style: { avatar, frame } };
     }
     res.json(pageResult(items, total, p));
   } catch (err) {

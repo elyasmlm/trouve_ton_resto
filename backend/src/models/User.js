@@ -3,6 +3,8 @@ const bcrypt = require('bcryptjs');
 
 const ROLES = ['user', 'premium', 'restaurateur', 'admin'];
 
+const { BANNERS, THEMES, FRAMES, APP_THEMES, HEX } = require('../utils/style');
+
 const socialNetworks = new mongoose.Schema(
   {
     facebook: String,
@@ -47,7 +49,15 @@ const userSchema = new mongoose.Schema(
       links: { type: [{ type: String, trim: true, maxlength: 200, match: [/^https:\/\/[^\s"<>]+$/i, 'links must start with https://'] }], default: undefined },
       favorites: { type: [{ type: mongoose.Schema.Types.ObjectId, ref: 'Resto' }], default: undefined }, // 4 restos préférés, en tête du profil
       journal_visibility: { type: String, enum: ['public', 'friends', 'private'] },
+      style: {
+        avatar: { url: String, thumb: String, animated: Boolean },
+        banner: { preset: { type: String, enum: BANNERS }, url: String, thumb: String },
+        theme: { type: String, enum: [...THEMES.free, ...THEMES.premium] },
+        color: { type: String, match: HEX }, // couleur choisie, avec le thème « perso »
+        frame: { type: String, enum: FRAMES },
+      },
     },
+    app_theme: { type: String, enum: [...APP_THEMES.free, ...APP_THEMES.premium] }, // couleurs de toute l'appli
     showcase: [String], // codes des badges affichés à côté du pseudo
     exp_points: { type: Number, default: 0 },
     level: { type: Number, default: 1 },

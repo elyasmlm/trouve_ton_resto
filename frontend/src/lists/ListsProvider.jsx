@@ -38,7 +38,7 @@ export default function ListsProvider({ children }) {
   const replace = useCallback((list) => {
     setState((s) => {
       const exists = s.lists.some((l) => l._id === list._id)
-      return { ...s, lists: sortLists(exists ? s.lists.map((l) => (l._id === list._id ? list : l)) : [...s.lists, list]) }
+      return { ...s, lists: sortLists(exists ? s.lists.map((l) => (l._id === list._id ? { thumbs: l.thumbs, ...list } : l)) : [...s.lists, list]) }
     })
   }, [])
 

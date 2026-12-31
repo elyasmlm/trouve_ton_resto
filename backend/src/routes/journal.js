@@ -7,6 +7,8 @@ const { requireAuth, httpError } = require('../middleware/auth');
 const { ensureDefaultLists } = require('../services/lists');
 const { journalItems } = require('../services/members');
 const { dayKey } = require('../services/stats');
+const { yearRecap } = require('../services/recap');
+const { isPremium } = require('../utils/style');
 
 const router = express.Router();
 router.use(requireAuth);
@@ -59,6 +61,17 @@ router.post('/', async (req, res, next) => {
       List.updateOne({ user: req.user._id, type: 'wishlist' }, { $pull: { restos: resto._id } }),
     ]);
     res.status(201).json({ visit: await present(visit) });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// Bilan d'une année : résumé pour tous, détail pour le premium
+router.get('/recap/:year', async (req, res, next) => {
+  try {
+    const year = Number(req.params.year);
+    if (!Number.isInteger(year) || year < 2000 || year > new Date().getFullYear()) throw httpError(400, 'year is invalid');
+    res.json({ recap: await yearRecap(req.user._id, year, isPremium(req.user)) });
   } catch (err) {
     next(err);
   }

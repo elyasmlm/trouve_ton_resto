@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import api from '../api/client.js'
 import { errorMessage } from '../api/errors.js'
 import { useAuth } from '../auth/useAuth.js'
+import Avatar from '../components/Avatar.jsx'
 import Showcase from '../components/Showcase.jsx'
 import { memberPath } from '../utils/members.js'
 
@@ -41,9 +42,7 @@ export default function Account() {
   return (
     <section className="fade-in wrap" style={{ maxWidth: 560 }}>
       <div className="profile">
-        <div className="avatar" aria-hidden="true">
-          {user.username.charAt(0).toUpperCase()}
-        </div>
+        <Avatar member={user} size={104} />
         <h1 style={{ fontSize: '2rem' }}>
           {user.username}{' '}
           <Showcase size={44} badges={(user.showcase || []).map((code) => progress?.badges.find((b) => b.code === code && b.unlocked_at)).filter(Boolean)} />
