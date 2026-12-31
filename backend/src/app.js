@@ -19,6 +19,7 @@ const notificationRoutes = require('./routes/notifications');
 const claimRoutes = require('./routes/claims');
 const disputeRoutes = require('./routes/disputes');
 const suggestionRoutes = require('./routes/suggestions');
+const pageRoutes = require('./routes/pages');
 const trackProgress = require('./middleware/trackProgress');
 const { createLimiter, perIp } = require('./middleware/rateLimit');
 const { notFound, errorHandler } = require('./middleware/errorHandler');
@@ -59,6 +60,8 @@ app.use('/api/notifications', notificationRoutes);
 app.use('/api/claims', claimRoutes);
 app.use('/api/disputes', disputeRoutes);
 app.use('/api/suggestions', suggestionRoutes);
+
+app.use(pageRoutes); // le site lui-même, une fois construit
 
 app.use(notFound);
 app.use(errorHandler);

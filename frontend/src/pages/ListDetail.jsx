@@ -6,6 +6,8 @@ import { useAuth } from '../auth/useAuth.js'
 import Loader from '../components/Loader.jsx'
 import RestoCard from '../components/RestoCard.jsx'
 import { useLists } from '../lists/useLists.js'
+import { usePageTitle } from '../hooks/usePageTitle.js'
+import ShareButton from '../components/ShareButton.jsx'
 
 const TYPE_LABEL = { wishlist: 'Wishlist', eatenlist: 'Déjà testés', custom: 'Liste perso' }
 
@@ -34,6 +36,8 @@ export default function ListDetail() {
       cancelled = true
     }
   }, [id, user?._id])
+
+  usePageTitle(data.list ? data.list.name : data.status === 'missing' ? 'Page introuvable' : undefined)
 
   const apply = (list) => {
     setData((d) => ({ ...d, list }))
@@ -64,7 +68,6 @@ export default function ListDetail() {
 
   const { list, restos, canWrite } = data
   const custom = list.type === 'custom'
-  const shareUrl = `${window.location.origin}/listes/${list._id}`
 
   const rename = (e) => {
     e.preventDefault()
@@ -98,10 +101,6 @@ export default function ListDetail() {
       forget(list._id)
       navigate('/listes')
     })
-  const copy = () => run(async () => {
-    await navigator.clipboard.writeText(shareUrl)
-    setMessage('Lien copié !')
-  })
 
   return (
     <section className="wrap fade-in">
@@ -142,11 +141,7 @@ export default function ListDetail() {
             <input type="checkbox" checked={list.is_public} onChange={(e) => run(async () => apply((await api.patch(`/lists/${list._id}`, { is_public: e.target.checked })).data.list))} />
             <span>Liste publique (visible avec le lien)</span>
           </label>
-          {list.is_public && (
-            <button type="button" className="pill" onClick={copy}>
-              Copier le lien
-            </button>
-          )}
+          {list.is_public && <ShareButton className="pill" path={`/listes/${list._id}`} title={list.name} text={`${list.name}, ma liste de restos`} />}
           {custom && (
             <>
               <button type="button" className="pill" onClick={() => setRenaming(list.name)}>

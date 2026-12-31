@@ -3,6 +3,7 @@ import { Link, useLocation } from 'react-router-dom'
 import { useAuth } from '../auth/useAuth.js'
 import { useLists } from '../lists/useLists.js'
 import { distance, fmt, isVideo, mapsUrl, safeWebsite } from '../utils/resto.js'
+import ShareButton from './ShareButton.jsx'
 import { BadgeCheckIcon, GlobeIcon, ListPlusIcon, MapIcon, MapPinIcon, PhoneIcon, ShareIcon, StarIcon } from './Icons.jsx'
 import PlateArt from './PlateArt.jsx'
 import ReportButton from './ReportButton.jsx'
@@ -56,7 +57,6 @@ export default function ReelCard({ resto: r, cuisineNames = [], onTag }) {
   const location = useLocation()
   const root = useRef(null)
   const [visible, setVisible] = useState(false)
-  const [copied, setCopied] = useState(false)
   const [slide, setSlide] = useState(0)
   const saved = isSaved(r._id)
   const website = safeWebsite(r.website)
@@ -71,21 +71,6 @@ export default function ReelCard({ resto: r, cuisineNames = [], onTag }) {
     io.observe(el)
     return () => io.disconnect()
   }, [])
-
-  const share = async () => {
-    const text = `${r.name} – ${r.location.street}, ${r.location.city}`
-    const url = mapsUrl(r)
-    try {
-      if (navigator.share) await navigator.share({ title: r.name, text, url })
-      else {
-        await navigator.clipboard.writeText(`${text} ${url}`)
-        setCopied(true)
-        setTimeout(() => setCopied(false), 1800)
-      }
-    } catch {
-      /* partage annulé */
-    }
-  }
 
   const price = r.price_range
   return (
@@ -138,12 +123,16 @@ export default function ReelCard({ resto: r, cuisineNames = [], onTag }) {
             </a>
           )
         )}
-        <button type="button" className="reel__act" onClick={share} aria-label={`Partager ${r.name}`}>
-          <span className="reel__btn">
-            <ShareIcon />
-          </span>
-          <span>{copied ? 'Copié !' : 'Partager'}</span>
-        </button>
+        <ShareButton className="reel__act" path={`/restos/${r._id}`} title={r.name} text={`${r.name}, ${r.location.city}`}>
+          {(copied) => (
+            <>
+              <span className="reel__btn">
+                <ShareIcon />
+              </span>
+              <span>{copied ? 'Copié !' : 'Partager'}</span>
+            </>
+          )}
+        </ShareButton>
       </div>
 
       <div className="reel__info">

@@ -2,6 +2,8 @@ import { Suspense, useEffect, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { useAuth } from '../auth/useAuth.js'
 import { ListIcon, LogoMark, PlusIcon, SearchIcon } from './Icons.jsx'
+import { usePageTitle } from '../hooks/usePageTitle.js'
+import { titleFor } from '../utils/titles.js'
 import Loader from './Loader.jsx'
 import NotificationBell from './NotificationBell.jsx'
 import { NAV_ITEMS } from './navItems.js'
@@ -139,6 +141,7 @@ function ScrollToTop() {
 export default function Layout() {
   const { user, guest, loading } = useAuth()
   const { pathname } = useLocation()
+  usePageTitle(titleFor(pathname))
   // La page d'accueil visiteur est une page de présentation : pas de barre du bas
   const landing = pathname === '/' && !user && !guest && !loading
   return (

@@ -12,6 +12,15 @@ Pour tester sur téléphone : même Wi-Fi que le PC, puis ouvrir `http://<IP du 
 
 mongo-express est accessible sur http://localhost:8081.
 
+## Version publiée
+
+```
+cd frontend && npm run build
+cd ../backend && NODE_ENV=production npm start
+```
+
+Le backend sert alors le site et l'API sur le même port. Il ajoute à chaque page son titre, son aperçu de lien (WhatsApp, Instagram...) et les informations pour les moteurs de recherche, ainsi que `/robots.txt` et `/sitemap.xml`. Renseigner `SITE_URL`, `CORS_ORIGIN` et `TRUST_PROXY` (voir `backend/.env.example`).
+
 ## Vérifications
 
 `npm test` dans `backend/` et dans `frontend/`, `npm run lint` dans `frontend/`. GitHub les relance à chaque pull request (`.github/workflows/ci.yml`), avec le contrôle des failles connues des dépendances.
