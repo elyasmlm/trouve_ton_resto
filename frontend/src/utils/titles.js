@@ -2,7 +2,7 @@ import { matchPath } from 'react-router-dom'
 
 const TITLES = [
   ['/', ''],
-  ['/recherche', 'Recherche et carte'],
+  ['/recherche', 'Carte et recherche'],
   ['/ajouter', 'Ajouter un resto'],
   ['/listes', 'Mes listes'],
   ['/mes-restos', 'Mes restaurants'],

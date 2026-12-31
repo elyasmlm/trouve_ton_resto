@@ -141,7 +141,7 @@ export default function QuestionsTab({ resto, isOwner, onChange }) {
   return (
     <section className="detail__sec" aria-labelledby="faq">
       <h2 id="faq">FAQ</h2>
-      {status === 'loading' && <Loader />}
+      {status === 'loading' && <Loader kind="rows" />}
       {status === 'error' && <p className="alert">Impossible de charger les questions.</p>}
       {status === 'ok' && items.length === 0 && <p className="detail__muted">Aucune question pour le moment.</p>}
       <ul className="reviews">

@@ -3,9 +3,10 @@ import { useLocation, useSearchParams } from 'react-router-dom'
 import api from '../api/client.js'
 import FilterPanel from '../components/FilterPanel.jsx'
 import { MapIcon, MapPinIcon, SlidersIcon } from '../components/Icons.jsx'
-import Loader from '../components/Loader.jsx'
+import Sheet from '../components/Sheet.jsx'
 import SearchBar from '../components/SearchBar.jsx'
 import SearchList from '../components/SearchList.jsx'
+import { useRootClass } from '../screens/ScreenContext.js'
 import { useDragScroll } from '../hooks/useDragScroll.js'
 import { GEO_TEXT, useGeolocation } from '../hooks/useGeolocation.js'
 import { activeCount, EMPTY_FILTERS, MEALS, PRICES, readFilters, writeFilters } from '../utils/searchParams.js'
@@ -34,17 +35,15 @@ export default function Search() {
   const location = useLocation()
   const geo = useGeolocation()
   const coords = geo.status === 'granted' ? geo.coords : null
-  const dialog = useRef(null)
+  const sheet = useRef(null)
+  const [panel, setPanel] = useState(false)
   const chips = useDragScroll()
   const [cuisineNames, setCuisineNames] = useState({})
   const [trends, setTrends] = useState({ tags: [], cuisines: [] })
   const [status, setStatus] = useState('')
 
   // la page occupe tout l'écran (comme le fil mobile) : pas de pied de page, pas d'en-tête sur téléphone
-  useEffect(() => {
-    document.documentElement.classList.add('search-mode')
-    return () => document.documentElement.classList.remove('search-mode')
-  }, [])
+  useRootClass('search-mode')
 
   useEffect(() => {
     Promise.all([api.get('/cuisines'), api.get('/trends')])
@@ -89,7 +88,7 @@ export default function Search() {
             onPickCuisine={(c) => set({ q: '', cuisines: uniq([...filters.cuisines, c]) })}
             onPickTag={(t) => set({ q: '', tags: uniq([...filters.tags, t]) })}
           />
-          <button type="button" className="sp__filters" onClick={() => dialog.current?.showModal()} aria-label={count ? `Filtres et tri, ${count} actif${count > 1 ? 's' : ''}` : 'Filtres et tri'}>
+          <button type="button" className="sp__filters" onClick={() => setPanel(true)} aria-label={count ? `Filtres et tri, ${count} actif${count > 1 ? 's' : ''}` : 'Filtres et tri'}>
             <SlidersIcon />
             {count > 0 && <b>{count}</b>}
           </button>
@@ -131,7 +130,7 @@ export default function Search() {
 
       <div className="sp__body">
         {map ? (
-          <Suspense fallback={<Loader />}>
+          <Suspense fallback={null}>
             <SearchMap filters={filters} coords={coords} cuisineNames={cuisineNames} onStatus={onStatus} onLocate={geo.request} />
           </Suspense>
         ) : (
@@ -143,17 +142,11 @@ export default function Search() {
         {map ? <RowsIcon /> : <MapIcon />} {map ? 'Liste' : 'Carte'}
       </button>
 
-      <dialog ref={dialog} className="sheet" aria-labelledby="filters-title" onClick={(e) => e.target === dialog.current && dialog.current.close()}>
-        <div className="sheet__inner">
-          <div className="sheet__head">
-            <h2 id="filters-title">Filtres et tri</h2>
-            <button type="button" className="btn btn--link" onClick={() => dialog.current.close()}>
-              Fermer
-            </button>
-          </div>
+      {panel && (
+        <Sheet ref={sheet} title="Filtres et tri" onClose={() => setPanel(false)}>
           <FilterPanel filters={filters} set={set} cuisines={cuisineList} tags={tagList} hasPosition={!!coords} onLocate={geo.request} />
           <div className="mod__actions sp__done">
-            <button type="button" className="btn btn--primary" onClick={() => dialog.current.close()}>
+            <button type="button" className="btn btn--primary" onClick={() => sheet.current.close()}>
               Voir les restos
             </button>
             {count > 0 && (
@@ -162,8 +155,8 @@ export default function Search() {
               </button>
             )}
           </div>
-        </div>
-      </dialog>
+        </Sheet>
+      )}
     </div>
   )
 }

@@ -308,7 +308,7 @@ export default function ReviewsSection({ resto, onChange }) {
       {user && isOwner && <p className="detail__muted">Tu ne peux pas noter ton propre resto.</p>}
       {user && !isOwner && mine !== undefined && <MyReview key={mine?._id || 'new'} restoId={resto._id} mine={mine} onSaved={saved} />}
 
-      {status === 'loading' && <Loader />}
+      {status === 'loading' && <Loader kind="rows" />}
       {status === 'error' && <p className="alert">Impossible de charger les avis.</p>}
       {status === 'ok' && items.length === 0 && <p className="detail__muted">Aucun avis pour le moment. Sois le premier !</p>}
 

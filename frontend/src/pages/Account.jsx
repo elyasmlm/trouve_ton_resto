@@ -4,6 +4,7 @@ import api from '../api/client.js'
 import { errorMessage } from '../api/errors.js'
 import { useAuth } from '../auth/useAuth.js'
 import Avatar from '../components/Avatar.jsx'
+import LegalLinks from '../components/LegalLinks.jsx'
 import Showcase from '../components/Showcase.jsx'
 import { memberPath } from '../utils/members.js'
 
@@ -83,10 +84,13 @@ export default function Account() {
       <Link to="/communaute" className="btn btn--secondary btn--block" style={{ marginBottom: 12 }}>
         La vie des restos
       </Link>
+      <Link to="/listes" className="btn btn--secondary btn--block only-phone" style={{ marginBottom: 12 }}>
+        Mes listes
+      </Link>
       <Link to="/groupes" className="btn btn--secondary btn--block" style={{ marginBottom: 12 }}>
         Groupes de graille
       </Link>
-      <Link to="/amis" className="btn btn--secondary btn--block" style={{ marginBottom: 12 }}>
+      <Link to="/amis" className="btn btn--secondary btn--block only-wide" style={{ marginBottom: 12 }}>
         Amis
       </Link>
       <Link to="/compte/profil" className="btn btn--secondary btn--block" style={{ marginBottom: 12 }}>
@@ -114,6 +118,7 @@ export default function Account() {
       <button type="button" className="btn btn--secondary btn--block" onClick={leave}>
         Me déconnecter
       </button>
+      <LegalLinks className="legal-links only-phone" />
 
       {error && (
         <p className="alert" role="alert" style={{ marginTop: 12 }}>

@@ -30,7 +30,7 @@ export default function BadgePicker() {
       .catch((err) => setError(errorMessage(err)))
   }, [])
 
-  if (!earned) return error ? <p className="alert">{error}</p> : <Loader />
+  if (!earned) return error ? <p className="alert">{error}</p> : <Loader kind="rows" />
 
   const toggle = (code) => {
     setSaved(false)

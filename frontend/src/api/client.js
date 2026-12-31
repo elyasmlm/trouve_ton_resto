@@ -35,6 +35,16 @@ const api = axios.create({
   headers: { 'X-Requested-With': 'web' }, // exigé par le serveur avec le cookie : un autre site ne peut pas l'envoyer
 })
 
+// Compte ce qui a été modifié sur le serveur : une page gardée ouverte sait ainsi, au retour, si elle doit se recharger.
+// Les simples mesures (vues, clics, messages lus) ne comptent pas.
+export const changes = { count: 0 }
+const SILENT = /^\/(feed\/(seen|search)|ads\/(view|open))$|\/(events|read|read-all)$/
+api.interceptors.response.use((response) => {
+  const { method, url = '' } = response.config
+  if (method !== 'get' && !SILENT.test(url)) changes.count += 1
+  return response
+})
+
 // Session expirée ou invalide : on déconnecte (sauf pendant la connexion elle-même)
 api.interceptors.response.use(
   (response) => response,

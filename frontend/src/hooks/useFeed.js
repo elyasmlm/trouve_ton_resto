@@ -63,7 +63,7 @@ export function useFeed() {
     const id = ++request.current
     setFeed((f) => ({ ...f, status: 'loading' }))
     fetchPage(1)
-      .then((res) => id === request.current && setFeed({ status: 'ok', items: res.items, page: 1, pages: res.pages, widened: res.widened, token: res.feed }))
+      .then((res) => id === request.current && setFeed({ status: 'ok', batch: id, items: res.items, page: 1, pages: res.pages, widened: res.widened, token: res.feed }))
       .catch(() => id === request.current && setFeed((f) => ({ ...f, status: 'error' })))
   }, [fetchPage])
 

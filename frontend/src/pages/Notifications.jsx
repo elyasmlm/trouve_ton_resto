@@ -87,7 +87,7 @@ export default function Notifications() {
       </div>
 
       {error && <p className="alert">{error}</p>}
-      {status === 'loading' && <Loader />}
+      {status === 'loading' && <Loader kind="rows" />}
       {status === 'error' && <p className="alert">Impossible de charger tes notifications. Réessaie dans un instant.</p>}
       {status === 'ok' && items.length === 0 && (
         <div className="notifs__empty">

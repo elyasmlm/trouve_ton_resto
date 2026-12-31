@@ -90,7 +90,7 @@ export default function RestoDetail() {
 
   const { status, resto: r } = state
   usePageTitle(r ? `${r.name}, ${r.location.city}` : status === 'missing' ? 'Page introuvable' : undefined)
-  if (status === 'loading') return <Loader />
+  if (status === 'loading') return <Loader kind="fiche" />
   if (status === 'missing') return <NotFound />
   if (status === 'error') return <p className="alert wrap">Impossible de charger ce resto. Réessaie dans un instant.</p>
 

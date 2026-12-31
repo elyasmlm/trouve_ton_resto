@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useEffect, useRef } from 'react'
 import Loader from './Loader.jsx'
 import RestoCard from './RestoCard.jsx'
 import SearchHints from './SearchHints.jsx'
@@ -8,15 +8,23 @@ import { useSearchResults } from '../hooks/useSearchResults.js'
 export default function SearchList({ filters, coords, cuisineNames, filtered, onStatus, onClear, onLocate }) {
   const results = useSearchResults(filters, coords)
   const { status, total } = results
+  const root = useRef(null)
+
+  // autre recherche : on repart du premier résultat
+  const shown = useRef(filters)
+  useEffect(() => {
+    if (shown.current !== filters) root.current.scrollTo({ top: 0, behavior: 'instant' })
+    shown.current = filters
+  }, [filters])
 
   useEffect(() => {
     onStatus(status === 'ok' ? `${total} resto${total > 1 ? 's' : ''}` : status === 'error' ? '' : 'Recherche…')
   }, [status, total, onStatus])
 
   return (
-    <div className="sp__list">
+    <div className="sp__list" ref={root}>
       {status === 'ok' && <SearchHints meta={results.meta} hasPosition={!!coords} onLocate={onLocate} />}
-      {status === 'loading' && !results.items.length && <Loader />}
+      {status === 'loading' && !results.items.length && <Loader kind="cards" />}
       {status === 'error' && (
         <div className="state">
           <h2>La recherche n’a pas pu aboutir</h2>

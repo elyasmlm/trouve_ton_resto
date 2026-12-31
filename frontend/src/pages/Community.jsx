@@ -40,7 +40,7 @@ function Posts({ followed }) {
         </div>
       )}
       {!followed && GEO_TEXT[geo.status] && geo.status !== 'asking' && <p className="notice notice--soft">{GEO_TEXT[geo.status]}</p>}
-      {status === 'loading' && <Loader />}
+      {status === 'loading' && <Loader kind="rows" />}
       {status === 'error' && <p className="alert">Impossible de charger les publications. Réessaie dans un instant.</p>}
       {status === 'ok' && items.length === 0 && (
         <div className="state">
@@ -62,7 +62,7 @@ function Following() {
     api.get('/community/following').then((res) => setItems(res.data.items)).catch((err) => setError(errorMessage(err)))
   }, [])
   if (error) return <p className="alert">{error}</p>
-  if (!items) return <Loader />
+  if (!items) return <Loader kind="rows" />
   if (!items.length) return <p className="detail__muted">Tu ne suis aucun resto. Le bouton « Suivre » est en haut de chaque fiche.</p>
   return (
     <>

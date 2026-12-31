@@ -57,7 +57,7 @@ export default function CampaignQueue({ onChange }) {
   useEffect(() => {
     load()
   }, [load])
-  if (!items) return <Loader />
+  if (!items) return <Loader kind="rows" />
   if (!items.length) return <div className="state"><p>Aucune mise en avant en cours ni demandée.</p></div>
   return <div className="mod__list">{items.map((c) => <Item key={c._id} c={c} onDone={() => { load(); onChange() }} />)}</div>
 }

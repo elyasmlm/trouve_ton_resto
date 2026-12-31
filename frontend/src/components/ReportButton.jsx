@@ -1,9 +1,10 @@
-import { useEffect, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import api from '../api/client.js'
 import { errorMessage } from '../api/errors.js'
 import { useAuth } from '../auth/useAuth.js'
 import { REASONS } from '../utils/reports.js'
+import Sheet from './Sheet.jsx'
 
 // Motifs qui ont un sens pour un avis (pas « fermé », « doublon » ni « droits d'auteur »)
 const REVIEW_REASONS = ['inappropriate', 'spam', 'inaccurate', 'other']
@@ -11,16 +12,11 @@ const REVIEW_REASONS = ['inappropriate', 'spam', 'inaccurate', 'other']
 // Fenêtre « Signaler » : on choisit ce qui pose problème (la photo affichée ou le resto), le motif, et un détail facultatif
 // `content` : { type, _id, title, who } pour un contenu simple (publication, question, réponse)
 function ReportDialog({ resto, photo, review, member, message, content, onClose }) {
-  const dialog = useRef(null)
+  const sheet = useRef(null)
   const [scope, setScope] = useState(content ? content.type : message ? 'message' : member ? 'user' : review ? 'review' : photo ? 'photo' : 'resto')
   const [reason, setReason] = useState('')
   const [details, setDetails] = useState('')
   const [state, setState] = useState({ status: 'idle', error: '' })
-
-  useEffect(() => {
-    const el = dialog.current
-    if (el && !el.open) el.showModal()
-  }, [])
 
   const submit = async (e) => {
     e.preventDefault()
@@ -39,24 +35,19 @@ function ReportDialog({ resto, photo, review, member, message, content, onClose 
   }
 
   return (
-    <dialog ref={dialog} className="sheet" aria-labelledby="report-title" onClose={onClose} onClick={(e) => e.target === dialog.current && dialog.current.close()}>
-      <div className="sheet__inner">
-        <div className="sheet__head">
-          <div>
-            <h2 id="report-title">{content ? content.title : message ? 'Signaler ce message' : member ? 'Signaler ce profil' : review ? 'Signaler un avis' : 'Signaler'}</h2>
-            <p>{content ? content.who : message ? `Message de ${message.username || 'un ancien membre'}` : member ? member.username : review ? `Avis de ${review.user?.username || 'un utilisateur'} sur ${resto.name}` : resto.name}</p>
-          </div>
-          <button type="button" className="icon-btn" onClick={() => dialog.current.close()} aria-label="Fermer">
-            ✕
-          </button>
-        </div>
+    <Sheet
+      ref={sheet}
+      title={content ? content.title : message ? 'Signaler ce message' : member ? 'Signaler ce profil' : review ? 'Signaler un avis' : 'Signaler'}
+      subtitle={content ? content.who : message ? `Message de ${message.username || 'un ancien membre'}` : member ? member.username : review ? `Avis de ${review.user?.username || 'un utilisateur'} sur ${resto.name}` : resto.name}
+      onClose={onClose}
+    >
 
         {state.status === 'done' ? (
           <>
             <p className="notice notice--soft" role="status">
               Merci, c’est noté. Notre équipe va regarder ça.
             </p>
-            <button type="button" className="btn btn--primary" onClick={() => dialog.current.close()}>
+            <button type="button" className="btn btn--primary" onClick={() => sheet.current.close()}>
               Fermer
             </button>
           </>
@@ -104,8 +95,7 @@ function ReportDialog({ resto, photo, review, member, message, content, onClose 
             </button>
           </form>
         )}
-      </div>
-    </dialog>
+    </Sheet>
   )
 }
 

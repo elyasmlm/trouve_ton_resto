@@ -62,7 +62,7 @@ export default function Friends() {
       )}
 
       <h2 style={{ marginTop: 24 }}>Activité</h2>
-      {feed.status === 'loading' && <Loader />}
+      {feed.status === 'loading' && <Loader kind="rows" />}
       {feed.status === 'error' && <p className="alert">Impossible de charger l’activité.</p>}
       {feed.status === 'ok' && feed.items.length === 0 && <p className="detail__muted">Rien pour l’instant : suis quelqu’un pour remplir ce fil.</p>}
       <ol className="journal">
