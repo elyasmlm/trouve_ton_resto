@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import api from '../api/client.js'
 import { errorMessage } from '../api/errors.js'
+import Emblem from '../components/Emblem.jsx'
 import Loader from '../components/Loader.jsx'
 
 const TIERS = { bronze: 'Bronze', silver: 'Argent', gold: 'Or' }
@@ -50,6 +51,7 @@ export default function Badges() {
               .filter((b) => b.family === family)
               .map((b) => (
                 <li key={b.code} className={`medal medal--${b.tier}${b.unlocked_at ? '' : ' medal--locked'}`}>
+                  <Emblem code={b.code} tier={b.tier} name={b.name} locked={!b.unlocked_at} size={72} />
                   <b>{b.name}</b>
                   <p>{b.description}</p>
                   {b.unlocked_at ? (
@@ -74,6 +76,9 @@ export default function Badges() {
         </section>
       ))}
 
+      <Link to="/compte/profil?onglet=badges" className="btn btn--primary">
+        Choisir mes badges affichés
+      </Link>{' '}
       <Link to="/compte" className="btn btn--secondary">
         Retour à mon compte
       </Link>

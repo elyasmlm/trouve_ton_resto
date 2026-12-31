@@ -111,6 +111,7 @@ async function saveBadges(user, earned) {
     if (res.modifiedCount) fresh.push(b);
   }
   await User.updateOne({ _id: user._id }, { $pull: { badges: { badge: { $nin: [...ids.values()] } } } });
+  await User.updateOne({ _id: user._id }, { $pull: { showcase: { $nin: earned.map((b) => b.code) } } }); // un badge perdu ne s'affiche plus
   if (fresh.length > 3) await notify(user._id, 'new_badge', `Tu as débloqué ${fresh.length} badges !`, {});
   else for (const b of fresh) await notify(user._id, 'new_badge', `Nouveau badge : « ${b.name} »`, {});
   return ids;

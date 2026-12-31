@@ -2,6 +2,7 @@ const express = require('express');
 const mongoose = require('mongoose');
 const Review = require('../models/Review');
 const User = require('../models/User');
+const { publicBadges } = require('../services/badges');
 const { notify } = require('../services/notifications');
 const loadResto = require('../middleware/loadResto');
 const { requireAuth, httpError } = require('../middleware/auth');
@@ -39,9 +40,14 @@ router.get('/', loadResto, async (req, res, next) => {
     const p = pageParams(req.query);
     const filter = { resto: req.resto._id };
     const [items, total] = await Promise.all([
-      Review.find(filter).sort({ date: -1, _id: 1 }).skip(p.skip).limit(p.limit).populate('user', 'username').lean(),
+      Review.find(filter).sort({ date: -1, _id: 1 }).skip(p.skip).limit(p.limit).populate('user', 'username showcase').lean(),
       Review.countDocuments(filter),
     ]);
+    for (const { user } of items) {
+      if (!user) continue;
+      if (user.showcase?.length) user.badges = publicBadges(user.showcase);
+      delete user.showcase;
+    }
     res.json(pageResult(items, total, p));
   } catch (err) {
     next(err);

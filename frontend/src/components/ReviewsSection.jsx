@@ -7,6 +7,7 @@ import { fmt } from '../utils/resto.js'
 import Loader from './Loader.jsx'
 import ReportButton from './ReportButton.jsx'
 import StarRating from './StarRating.jsx'
+import Showcase from './Showcase.jsx'
 
 const date = (d) => new Date(d).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })
 
@@ -250,6 +251,7 @@ export default function ReviewsSection({ resto, onChange }) {
           <li key={r._id} className="review">
             <div className="review__head">
               <b>{r.user?.username || 'Utilisateur supprimé'}</b>
+              <Showcase badges={r.user?.badges} />
               <Stars value={r.rating} />
               <time dateTime={r.date}>{date(r.date)}</time>
               {r.user?._id !== userId && <ReportButton resto={resto} review={r} className="report-link review__report" />}

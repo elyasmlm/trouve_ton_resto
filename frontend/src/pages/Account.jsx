@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import api from '../api/client.js'
 import { errorMessage } from '../api/errors.js'
 import { useAuth } from '../auth/useAuth.js'
+import Showcase from '../components/Showcase.jsx'
 
 const ROLES = { user: 'Membre', premium: 'Membre premium', restaurateur: 'Restaurateur', admin: 'Admin' }
 
@@ -53,11 +54,14 @@ export default function Account() {
         <div className="avatar" aria-hidden="true">
           {user.username.charAt(0).toUpperCase()}
         </div>
-        <h1 style={{ fontSize: '2rem' }}>{user.username}</h1>
+        <h1 style={{ fontSize: '2rem' }}>
+          {user.username}{' '}
+          <Showcase size={44} badges={(user.showcase || []).map((code) => progress?.badges.find((b) => b.code === code && b.unlocked_at)).filter(Boolean)} />
+        </h1>
         <p className="profile__mail">{user.mail}</p>
         <span className="tag">{ROLES[user.role] || 'Membre'}</span>
       </div>
-      <Link to="/badges" className="stats stats--link" aria-label="Voir mes badges">
+      <div className="stats">
         <div className="stat">
           <strong>{progress?.level ?? user.level ?? 1}</strong>
           <span>{progress?.grade ?? 'Niveau'}</span>
@@ -66,11 +70,11 @@ export default function Account() {
           <strong>{progress?.xp ?? user.exp_points ?? 0}</strong>
           <span>Points</span>
         </div>
-        <div className="stat">
+        <Link to="/badges" className="stat stat--link">
           <strong>{progress ? progress.badges.filter((b) => b.unlocked_at).length : (user.badges?.length ?? 0)}</strong>
           <span>Badges</span>
-        </div>
-      </Link>
+        </Link>
+      </div>
       {user.role === 'restaurateur' && (
         <Link to="/mes-restos" className="btn btn--primary btn--block" style={{ marginBottom: 12 }}>
           Mes restaurants

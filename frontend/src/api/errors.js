@@ -25,6 +25,8 @@ const KNOWN = [
   [/too many codes were requested/i, 'Trop de codes demandés, réessaie dans une heure.'],
   [/too many values/i, 'Trop de choix sélectionnés : 20 envies au maximum.'],
   [/cannot become a restaurateur/i, 'Ce type de compte ne peut pas passer restaurateur.'],
+  [/choose up to 3 different badges/i, 'Choisis trois badges au maximum.'],
+  [/not unlocked this badge/i, 'Tu n’as pas encore débloqué ce badge.'],
   [/too many attempts/i, 'Trop d’essais, réessaie dans quelques minutes.'],
   [/invalid or expired code/i, 'Code incorrect ou expiré.'],
   [/sending by e-mail is not configured/i, 'L’envoi d’e-mails n’est pas disponible pour le moment.'],
