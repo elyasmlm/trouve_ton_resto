@@ -335,6 +335,24 @@ ensureCollection("mail_codes", {
 db.mail_codes.createIndex({ user: 1 }, { unique: true });
 db.mail_codes.createIndex({ updated_at: 1 }, { expireAfterSeconds: 86400 });
 
+//SUGGESTIONS : corrections de fiches proposées par les membres, validées par le restaurateur ou la modération
+ensureCollection("suggestions", {
+  bsonType: "object",
+  required: ["resto", "user", "changes", "status", "created_at"],
+  properties: {
+    resto: { bsonType: "objectId" },
+    user: { bsonType: "objectId" },
+    changes: { bsonType: "object" },
+    note: { bsonType: "string" },
+    diet: { bsonType: "bool" },
+    status: { enum: ["pending", "accepted", "rejected"] },
+    created_at: { bsonType: "date" }
+  }
+});
+db.suggestions.createIndex({ user: 1, resto: 1 }, { unique: true, partialFilterExpression: { status: "pending" } });
+db.suggestions.createIndex({ status: 1, created_at: 1 });
+db.suggestions.createIndex({ resto: 1, status: 1 });
+
 //RESTO_STATS : fréquentation d'une fiche, des totaux par jour
 ensureCollection("resto_stats", {
   bsonType: "object",

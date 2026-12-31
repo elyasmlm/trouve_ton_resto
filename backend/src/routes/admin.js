@@ -6,6 +6,8 @@ const Review = require('../models/Review');
 const Report = require('../models/Report');
 const Claim = require('../models/Claim');
 const Dispute = require('../models/Dispute');
+const Suggestion = require('../models/Suggestion');
+const { queueFilter } = require('../services/suggestions');
 const User = require('../models/User');
 const { startChallenge, publicView } = require('../services/challenges');
 const { requireAuth, requireRole, httpError } = require('../middleware/auth');
@@ -24,13 +26,14 @@ const validId = (id) => mongoose.isValidObjectId(id);
 
 router.get('/stats', async (req, res, next) => {
   try {
-    const [pending, reports, claims, disputes] = await Promise.all([
+    const [pending, reports, claims, disputes, suggestions] = await Promise.all([
       Resto.countDocuments(PENDING),
       Report.aggregate([{ $match: { status: 'open' } }, { $group: { _id: { type: '$type', target: '$target' } } }, { $count: 'n' }]),
       Claim.countDocuments({ status: 'pending' }),
       Dispute.countDocuments({ status: { $ne: 'resolved' } }),
+      queueFilter(req.user, true).then((filter) => Suggestion.countDocuments(filter)),
     ]);
-    res.json({ pending, reports: reports[0] ? reports[0].n : 0, claims, disputes });
+    res.json({ pending, reports: reports[0] ? reports[0].n : 0, claims, disputes, suggestions });
   } catch (err) {
     next(err);
   }

@@ -1,3 +1,5 @@
+import { Link } from 'react-router-dom'
+
 // Fiche issue de données ouvertes, pas encore vérifiée : on le dit clairement, surtout pour le régime
 export default function SourceNote({ resto }) {
   if (!resto.source?.name || resto.verified) return null
@@ -10,7 +12,7 @@ export default function SourceNote({ resto }) {
       ) : (
         <a href="https://overturemaps.org/" target="_blank" rel="noopener noreferrer">Overture Maps</a>
       )}
-      , pas du resto. Demande sur place, et signale-nous une erreur.
+      , pas du resto. Demande sur place, et <Link to={`/restos/${resto._id}/corriger`}>corrige-la</Link> si besoin.
     </p>
   )
 }

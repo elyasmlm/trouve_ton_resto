@@ -2,7 +2,7 @@ import { Field } from './FormField.jsx'
 import { COUNTRIES, MEALS, PRICES, toggle } from '../utils/restoForm.js'
 
 // Champs communs à « Ajouter un resto » et « Modifier la fiche » : adresse, cuisine, budget, repas, régime, contact
-export default function RestoFields({ form, set, setForm, cuisines, dietError }) {
+export default function RestoFields({ form, set, setForm, cuisines, dietError, suggest = false }) {
   return (
     <>
     <fieldset className="fieldset">
@@ -70,9 +70,11 @@ export default function RestoFields({ form, set, setForm, cuisines, dietError })
     </fieldset>
 
     <fieldset className="fieldset diet" id="diet" aria-describedby="diet-help">
-      <legend>Halal ou option végé (obligatoire)</legend>
+      <legend>{suggest ? 'Halal ou option végé' : 'Halal ou option végé (obligatoire)'}</legend>
       <p id="diet-help" className="field__hint">
-        Chaque resto est halal ou propose au moins une option végétarienne. Coche ce qui correspond.
+        {suggest
+          ? 'Si le resto n’est ni halal ni végé, décoche tout : après vérification, il ne sera plus affiché.'
+          : 'Chaque resto est halal ou propose au moins une option végétarienne. Coche ce qui correspond.'}
       </p>
       <div className="manage">
         <label className="switch">
@@ -92,11 +94,12 @@ export default function RestoFields({ form, set, setForm, cuisines, dietError })
     </fieldset>
 
     <fieldset className="fieldset">
-      <legend>Pour le présenter et le contacter (facultatif)</legend>
+      <legend>{suggest ? 'Contact et mots-clés' : 'Pour le présenter et le contacter (facultatif)'}</legend>
       <div className="form-grid">
         <Field label="Téléphone">{(id) => <input id={id} type="tel" value={form.phone} onChange={set('phone')} autoComplete="tel" maxLength={30} />}</Field>
         <Field label="Site web">{(id) => <input id={id} type="text" inputMode="url" autoCapitalize="none" autoComplete="url" value={form.website} onChange={set('website')} placeholder="ex. monresto.fr" maxLength={300} />}</Field>
       </div>
+      {!suggest && (<>
       <div className="form-grid">
         <Field label="Instagram">{(id) => <input id={id} type="text" inputMode="url" autoCapitalize="none" value={form.instagram} onChange={set('instagram')} placeholder="instagram.com/…" maxLength={300} />}</Field>
         <Field label="Facebook">{(id) => <input id={id} type="text" inputMode="url" autoCapitalize="none" value={form.facebook} onChange={set('facebook')} placeholder="facebook.com/…" maxLength={300} />}</Field>
@@ -104,6 +107,7 @@ export default function RestoFields({ form, set, setForm, cuisines, dietError })
       <Field label="Description" hint="Ambiance, spécialités, ce qui rend l’endroit unique (1000 caractères max).">
         {(id) => <textarea id={id} rows={4} maxLength={1000} value={form.description} onChange={set('description')} />}
       </Field>
+      </>)}
       <Field label="Mots-clés" hint="Séparés par des virgules : terrasse, pizza, brunch…">
         {(id) => <input id={id} value={form.tags} onChange={set('tags')} />}
       </Field>

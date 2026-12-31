@@ -18,6 +18,7 @@ const cuisineRoutes = require('./routes/cuisines');
 const notificationRoutes = require('./routes/notifications');
 const claimRoutes = require('./routes/claims');
 const disputeRoutes = require('./routes/disputes');
+const suggestionRoutes = require('./routes/suggestions');
 const trackProgress = require('./middleware/trackProgress');
 const { createLimiter, perIp } = require('./middleware/rateLimit');
 const { notFound, errorHandler } = require('./middleware/errorHandler');
@@ -41,7 +42,7 @@ app.use(
   (req, res, next) => express.static(uploadDir(), { index: false, dotfiles: 'deny', maxAge: '30d', immutable: true, setHeaders: (r) => r.set('X-Content-Type-Options', 'nosniff') })(req, res, next)
 );
 
-app.use(['/api/restos', '/api/lists', '/api/admin'], trackProgress);
+app.use(['/api/restos', '/api/lists', '/api/admin', '/api/suggestions'], trackProgress);
 
 app.use('/api/health', healthRoutes);
 app.use('/api/auth', authRoutes);
@@ -57,6 +58,7 @@ app.use('/api/cuisines', cuisineRoutes);
 app.use('/api/notifications', notificationRoutes);
 app.use('/api/claims', claimRoutes);
 app.use('/api/disputes', disputeRoutes);
+app.use('/api/suggestions', suggestionRoutes);
 
 app.use(notFound);
 app.use(errorHandler);

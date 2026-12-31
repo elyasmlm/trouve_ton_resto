@@ -868,3 +868,10 @@ p.checks.is-ok { background: #e6f5ec; color: #1f6b3d; }
 .review__scores b { color: var(--ink); }
 .review__useful { font-size: 0.82rem; }
 .reviews__sort { max-width: 260px; margin: 12px 0; }
+
+/* ---------- Corrections proposées ---------- */
+.diff { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.diff li { display: grid; gap: 4px; padding: 10px 12px; background: var(--page); border: 1px solid var(--line); border-radius: var(--radius-sm); overflow-wrap: anywhere; }
+.diff__from { color: var(--ink-soft); text-decoration: line-through; font-size: 0.9rem; }
+.diff__to { font-weight: 600; }
+.diff__to::before { content: '→ '; color: var(--gold); }

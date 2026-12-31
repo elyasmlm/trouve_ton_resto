@@ -37,7 +37,8 @@ function toForm(r) {
   }
 }
 
-// Page de modification d'une fiche, réservée aux admins, aux propriétaires et à l'auteur d'une fiche non vérifiée
+// Modification d'une fiche. Ceux qui en ont le droit publient directement ; les autres membres proposent une correction,
+// validée ensuite par le restaurateur ou la modération.
 export default function EditResto() {
   const { id } = useParams()
   const { user } = useAuth()
@@ -50,6 +51,9 @@ export default function EditResto() {
   const [dietError, setDietError] = useState(false)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  const [note, setNote] = useState('')
+  const [waiting, setWaiting] = useState(null) // ma correction déjà en attente
+  const [sent, setSent] = useState(false)
 
   useEffect(() => {
     let cancelled = false
@@ -61,12 +65,13 @@ export default function EditResto() {
         setWeek({ ...emptyWeek(), ...cleanWeek(r.open_hours?.weekly) })
         setCuisines(cu.data.items)
         setState({ status: 'ok', resto: r })
+        if (!canEditResto(user, r)) api.get(`/restos/${id}/suggestions/mine`).then((mine) => !cancelled && setWaiting(mine.data.suggestion)).catch(() => {})
       })
       .catch((err) => !cancelled && setState({ status: err.response?.status === 404 ? 'missing' : 'error', resto: null }))
     return () => {
       cancelled = true
     }
-  }, [id])
+  }, [id, user])
 
   const set = (key) => (e) => {
     setForm((f) => ({ ...f, [key]: e.target.type === 'checkbox' ? e.target.checked : e.target.value }))
@@ -77,19 +82,39 @@ export default function EditResto() {
   if (status === 'loading') return <Loader />
   if (status === 'missing') return <NotFound />
   if (status === 'error') return <p className="alert wrap">Impossible de charger ce resto. Réessaie dans un instant.</p>
-  if (!canEditResto(user, r)) {
+  const suggest = !canEditResto(user, r)
+  const dietChanged = form.vegan !== Boolean(r.vegan) || form.halal !== Boolean(r.halal_certificate)
+
+  const withdraw = async () => {
+    setError('')
+    try {
+      await api.delete(`/suggestions/${waiting._id}`)
+      setWaiting(null)
+    } catch (err) {
+      setError(errorMessage(err))
+    }
+  }
+
+  if (sent || waiting) {
     return (
-      <section className="wrap fade-in detail">
-        <h1>Modifier la fiche</h1>
-        <p className="alert">Seuls les admins, les propriétaires du resto et l’auteur d’une fiche non vérifiée peuvent la modifier.</p>
-        <Link to={`/restos/${r._id}`} className="btn btn--secondary">Retour à la fiche</Link>
+      <section className="wrap fade-in" style={{ maxWidth: 560 }}>
+        <h1>{sent ? 'Merci !' : 'Correction en attente'}</h1>
+        <p className="notice">
+          {sent ? 'Ta correction est envoyée.' : `Tu as déjà proposé une correction pour ${r.name}.`}{' '}
+          {r.has_owner ? 'Le restaurateur ou notre équipe va la vérifier' : 'Notre équipe va la vérifier'} avant qu’elle apparaisse. Tu seras prévenu.
+        </p>
+        {error && <p className="alert" role="alert">{error}</p>}
+        <div className="prefs__actions">
+          <Link to={`/restos/${r._id}`} className="btn btn--primary">Retour à la fiche</Link>
+          {!sent && <button type="button" className="btn btn--link" onClick={withdraw}>Retirer ma correction</button>}
+        </div>
       </section>
     )
   }
 
   const submit = async (e) => {
     e.preventDefault()
-    if (!form.halal && !form.vegan) {
+    if (!suggest && !form.halal && !form.vegan) {
       setDietError(true)
       document.getElementById('diet')?.scrollIntoView({ block: 'center' })
       return
@@ -119,6 +144,13 @@ export default function EditResto() {
         const geo = await locate(api, form)
         if (geo) body.geo = geo
       }
+      if (suggest) {
+        const { geo, description: _description, social_networks: _social, ...changes } = body
+        await api.post(`/restos/${r._id}/suggestions`, { changes: { ...changes, website: changes.website || '', ...(hoursDirty && { weekly: week }) }, geo, note: note.trim() || undefined })
+        setSent(true)
+        window.scrollTo(0, 0)
+        return
+      }
       await api.patch(`/restos/${r._id}`, body)
       if (hoursDirty) {
         await api.put(`/restos/${r._id}/open-hours`, { timezone: r.open_hours?.timezone || Intl.DateTimeFormat().resolvedOptions().timeZone || 'Europe/Paris', weekly: week })
@@ -134,13 +166,14 @@ export default function EditResto() {
     <section className="wrap fade-in">
       <div className="feed-head">
         <span className="eyebrow">Fiche resto</span>
-        <h1>Modifier {r.name}</h1>
-        {r.verified && <p>Cette fiche est vérifiée : tes modifications sont publiées tout de suite.</p>}
+        <h1>{suggest ? `Corriger ${r.name}` : `Modifier ${r.name}`}</h1>
+        {suggest && <p>Change ce qui est faux ou complète ce qui manque. Tout est vérifié avant d’être publié.</p>}
+        {!suggest && r.verified && <p>Cette fiche est vérifiée : tes modifications sont publiées tout de suite.</p>}
       </div>
       <form className="form" onSubmit={submit}>
         <Field label="Nom du resto">{(fid) => <input id={fid} value={form.name} onChange={set('name')} required maxLength={120} autoComplete="off" />}</Field>
 
-        <RestoFields form={form} set={set} setForm={setForm} cuisines={cuisines} dietError={dietError} />
+        <RestoFields form={form} set={set} setForm={setForm} cuisines={cuisines} dietError={dietError} suggest={suggest} />
 
         <fieldset className="fieldset">
           <legend>Horaires</legend>
@@ -153,6 +186,12 @@ export default function EditResto() {
           />
         </fieldset>
 
+        {suggest && (
+          <Field label={dietChanged ? 'Comment le sais-tu ? (obligatoire pour le régime)' : 'Comment le sais-tu ? (facultatif)'} hint="Par exemple : vu sur place, écrit sur la carte, demandé au serveur…">
+            {(fid) => <textarea id={fid} rows={2} maxLength={500} minLength={dietChanged ? 5 : undefined} required={dietChanged} value={note} onChange={(e) => setNote(e.target.value)} />}
+          </Field>
+        )}
+
         {error && (
           <p className="alert" role="alert">
             {error}
@@ -160,7 +199,7 @@ export default function EditResto() {
         )}
         <div className="prefs__actions">
           <button className="btn btn--primary" disabled={busy}>
-            {busy ? 'Enregistrement…' : 'Enregistrer'}
+            {busy ? 'Envoi…' : suggest ? 'Proposer la correction' : 'Enregistrer'}
           </button>
           <Link to={`/restos/${r._id}`} className="btn btn--link">
             Annuler
