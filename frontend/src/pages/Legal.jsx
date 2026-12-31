@@ -63,6 +63,10 @@ export function Confidentialite() {
           fil ne déduit rien de ta religion ni de ta santé : les mots-clés comme « halal », « sans gluten » ou « accessible » ne sont pas retenus.
         </li>
         <li>
+          <b>Restos suivis, questions et réponses</b> : pour te montrer leurs nouveautés, te prévenir si tu le demandes, et t’aider à avoir une réponse. Base : le service que tu
+          demandes. Tes questions et réponses sont publiques ; un restaurateur voit combien de personnes suivent son resto, jamais qui.
+        </li>
+        <li>
           <b>Tes groupes</b> (membres, votes, messages) : pour décider ensemble où manger. Base : le service que tu demandes. Seuls les membres du groupe les voient ; un message signalé
           est montré à notre équipe.
         </li>
@@ -130,6 +134,7 @@ export function Conditions() {
       </ul>
       <p>Un contenu signalé peut être retiré par un administrateur.</p>
       <h2>Restaurateurs</h2>
+      <p>Ce que tu publies au nom de ton resto doit être vrai : prix, dates et régime (halal, végétarien) engagent ton établissement.</p>
       <p>Ne rattache à ton compte que des restaurants que tu exploites ou représentes. Une fausse demande peut entraîner la fermeture du compte.</p>
     </Page>
   )

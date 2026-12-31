@@ -5,6 +5,8 @@ const Group = require('../models/Group');
 const Message = require('../models/Message');
 const Resto = require('../models/Resto');
 const Photo = require('../models/Photo');
+const Post = require('../models/Post');
+const Question = require('../models/Question');
 const Review = require('../models/Review');
 const User = require('../models/User');
 const { requireAuth, httpError } = require('../middleware/auth');
@@ -16,11 +18,12 @@ const MAX_REPORTS_PER_DAY = 20;
 // Retrouve le resto concerné par un contenu signalé (404 si le contenu n'existe pas)
 async function restoOf(type, target) {
   if (type === 'resto') return (await Resto.exists({ _id: target })) ? target : null;
-  const doc = type === 'photo' ? await Photo.findById(target).select('resto').lean() : await Review.findById(target).select('resto').lean();
+  if (type === 'answer') return (await Question.findOne({ 'answers._id': target }).select('resto').lean())?.resto;
+  const doc = await { photo: Photo, review: Review, post: Post, question: Question }[type].findById(target).select('resto').lean();
   return doc ? doc.resto : null;
 }
 
-// POST /api/reports { type: 'resto' | 'photo' | 'review' | 'user' | 'message', target, reason, details? }
+// POST /api/reports { type (voir models/Report.js), target, reason, details? }
 router.post('/', requireAuth, async (req, res, next) => {
   try {
     const { type, target, reason, details } = req.body || {};

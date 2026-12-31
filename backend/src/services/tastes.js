@@ -4,6 +4,7 @@ const Follow = require('../models/Follow');
 const List = require('../models/List');
 const Outing = require('../models/Outing');
 const Resto = require('../models/Resto');
+const RestoFollow = require('../models/RestoFollow');
 const Review = require('../models/Review');
 const Signal = require('../models/Signal');
 const User = require('../models/User');
@@ -24,12 +25,13 @@ const EMPTY = () => ({ cuisines: new Map(), tags: new Map(), prices: new Map(), 
 /** Tout ce que la personne a fait avec des restos, avec un poids : positif si ça lui a plu, négatif sinon. */
 async function restoEvents(user) {
   const id = user._id;
-  const [reviews, visits, lists, outings, signals] = await Promise.all([
+  const [reviews, visits, lists, outings, signals, follows] = await Promise.all([
     Review.find({ user: id }).select('resto rating date').lean(),
     Visit.find({ user: id }).select('resto rating again created_at').sort({ created_at: -1 }).limit(500).lean(),
     List.find({ user: id }).select('type restos').lean(),
     Outing.find({ [`choices.votes.${id}`]: { $exists: true } }).select('choices created_at').sort({ created_at: -1 }).limit(100).lean(),
     Signal.find({ user: id, kind: { $in: ['resto', 'cuisine', 'tag'] } }).sort({ at: -1 }).limit(1500).lean(),
+    RestoFollow.distinct('resto', { user: id }),
   ]);
   const events = [];
   const known = new Set();
@@ -38,6 +40,7 @@ async function restoEvents(user) {
   for (const r of reviews) add(r.resto, meal(r.rating) * age(r.date, 365));
   for (const v of visits) add(v.resto, ((v.rating ? meal(v.rating) : 0.8) + (v.again === true ? 1 : v.again === false ? -1 : 0)) * age(v.created_at, 365));
   for (const r of user.profile?.favorites || []) add(r, 4);
+  for (const r of follows) add(r, 1.5);
   for (const l of lists) for (const r of l.restos) add(r, { wishlist: 2, eatenlist: 0.4, custom: 1.5 }[l.type]);
   // un « non » dans un groupe dépend souvent du moment : il compte peu
   for (const o of outings) for (const c of o.choices) if (c.votes?.[id]) add(c.resto, { yes: 1, maybe: 0.3, no: -0.7 }[c.votes[id]] * age(o.created_at, 90));

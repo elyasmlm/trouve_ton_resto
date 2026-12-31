@@ -12,6 +12,9 @@ const { clearProfile } = require('../services/profile');
 const Message = require('../models/Message');
 const live = require('../services/live');
 const Signal = require('../models/Signal');
+const Post = require('../models/Post');
+const Question = require('../models/Question');
+const { deletePosts, dropOfficialContent } = require('../services/community');
 const User = require('../models/User');
 const { startChallenge, publicView } = require('../services/challenges');
 const { requireAuth, requireRole, httpError } = require('../middleware/auth');
@@ -233,6 +236,7 @@ router.post('/disputes/:id/resolve', async (req, res, next) => {
         throw err;
       });
       await User.updateMany({ _id: { $in: dispute.against } }, { $pull: { restos: resto._id } });
+      await dropOfficialContent(resto._id, dispute.against); // ce qu'ils ont publié au nom du resto part avec eux
       await User.updateOne({ _id: dispute.challenger }, { $addToSet: { restos: resto._id } });
     }
     Object.assign(dispute, { status: 'resolved', outcome, note, resolved_by: req.user._id, resolved_at: new Date() });
@@ -271,17 +275,20 @@ router.get('/reports', async (req, res, next) => {
     ]);
 
     const ids = (type) => groups.filter((g) => g._id.type === type).map((g) => g._id.target);
-    const [restos, photos, reviews, users, profiles, messages] = await Promise.all([
+    const [restos, photos, reviews, users, profiles, messages, posts, questions, answered] = await Promise.all([
       Resto.find({ _id: { $in: [...ids('resto'), ...groups.map((g) => g.resto)] } }).select('name location.city status verified').lean(),
       Photo.find({ _id: { $in: ids('photo') } }).select('url thumb caption user').lean(),
       Review.find({ _id: { $in: ids('review') } }).select('rating comment user').lean(),
       mongoose.model('User').find({ _id: { $in: groups.flatMap((g) => g.reporters) } }).select('username').lean(),
       mongoose.model('User').find({ _id: { $in: ids('user') } }).select('username profile').lean(),
       Message.find({ _id: { $in: ids('message') } }).select('text user').populate('user', 'username').lean(),
+      Post.find({ _id: { $in: ids('post') } }).select('text photo').lean(),
+      Question.find({ _id: { $in: ids('question') } }).select('text').lean(),
+      Question.find({ 'answers._id': { $in: ids('answer') } }).select('text answers').lean(),
     ]);
     const byId = (list) => new Map(list.map((x) => [String(x._id), x]));
     const [R, P, V, U] = [byId(restos), byId(photos), byId(reviews), byId(users)];
-    const byType = { resto: R, photo: P, review: V, user: byId(profiles), message: byId(messages) };
+    const byType = { resto: R, photo: P, review: V, user: byId(profiles), message: byId(messages), post: byId(posts), question: byId(questions), answer: byId(answered.flatMap((q) => q.answers.map((a) => ({ _id: a._id, text: a.text, question: q.text })))) };
 
     res.json({
       items: groups.map((g) => {
@@ -329,6 +336,16 @@ router.post('/reports/:id/resolve', async (req, res, next) => {
         const message = await Message.findByIdAndDelete(report.target);
         if (message) live.send(message.group, 'deleted', { _id: message._id });
         author = message?.user;
+      } else if (report.type === 'post') {
+        author = (await Post.findById(report.target).select('user').lean())?.user;
+        await deletePosts({ _id: report.target });
+      } else if (report.type === 'question') {
+        author = (await Question.findByIdAndDelete(report.target))?.user;
+      } else if (report.type === 'answer') {
+        const question = await Question.findOneAndUpdate({ 'answers._id': report.target }, { $pull: { answers: { _id: report.target } } });
+        author = question?.answers.id(report.target)?.user;
+        // une question ajoutée par le resto n'a pas de sens sans sa réponse
+        if (question?.by_resto) await question.deleteOne();
       } else if (report.type === 'user') {
         // le compte reste : seul ce qui est écrit sur le profil est effacé
         author = await clearProfile(report.target);
@@ -336,7 +353,7 @@ router.post('/reports/:id/resolve', async (req, res, next) => {
         const resto = await Resto.findByIdAndUpdate(report.target, { $set: { verified: false, status: 'rejected', rejection_reason: `Signalement : ${report.reason}` } });
         author = resto?.added_by;
       }
-      const what = { photo: 'Ta photo', review: 'Ton avis', resto: 'Ta fiche', user: 'Le contenu de ton profil', message: 'Ton message' }[report.type];
+      const what = { photo: 'Ta photo', review: 'Ton avis', resto: 'Ta fiche', user: 'Le contenu de ton profil', message: 'Ton message', post: 'Ta publication', question: 'Ta question', answer: 'Ta réponse' }[report.type];
       if (author) await notify(author, 'content_removed', `${what} a été retiré(e) suite à un signalement.`, { resto: report.resto });
     }
 

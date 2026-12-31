@@ -43,6 +43,7 @@ export default function Friends() {
         <h1>Amis</h1>
         <Link to="/groupes" className="btn btn--primary btn--small" style={{ justifySelf: 'start', margin: '10px 0' }}>Groupes de graille</Link>
         <p>Suis des membres pour voir où ils mangent. Quand vous vous suivez tous les deux, vous êtes amis. <Link to={memberPath(user.username)}>Voir mon profil</Link></p>
+        <p><Link to="/communaute">La vie des restos</Link> : ce que publient les restaurateurs.</p>
       </div>
       <div className="field">
         <label htmlFor="find-member">Trouver quelqu’un</label>

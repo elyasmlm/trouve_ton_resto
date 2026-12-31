@@ -14,6 +14,7 @@ const DEFAULT = { title: `${SITE} : des restos halal ou avec option végé, prè
 const PUBLIC = {
   '/': {},
   '/recherche': { title: 'Recherche et carte', description: 'Cherche comme tu parles : « burger halal pas cher ouvert ce soir ». En liste ou sur la carte.' },
+  '/communaute': { title: 'La vie des restos', description: 'Nouveaux plats, bons plans et événements, racontés par les restos eux-mêmes.' },
   '/inscription': { title: 'Inscription' },
   '/connexion': { title: 'Connexion' },
   '/mentions-legales': { title: 'Mentions légales' },

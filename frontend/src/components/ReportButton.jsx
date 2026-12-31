@@ -9,9 +9,10 @@ import { REASONS } from '../utils/reports.js'
 const REVIEW_REASONS = ['inappropriate', 'spam', 'inaccurate', 'other']
 
 // Fenêtre « Signaler » : on choisit ce qui pose problème (la photo affichée ou le resto), le motif, et un détail facultatif
-function ReportDialog({ resto, photo, review, member, message, onClose }) {
+// `content` : { type, _id, title, who } pour un contenu simple (publication, question, réponse)
+function ReportDialog({ resto, photo, review, member, message, content, onClose }) {
   const dialog = useRef(null)
-  const [scope, setScope] = useState(message ? 'message' : member ? 'user' : review ? 'review' : photo ? 'photo' : 'resto')
+  const [scope, setScope] = useState(content ? content.type : message ? 'message' : member ? 'user' : review ? 'review' : photo ? 'photo' : 'resto')
   const [reason, setReason] = useState('')
   const [details, setDetails] = useState('')
   const [state, setState] = useState({ status: 'idle', error: '' })
@@ -27,7 +28,7 @@ function ReportDialog({ resto, photo, review, member, message, onClose }) {
     try {
       await api.post('/reports', {
         type: scope,
-        target: scope === 'message' ? message._id : scope === 'user' ? member._id : scope === 'review' ? review._id : scope === 'photo' ? photo._id : resto._id,
+        target: content ? content._id : scope === 'message' ? message._id : scope === 'user' ? member._id : scope === 'review' ? review._id : scope === 'photo' ? photo._id : resto._id,
         reason,
         ...(details.trim() && { details: details.trim() }),
       })
@@ -42,8 +43,8 @@ function ReportDialog({ resto, photo, review, member, message, onClose }) {
       <div className="sheet__inner">
         <div className="sheet__head">
           <div>
-            <h2 id="report-title">{message ? 'Signaler ce message' : member ? 'Signaler ce profil' : review ? 'Signaler un avis' : 'Signaler'}</h2>
-            <p>{message ? `Message de ${message.username || 'un ancien membre'}` : member ? member.username : review ? `Avis de ${review.user?.username || 'un utilisateur'} sur ${resto.name}` : resto.name}</p>
+            <h2 id="report-title">{content ? content.title : message ? 'Signaler ce message' : member ? 'Signaler ce profil' : review ? 'Signaler un avis' : 'Signaler'}</h2>
+            <p>{content ? content.who : message ? `Message de ${message.username || 'un ancien membre'}` : member ? member.username : review ? `Avis de ${review.user?.username || 'un utilisateur'} sur ${resto.name}` : resto.name}</p>
           </div>
           <button type="button" className="icon-btn" onClick={() => dialog.current.close()} aria-label="Fermer">
             ✕
@@ -79,7 +80,7 @@ function ReportDialog({ resto, photo, review, member, message, onClose }) {
             <fieldset className="fieldset">
               <legend>Pourquoi ?</legend>
               <ul className="reasons">
-                {REASONS.filter(([value]) => !(review || member || message) || REVIEW_REASONS.includes(value)).map(([value, label]) => (
+                {REASONS.filter(([value]) => !(review || member || message || content) || REVIEW_REASONS.includes(value)).map(([value, label]) => (
                   <li key={value}>
                     <label className="switch">
                       <input type="radio" name="reason" value={value} checked={reason === value} onChange={() => setReason(value)} required />
@@ -108,7 +109,7 @@ function ReportDialog({ resto, photo, review, member, message, onClose }) {
   )
 }
 
-export default function ReportButton({ resto, photo, review, member, message, className = 'report-link', children = 'Signaler' }) {
+export default function ReportButton({ resto, photo, review, member, message, content, className = 'report-link', children = 'Signaler' }) {
   const { user } = useAuth()
   const location = useLocation()
   const [open, setOpen] = useState(false)
@@ -125,7 +126,7 @@ export default function ReportButton({ resto, photo, review, member, message, cl
       <button type="button" className={className} onClick={() => setOpen(true)}>
         {children}
       </button>
-      {open && <ReportDialog resto={resto} photo={photo} review={review} member={member} message={message} onClose={() => setOpen(false)} />}
+      {open && <ReportDialog resto={resto} photo={photo} review={review} member={member} message={message} content={content} onClose={() => setOpen(false)} />}
     </>
   )
 }

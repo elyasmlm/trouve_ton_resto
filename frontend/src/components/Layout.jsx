@@ -1,7 +1,7 @@
 import { Suspense, useEffect, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { useAuth } from '../auth/useAuth.js'
-import { ListIcon, LogoMark, PlusIcon, SearchIcon } from './Icons.jsx'
+import { ListIcon, LogoMark, MegaphoneIcon, PlusIcon, SearchIcon } from './Icons.jsx'
 import Avatar from './Avatar.jsx'
 import { usePageTitle } from '../hooks/usePageTitle.js'
 import { titleFor } from '../utils/titles.js'
@@ -58,6 +58,9 @@ function Header() {
         <div className="header__actions">
           <NavLink to="/listes" className="icon-btn header__desktop" aria-label="Mes listes">
             <ListIcon />
+          </NavLink>
+          <NavLink to="/communaute" className="icon-btn header__desktop" aria-label="La vie des restos">
+            <MegaphoneIcon />
           </NavLink>
           <NavLink to="/ajouter" className="icon-btn header__desktop" aria-label="Ajouter un resto">
             <PlusIcon />
@@ -117,6 +120,7 @@ function Footer() {
           <nav aria-label="Liens du pied de page">
             <Link to="/">Accueil</Link>
             <Link to="/recherche">Recherche</Link>
+            <Link to="/communaute">La vie des restos</Link>
             <Link to="/ajouter">Ajouter un resto</Link>
           </nav>
           <nav className="footer__legal" aria-label="Informations légales">

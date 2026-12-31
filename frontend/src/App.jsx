@@ -32,6 +32,7 @@ const Search = lazy(() => import('./pages/Search.jsx'))
 
 const Member = lazy(() => import('./pages/Member.jsx'))
 const Tastes = lazy(() => import('./pages/Tastes.jsx'))
+const Community = lazy(() => import('./pages/Community.jsx'))
 const Groups = lazy(() => import('./pages/Groups.jsx'))
 const Group = lazy(() => import('./pages/Group.jsx'))
 const JoinGroup = lazy(() => import('./pages/JoinGroup.jsx'))
@@ -44,6 +45,7 @@ export default function App() {
       <Route element={<Layout />}>
         <Route index element={<Home />} />
         <Route path="recherche" element={<Search />} />
+        <Route path="communaute" element={<Community />} />
         <Route
           path="ajouter"
           element={
