@@ -70,6 +70,9 @@ const userSchema = new mongoose.Schema(
   }
 );
 
+// « Lea » et « lea » sont le même pseudo : sinon n'importe qui pourrait se faire passer pour quelqu'un d'autre
+userSchema.index({ username: 1 }, { name: 'username_ci', unique: true, collation: { locale: 'fr', strength: 2 } });
+
 userSchema.pre('save', async function hashPassword() {
   if (this.isModified('password')) {
     this.password = await bcrypt.hash(this.password, 10);

@@ -5,6 +5,7 @@ const Photo = require('../models/Photo');
 const Resto = require('../models/Resto');
 const Review = require('../models/Review');
 const User = require('../models/User');
+const { thisYear } = require('./stats');
 const Visit = require('../models/Visit');
 const { publicBadges } = require('./badges');
 const { showcaseLimit, visibleStyle } = require('../utils/style');
@@ -45,7 +46,7 @@ async function profilePage(user, viewer) {
   const id = user._id;
   const rel = await relation(viewer, id);
   const seesJournal = canSeeJournal(user, rel);
-  const year = new Date().getFullYear();
+  const year = thisYear();
   const [followers, following, reviews, lists, visits, yearVisits, favorites] = await Promise.all([
     Follow.countDocuments({ member: id }),
     Follow.countDocuments({ follower: id }),
@@ -63,6 +64,7 @@ async function profilePage(user, viewer) {
     { $sort: { n: -1, _id: 1 } },
     { $limit: 3 },
   ]);
+  const gone = new Set((await Resto.distinct('_id', { _id: { $in: lists.flatMap((l) => l.restos) }, status: 'rejected' })).map(String));
   const names = new Map((await Cuisine.find({ _id: { $in: cuisines.map((c) => c._id) } }).lean()).map((c) => [String(c._id), c.cuisine_name]));
 
   return {
@@ -73,7 +75,7 @@ async function profilePage(user, viewer) {
     counts: { followers, following, reviews: reviews.length, restos: seen.size },
     ratings: [1, 2, 3, 4, 5].map((stars) => ({ stars, count: reviews.filter((r) => Math.round(r.rating) === stars).length })),
     cuisines: cuisines.map((c) => names.get(String(c._id))).filter(Boolean),
-    lists: lists.map((l) => ({ _id: l._id, name: l.name, type: l.type, count: l.restos.length })),
+    lists: lists.map((l) => ({ _id: l._id, name: l.name, type: l.type, count: l.restos.filter((r) => !gone.has(String(r))).length })),
   };
 }
 

@@ -63,7 +63,7 @@ export default function ReportUsurpation() {
         <span className="eyebrow">Usurpation</span>
         <h1>« {r.name} » est mon restaurant</h1>
         <p>
-          Ce restaurant est rattaché à un autre compte. Si c’est une erreur ou une usurpation, explique-nous pourquoi : un admin vérifiera en envoyant un code au contact du restaurant, que seul le vrai responsable peut recevoir.
+          Ce restaurant est rattaché à un autre compte. Si c’est une erreur ou une usurpation, explique-nous pourquoi : notre équipe vérifiera en envoyant un code au contact du restaurant, que seul le vrai responsable peut recevoir.
         </p>
       </div>
       <form className="form" onSubmit={submit}>

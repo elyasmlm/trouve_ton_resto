@@ -122,6 +122,7 @@ export default function SuggestionQueue({ all = false, onChange, empty = null, c
   }, [load])
 
   const done = (id) => {
+    if (state.items.length === 1 && state.total > 1) load()
     setState((s) => ({ ...s, items: s.items.filter((i) => i._id !== id), total: s.total - 1 }))
     onChange?.()
   }

@@ -169,7 +169,7 @@ export default function ReelCard({ resto: r, cuisineNames = [], onTag, onHide, o
           {r.verified && <BadgeCheckIcon className="badge" role="img" aria-label="Resto vérifié" />}
         </h2>
         <p className="reel__meta">
-          {[...cuisineNames, price, !r.verified && 'non vérifié'].filter(Boolean).join(' · ')}
+          {[...cuisineNames, r.halal_certificate && 'Halal', r.vegan && 'Végé', price, !r.verified && 'non vérifié'].filter(Boolean).join(' · ')}
         </p>
         <p className="reel__address">
           <MapPinIcon />

@@ -44,17 +44,22 @@ export default function MesRestos() {
     const term = q.trim()
     if (term.length < 2) {
       setResults([])
+      setSearching(false)
       return
     }
     setSearching(true)
+    let cancelled = false
     const timer = setTimeout(() => {
       api
         .get('/restos', { params: { q: term, limit: 8 } })
-        .then((res) => setResults(res.data.items))
-        .catch(() => setResults([]))
-        .finally(() => setSearching(false))
+        .then((res) => !cancelled && setResults(res.data.items))
+        .catch(() => !cancelled && setResults([]))
+        .finally(() => !cancelled && setSearching(false))
     }, 300)
-    return () => clearTimeout(timer)
+    return () => {
+      cancelled = true
+      clearTimeout(timer)
+    }
   }, [q])
 
   if (user?.role !== 'restaurateur') {
@@ -96,7 +101,7 @@ export default function MesRestos() {
     setBusy(false)
     await load()
     if (failed.length) setError(failed.join(' · '))
-    if (failed.length < chosen.length) setSent('Demande envoyée. Ton SIRET est comparé à la base officielle Sirene, puis un admin vérifie que tu es bien de ce restaurant.')
+    if (failed.length < chosen.length) setSent('Demande envoyée. Ton SIRET est comparé à la base officielle Sirene, puis notre équipe vérifie que tu es bien de ce restaurant.')
   }
 
   const cancel = async (claim) => {
@@ -126,6 +131,7 @@ export default function MesRestos() {
                 <div>
                   <b>{r.name}</b> {r.verified && <BadgeCheckIcon className="badge" role="img" aria-label="Resto certifié" />}
                   <small>{where(r)}</small>
+                  {r.status === 'rejected' && <small className="mine__refused">Fiche refusée, elle n’est plus affichée{r.rejection_reason && ` : ${r.rejection_reason}`}</small>}
                 </div>
                 <div className="mine__actions">
                   <Link to={`/restos/${r._id}`} className="btn btn--link">Voir</Link>

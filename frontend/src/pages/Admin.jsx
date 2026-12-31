@@ -140,6 +140,7 @@ function RestoQueue({ filter, onChange }) {
   }, [load])
 
   const done = (id) => {
+    if (state.items.length === 1 && state.total > 1) load() // la page est traitée : voici la suite
     setState((s) => ({ ...s, items: s.items.filter((r) => r._id !== id), total: s.total - 1 }))
     onChange()
   }
@@ -260,6 +261,7 @@ function ReportQueue({ onChange }) {
   }, [load])
 
   const done = (id) => {
+    if (state.items.length === 1) load() // au-delà de cent, voici la suite
     setState((s) => ({ ...s, items: s.items.filter((i) => i.id !== id) }))
     onChange()
   }
@@ -425,6 +427,7 @@ function ClaimQueue({ onChange }) {
   }, [load])
 
   const done = (id) => {
+    if (state.items.length === 1 && state.total > 1) load()
     setState((s) => ({ ...s, items: s.items.filter((c) => c._id !== id), total: s.total - 1 }))
     onChange()
   }
@@ -573,6 +576,7 @@ function DisputeQueue({ onChange }) {
   }, [load])
 
   const done = (id) => {
+    if (state.items.length === 1 && state.total > 1) load()
     setState((s) => ({ ...s, items: s.items.filter((d) => d._id !== id), total: s.total - 1 }))
     onChange()
   }
@@ -593,6 +597,7 @@ function DisputeQueue({ onChange }) {
       {state.items.map((d) => (
         <DisputeItem key={d._id} dispute={d} channels={channels} onDone={done} onChanged={load} />
       ))}
+      {state.total > state.items.length && <p className="side__hint">Il en reste {state.total - state.items.length} après ceux-ci.</p>}
     </div>
   )
 }
@@ -636,8 +641,8 @@ export default function Admin() {
     return (
       <section className="soon wrap fade-in">
         <span className="tag">Accès réservé</span>
-        <h1 style={{ fontSize: 'clamp(1.8rem, 6vw, 2.4rem)' }}>Cet espace est réservé aux admins</h1>
-        <p>Si tu devrais y avoir accès, demande à un admin de te nommer.</p>
+        <h1 style={{ fontSize: 'clamp(1.8rem, 6vw, 2.4rem)' }}>Cet espace est réservé à notre équipe</h1>
+        <p>Il sert à vérifier les fiches et les signalements.</p>
         <Link to="/" className="btn btn--primary">
           Retour à l’accueil
         </Link>

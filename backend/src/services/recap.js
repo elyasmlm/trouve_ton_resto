@@ -2,6 +2,7 @@ const Cuisine = require('../models/Cuisine');
 const Resto = require('../models/Resto');
 const Visit = require('../models/Visit');
 const { restoCards } = require('./members');
+const { thisYear } = require('./stats');
 
 const round = (n) => Math.round(n * 10) / 10;
 const top = (map, n) => [...map].sort((a, b) => b[1] - a[1] || String(a[0]).localeCompare(String(b[0]))).slice(0, n);
@@ -20,7 +21,7 @@ async function yearRecap(userId, year, detailed) {
 
   const recap = {
     year,
-    years: [...new Set([...years, new Date().getFullYear()])].sort((a, b) => b - a),
+    years: [...new Set([...years, thisYear()])].sort((a, b) => b - a),
     meals: visits.length,
     restos: new Set(visits.map((v) => String(v.resto))).size,
     cities: new Set(seen.map((r) => r.location?.city?.trim().toLowerCase()).filter(Boolean)).size,

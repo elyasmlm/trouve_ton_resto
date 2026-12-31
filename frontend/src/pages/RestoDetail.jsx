@@ -181,7 +181,7 @@ export default function RestoDetail() {
             <ListPlusIcon /> {saved ? 'Dans tes listes' : 'Garder'}
           </button>
         ) : (
-          <Link to="/connexion" state={{ from: location.pathname, notice: 'Connecte-toi pour utiliser tes listes.' }} className="btn btn--secondary btn--small">
+          <Link to="/connexion" state={{ from: location.pathname + location.search, notice: 'Connecte-toi pour utiliser tes listes.' }} className="btn btn--secondary btn--small">
             <ListPlusIcon /> Garder
           </Link>
         )}

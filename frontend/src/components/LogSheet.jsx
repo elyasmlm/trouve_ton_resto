@@ -27,13 +27,15 @@ export default function LogSheet({ resto: initial, visit, canReview = false, onC
     if (!dialog.current?.open) dialog.current?.showModal()
   }, [])
 
+  const saved = useRef(visit || null) // déjà enregistré : un nouvel essai le modifie, sans en créer un deuxième
   const save = async (e) => {
     e.preventDefault()
     setBusy(true)
     setError('')
     try {
       const body = { day, rating: rating || null, note: note.trim(), with: company.split(',').map((w) => w.trim()).filter(Boolean).slice(0, 10), again }
-      const { data } = visit ? await api.patch(`/journal/${visit._id}`, body) : await api.post('/journal', { ...body, resto: resto._id })
+      const { data } = saved.current ? await api.patch(`/journal/${saved.current._id}`, body) : await api.post('/journal', { ...body, resto: resto._id })
+      saved.current = data.visit
       if (publish && rating) await api.post(`/restos/${resto._id}/reviews`, { rating, comment: note.trim() })
       if (!visit) reload()
       onSaved?.(data.visit, { reviewed: publish && rating > 0 })

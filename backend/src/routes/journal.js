@@ -6,7 +6,7 @@ const Visit = require('../models/Visit');
 const { requireAuth, httpError } = require('../middleware/auth');
 const { ensureDefaultLists } = require('../services/lists');
 const { journalItems } = require('../services/members');
-const { dayKey } = require('../services/stats');
+const { dayKey, thisYear } = require('../services/stats');
 const { yearRecap } = require('../services/recap');
 const { isPremium } = require('../utils/style');
 
@@ -70,7 +70,7 @@ router.post('/', async (req, res, next) => {
 router.get('/recap/:year', async (req, res, next) => {
   try {
     const year = Number(req.params.year);
-    if (!Number.isInteger(year) || year < 2000 || year > new Date().getFullYear()) throw httpError(400, 'year is invalid');
+    if (!Number.isInteger(year) || year < 2000 || year > thisYear()) throw httpError(400, 'year is invalid');
     res.json({ recap: await yearRecap(req.user._id, year, isPremium(req.user)) });
   } catch (err) {
     next(err);

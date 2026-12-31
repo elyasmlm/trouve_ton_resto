@@ -97,7 +97,7 @@ async function deleteAccount(user) {
     Resto.updateMany({ added_by: id }, { $unset: { added_by: '' } }),
     // ses notifications, et celles d'autres comptes qui la citent (avis, invitation, demande, litige)
     Notification.deleteMany({
-      $or: [{ user: id }, { 'data.review': { $in: reviewIds } }, { 'data.list': { $in: lists } }, { 'data.claim': { $in: claims } }, { 'data.dispute': { $in: disputes } }, { 'data.follower': id }],
+      $or: [{ user: id }, { 'data.review': { $in: reviewIds } }, { 'data.list': { $in: lists } }, { 'data.claim': { $in: claims } }, { 'data.dispute': { $in: disputes } }, { 'data.follower': id }, { 'data.by': id }],
     }),
   ]);
   for (const resto of new Set(reviews.map((r) => String(r.resto)))) {

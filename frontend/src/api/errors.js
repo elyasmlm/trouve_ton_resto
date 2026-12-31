@@ -13,15 +13,17 @@ const KNOWN = [
   [/reason must be 3 to 300/i, 'Indique un motif (3 caractères minimum).'],
   [/halal or offer a vegetarian option/i, 'Un resto doit être halal ou proposer une option végétarienne.'],
   [/social links must be/i, 'Les liens Instagram et Facebook doivent commencer par http:// ou https://.'],
-  [/validation failed/i, 'Vérifie les champs obligatoires : le nom et l’adresse complète (rue, code postal, ville, région).'],
   [/website must be/i, 'Le site web doit commencer par http:// ou https://.'],
+  [/links must start|links: up to/i, 'Trois liens au maximum, chacun commençant par https://.'],
+  [/^resto validation failed/i, 'Vérifie les champs obligatoires : le nom et l’adresse complète (rue, code postal, ville, région).'],
+  [/validation failed/i, 'Un des champs n’est pas valable. Vérifie ce que tu as saisi.'],
   [/restos per day/i, 'Tu as déjà ajouté beaucoup de restos aujourd’hui. Reviens demain !'],
   [/photos per day/i, 'Tu as atteint la limite de photos pour aujourd’hui. Reviens demain !'],
   [/only jpeg, png or webp/i, 'Ce format n’est pas accepté : choisis une photo JPEG, PNG ou WebP.'],
   [/could not be read/i, 'Cette image est illisible ou abîmée.'],
   [/place search is unavailable/i, 'La recherche d’adresse est indisponible. Remplis le formulaire à la main.'],
   [/give a city/i, 'Ajoute une ville (ou active « Autour de moi ») pour préciser ta recherche.'],
-  [/name must be 2/i, 'Tape au moins 2 caractères pour le nom.'],
+  [/^name must be 2/i, 'Tape au moins 2 caractères pour le nom.'],
   [/too many searches/i, 'Trop de recherches d’un coup, patiente une minute.'],
   [/too many codes were requested/i, 'Trop de codes demandés, réessaie dans une heure.'],
   [/too many values/i, 'Trop de choix sélectionnés : 20 envies au maximum.'],
@@ -58,7 +60,6 @@ const KNOWN = [
   [/campaign cannot change/i, 'Cette mise en avant a changé entre-temps. Recharge la page.'],
   [/request was already handled/i, 'Cette demande a déjà été traitée.'],
   [/day must be/i, 'Cette date n’est pas valable.'],
-  [/links must start|links: up to/i, 'Trois liens au maximum, chacun commençant par https://.'],
   [/with must be up to/i, 'Dix prénoms au maximum, séparés par des virgules.'],
   [/invitation is no longer valid/i, 'Cette invitation n’est plus valable. Demande un nouveau lien.'],
   [/can only add your friends/i, 'Tu ne peux ajouter que tes amis (vous vous suivez tous les deux). Sinon, envoie le lien d’invitation.'],
@@ -70,16 +71,32 @@ const KNOWN = [
   [/restos per outing/i, 'Vingt restos au maximum par sortie.'],
   [/propose at least one/i, 'Proposez au moins un resto d’abord.'],
   [/when must be a date/i, 'Choisis une date à venir, dans l’année.'],
-  [/^member not found/i, 'Personne avec ce pseudo.'],
+  [/^(member|user) not found/i, 'Personne avec ce pseudo.'],
+  [/already the owner/i, 'C’est déjà ta liste.'],
+  [/already have a list with this name/i, 'Tu as déjà une liste avec ce nom.'],
+  [/up to \d+ custom lists/i, 'Cinquante listes au maximum.'],
+  [/list can hold up to/i, 'Cette liste est pleine (500 restos).'],
+  [/up to \d+ collaborators/i, 'Dix personnes au maximum par liste.'],
+  [/^name must be 1/i, 'Choisis un nom de 1 à 40 caractères.'],
+  [/visits per day/i, 'Trente repas par jour au maximum dans le journal.'],
+  [/follow up to/i, 'Tu suis déjà énormément de monde (2000 au maximum).'],
+  [/too many hidden/i, 'Tu as déjà écarté mille restos ou mots : remets-en d’abord quelques-uns.'],
+  [/already reviewed/i, 'Tu as déjà donné ton avis sur ce resto. Tu peux le modifier.'],
+  [/review your own resto/i, 'Tu ne peux pas noter ton propre resto.'],
+  [/changed at the same time/i, 'Quelqu’un a modifié ça en même temps que toi. Recharge la page, puis recommence.'],
+  [/note must be 3/i, 'Explique ta décision (3 caractères minimum).'],
+  [/only the group owner/i, 'Seule la personne qui a créé le groupe peut faire ça.'],
+  [/started the outing/i, 'Seule la personne qui a lancé la sortie peut faire ça.'],
+  [/^resto not found/i, 'Ce resto n’est plus dans l’appli.'],
   [/^wrong password/i, 'Ce mot de passe n’est pas le bon.'],
   [/admin account cannot be deleted/i, 'Un compte admin ne peut pas être supprimé depuis l’application.'],
   [/too many attempts/i, 'Trop d’essais, réessaie dans quelques minutes.'],
   [/invalid or expired code/i, 'Code incorrect ou expiré.'],
   [/sending by e-mail is not configured/i, 'L’envoi d’e-mails n’est pas disponible pour le moment.'],
-  [/wrong code/i, 'Code incorrect.'],
   [/too many wrong codes/i, 'Trop de codes faux, demande-en un nouveau.'],
+  [/wrong code/i, 'Code incorrect.'],
   [/code has expired/i, 'Ce code a expiré, demande-en un nouveau.'],
-  [/code is no longer valid, ask the admin/i, 'Ce code n’est plus valable, demande à l’admin d’en renvoyer un.'],
+  [/code is no longer valid, ask the admin/i, 'Ce code n’est plus valable, notre équipe doit en renvoyer un.'],
   [/code is no longer valid/i, 'Ce code n’est plus valable, demande-en un nouveau.'],
   [/no code (to confirm|is waiting)/i, 'Aucun code en attente pour le moment.'],
   [/siret must be/i, 'Ce SIRET n’est pas valide : il faut les 14 chiffres.'],
@@ -99,6 +116,13 @@ const KNOWN = [
   [/could not be sent/i, 'L’envoi a échoué, réessaie dans un instant.'],
 ]
 
+const OTHER = {
+  401: 'Ta session a expiré. Reconnecte-toi.',
+  403: 'Tu n’as pas le droit de faire ça.',
+  404: 'Ce contenu n’existe plus.',
+  429: 'Trop de demandes d’un coup. Réessaie dans un instant.',
+}
+
 export function errorMessage(error) {
   if (!error.response) return 'Impossible de joindre le serveur. Réessaie dans un instant.'
   if (error.response.status === 413) return 'Cette photo est trop lourde (8 Mo maximum).'
@@ -106,5 +130,6 @@ export function errorMessage(error) {
   const known = KNOWN.find(([pattern]) => pattern.test(apiMessage))
   if (known) return known[1]
   if (error.response.status >= 500) return 'Oups, un souci de notre côté. Réessaie dans un instant.'
-  return apiMessage || 'Quelque chose s’est mal passé.'
+  // jamais de message technique en anglais : au pire, une phrase générale selon le type d'erreur
+  return OTHER[error.response.status] || 'Ça n’a pas marché. Vérifie ce que tu as saisi, puis réessaie.'
 }

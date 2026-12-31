@@ -654,6 +654,7 @@ ensureCollection("users", {
   }
 });
 db.users.createIndex({ username: 1 }, { unique: true });
+db.users.createIndex({ username: 1 }, { name: "username_ci", unique: true, collation: { locale: "fr", strength: 2 } }); // « Lea » et « lea » : le même pseudo
 db.users.createIndex({ mail: 1 }, { unique: true });
 
 print("✅ Init OK: toutes les collections créées/mises à jour avec schémas et index.");

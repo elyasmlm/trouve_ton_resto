@@ -14,7 +14,7 @@ export default function RequireAuth({ children }) {
       <Navigate
         to="/connexion"
         replace
-        state={{ from: location.pathname, notice: 'Connecte-toi pour accéder à cette page.' }}
+        state={{ from: location.pathname + location.search, notice: 'Connecte-toi pour accéder à cette page.' }}
       />
     )
   }

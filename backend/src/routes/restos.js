@@ -15,7 +15,7 @@ const reviewRoutes = require('./reviews');
 const photoRoutes = require('./photos');
 const ratingRoutes = require('./ratings');
 const communityRoutes = require('./restoCommunity');
-const { deleteRestoCommunity, restoCommunity } = require('../services/community');
+const { deleteRestoCommunity, owns, restoCommunity } = require('../services/community');
 const { isOpenAt } = require('../utils/openHours');
 const { createLimiter } = require('../middleware/rateLimit');
 const { recordEvent, restoStats } = require('../services/stats');
@@ -95,7 +95,7 @@ router.get('/', async (req, res, next) => {
 
 router.get('/:id', loadResto, async (req, res, next) => {
   try {
-    const seesRejected = req.user && (req.user.role === 'admin' || (req.resto.added_by && req.resto.added_by.equals(req.user._id)));
+    const seesRejected = req.user && (req.user.role === 'admin' || (req.resto.added_by && req.resto.added_by.equals(req.user._id)) || owns(req.user, req.resto._id));
     if (req.resto.status === 'rejected' && !seesRejected) throw httpError(404, 'Resto not found');
     const [resto, hours, ratings, owner, community] = await Promise.all([
       Resto.findById(req.resto._id).populate('cuisines').lean(),
@@ -239,7 +239,10 @@ router.delete('/:id', requireAuth, requireRole('admin'), loadResto, async (req, 
       AdView.deleteMany({ resto: id }),
       db.collection('signals').deleteMany({ kind: { $in: ['resto', 'hidden', 'hidden_ad'] }, ref: id }),
       db.collection('outings').updateMany({ 'choices.resto': id }, { $pull: { choices: { resto: id } } }),
-      User.updateMany({ 'profile.favorites': id }, { $pull: { 'profile.favorites': id } }),
+      User.updateMany({ $or: [{ 'profile.favorites': id }, { restos: id }] }, { $pull: { 'profile.favorites': id, restos: id } }),
+      ...['claims', 'disputes'].map((name) => db.collection(name).deleteMany({ resto: id })),
+      db.collection('reports').deleteMany({ resto: id, status: 'open' }), // ceux déjà traités comptent dans les badges
+      db.collection('notifications').deleteMany({ 'data.resto': id }), // elles mèneraient à une page introuvable
       Review.deleteMany({ resto: id }),
       Photo.find({ resto: id }).lean().then((photos) => Promise.all(photos.map((p) => removeImageFiles(p).catch(() => {})))).then(() => Photo.deleteMany({ resto: id })),
       db.collection('resto_stats').deleteMany({ resto: id }),
