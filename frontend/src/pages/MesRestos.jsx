@@ -132,6 +132,7 @@ export default function MesRestos() {
                   <Link to={`/restos/${r._id}?onglet=actus`} className="btn btn--primary btn--small">Publier</Link>
                   <Link to={`/restos/${r._id}?onglet=faq`} className="btn btn--secondary btn--small">{r.questions ? `${r.questions} question${r.questions > 1 ? 's' : ''} en attente` : 'FAQ'}</Link>
                   <Link to={`/mes-restos/${r._id}/statistiques`} className="btn btn--secondary btn--small">Stats et conseils</Link>
+                  <Link to={`/mes-restos/${r._id}/mise-en-avant`} className="btn btn--secondary btn--small">Mettre en avant</Link>
                   <Link to={`/restos/${r._id}/modifier`} className="btn btn--secondary btn--small">Modifier</Link>
                 </div>
               </li>

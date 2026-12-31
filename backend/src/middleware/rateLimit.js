@@ -13,6 +13,8 @@ function createLimiter({ max, windowMs }) {
       hits.set(key, [...list, Date.now()]);
       return 0;
     },
+    // Dit si la limite est atteinte, sans compter de tentative
+    isFull: (key) => recent(key).length >= max,
     // Rend la dernière tentative (elle a réussi : elle ne compte pas)
     giveBack(key) {
       const list = recent(key);

@@ -190,8 +190,6 @@ ensureCollection("restos", {
     },
     status: { bsonType: "string" }, // ouvert/fermé/etc.
     verified: { bsonType: "bool" }, // validé par un admin
-    sponsored: { bsonType: "bool" },
-    sponsored_until: { bsonType: "date" },
     open_hours: { bsonType: "objectId" },
     halal_certificate: { bsonType: "bool" },
     vegan: { bsonType: "bool" },
@@ -212,7 +210,7 @@ db.restos.createIndex({ siret: 1 }, { unique: true, partialFilterExpression: { s
 db.restos.createIndex({ name: "text", tags: "text" });
 db.restos.createIndex({ geo: "2dsphere" });
 db.restos.createIndex({ cuisines: 1 });
-db.restos.createIndex({ verified: 1, sponsored: 1 });
+db.restos.createIndex({ verified: 1 });
 
 //PHOTOS
 ensureCollection("photos", {
@@ -493,7 +491,7 @@ ensureCollection("signals", {
   required: ["user", "kind", "ref", "at"],
   properties: {
     user: { bsonType: "objectId" },
-    kind: { enum: ["resto", "cuisine", "tag", "hidden", "muted_cuisine", "muted_tag"] },
+    kind: { enum: ["resto", "cuisine", "tag", "hidden", "muted_cuisine", "muted_tag", "hidden_ad"] },
     ref: { bsonType: ["objectId", "string"] },
     at: { bsonType: "date" },
     expires_at: { bsonType: "date" }
@@ -501,6 +499,37 @@ ensureCollection("signals", {
 });
 db.signals.createIndex({ user: 1, kind: 1, ref: 1 }, { unique: true });
 db.signals.createIndex({ expires_at: 1 }, { expireAfterSeconds: 0 });
+
+//CAMPAIGNS, AD_VIEWS : mises en avant payées par les restaurateurs, et vues utiles (gardées sept jours)
+ensureCollection("campaigns", {
+  bsonType: "object",
+  required: ["resto", "user", "views", "used", "status", "created_at"],
+  properties: {
+    resto: { bsonType: "objectId" },
+    user: { bsonType: "objectId" },
+    views: { bsonType: NUM },
+    used: { bsonType: NUM },
+    opens: { bsonType: NUM },
+    status: { enum: ["pending", "active", "paused", "ended", "rejected"] },
+    created_at: { bsonType: "date" }
+  }
+});
+db.campaigns.createIndex({ status: 1, created_at: 1 });
+db.campaigns.createIndex({ user: 1 });
+db.campaigns.createIndex({ resto: 1 }, { unique: true, partialFilterExpression: { status: { $in: ["pending", "active", "paused"] } } });
+
+ensureCollection("ad_views", {
+  bsonType: "object",
+  required: ["campaign", "resto", "at"],
+  properties: {
+    campaign: { bsonType: "objectId" },
+    resto: { bsonType: "objectId" },
+    user: { bsonType: "objectId" },
+    at: { bsonType: "date" }
+  }
+});
+db.ad_views.createIndex({ user: 1, resto: 1, at: 1 });
+db.ad_views.createIndex({ at: 1 }, { expireAfterSeconds: 604800 });
 
 //SEARCH_STATS : cuisines et mots-clés cherchés, des totaux par jour sans rien sur les personnes
 ensureCollection("search_stats", {

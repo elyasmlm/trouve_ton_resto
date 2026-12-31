@@ -678,9 +678,7 @@ html.search-mode .footer { display: none; }
 @media (pointer: coarse) { .leaflet-control-zoom { display: none; } }
 .pin-wrap { background: none; border: 0; }
 .pin { display: block; width: 26px; height: 26px; margin: 2px 2px 0; border-radius: 50% 50% 50% 0; rotate: -45deg; background: var(--yellow); border: 3px solid var(--brown-deep); box-shadow: 0 3px 5px rgb(67 45 37 / 35%); transition: scale 0.15s; }
-.pin--sponso { background: #8a5cc2; }
 .pin--on { background: var(--brown-deep); scale: 1.25; }
-.pin--sponso.pin--on { background: #5d3796; }
 .leaflet-container:focus-visible, .leaflet-marker-icon:focus-visible { outline: 3px solid var(--yellow); outline-offset: 2px; }
 .mapcard { position: absolute; z-index: 500; left: 10px; right: 10px; bottom: 12px; max-width: 420px; padding: 14px 16px 16px; background: var(--page); border: 2px solid var(--brown-deep); border-radius: var(--radius); box-shadow: var(--shadow-lg); display: grid; gap: 6px; animation: sheet-up 0.25s var(--ease); }
 .mapcard h3 { font-size: 1.2rem; color: var(--gold); font-weight: 800; padding-right: 36px; }
@@ -1105,3 +1103,13 @@ html:is([data-theme='sombre'], [data-theme='minuit']) .leaflet-tile-pane { filte
 .detail__gallery { position: relative; min-width: 0; }
 .detail__addphoto { position: absolute; right: 12px; bottom: 12px; background: var(--page); }
 .detail__addphoto svg { width: 18px; height: 18px; }
+
+/* ---------- restos sponsorisés ---------- */
+.adnote { font-size: 0.85rem; }
+.adnote summary { padding: 6px 0; color: var(--ink-soft); text-decoration: underline; text-underline-offset: 3px; }
+.adnote p { margin-bottom: 6px; }
+.adnote button { min-height: 36px; padding: 0; border: 0; background: none; color: inherit; font: inherit; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.adnote--reel[open] { padding: 8px 12px; border-radius: 14px; background: rgb(30 18 12 / 80%); text-shadow: none; }
+.adnote--reel summary { color: rgb(255 255 255 / 80%); }
+.rules { margin: 0 0 12px; padding-left: 1.2em; display: grid; gap: 8px; }
+.tip__bar { flex: none; width: 100%; }

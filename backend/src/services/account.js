@@ -14,6 +14,8 @@ const Suggestion = require('../models/Suggestion');
 const Follow = require('../models/Follow');
 const Signal = require('../models/Signal');
 const Post = require('../models/Post');
+const AdView = require('../models/AdView');
+const Campaign = require('../models/Campaign');
 const Question = require('../models/Question');
 const RestoFollow = require('../models/RestoFollow');
 const Visit = require('../models/Visit');
@@ -28,7 +30,7 @@ const { recomputeInsideRating } = require('./ratings');
 
 async function exportData(user) {
   const id = user._id;
-  const [reviews, replies, photos, lists, claims, disputes, reports, notifications, restos, corrections, journal, following, groups, messages, signals, posts, questions, answered, restosFollowed] = await Promise.all([
+  const [reviews, replies, photos, lists, claims, disputes, reports, notifications, restos, corrections, journal, following, groups, messages, signals, posts, questions, answered, restosFollowed, campaigns, adViews] = await Promise.all([
     Review.find({ user: id }).select('-__v -reply.user').lean(),
     Review.find({ 'reply.user': id }).select('resto reply.text reply.date').lean(),
     Photo.find({ user: id }).select('-__v').lean(),
@@ -48,8 +50,10 @@ async function exportData(user) {
     Question.find({ user: id }).select('resto text created_at').lean(),
     Question.find({ 'answers.user': id }).select('resto text answers').lean(),
     RestoFollow.find({ user: id }).select('-_id resto notify created_at').lean(),
+    Campaign.find({ user: id }).select('-_id -user').lean(),
+    AdView.find({ user: id }).select('-_id resto opened at').lean(),
   ]);
-  return { exported_at: new Date(), account: user.toJSON(), reviews, replies, photos, lists, claims, disputes, reports, notifications, restos_added: restos, corrections, journal, following: following.map((f) => f.member?.username).filter(Boolean), groups, messages, feed_learning: signals, posts, questions, answers: answered.flatMap((q) => q.answers.filter((a) => a.user.equals(id)).map((a) => ({ question: q.text, resto: q.resto, text: a.text, date: a.date }))), restos_followed: restosFollowed };
+  return { exported_at: new Date(), account: user.toJSON(), reviews, replies, photos, lists, claims, disputes, reports, notifications, restos_added: restos, corrections, journal, following: following.map((f) => f.member?.username).filter(Boolean), groups, messages, feed_learning: signals, posts, questions, answers: answered.flatMap((q) => q.answers.filter((a) => a.user.equals(id)).map((a) => ({ question: q.text, resto: q.resto, text: a.text, date: a.date }))), restos_followed: restosFollowed, campaigns, sponsored_seen: adViews };
 }
 
 // Efface le compte et ce que la personne a publié. Les fiches de restos qu'elle a ajoutées restent, sans son nom.
@@ -84,6 +88,8 @@ async function deleteAccount(user) {
     Suggestion.deleteMany({ user: id }),
     Visit.deleteMany({ user: id }),
     Signal.deleteMany({ user: id }),
+    AdView.deleteMany({ user: id }),
+    Campaign.deleteMany({ user: id }),
     Follow.deleteMany({ $or: [{ follower: id }, { member: id }] }),
     Report.deleteMany({ type: 'user', target: id }),
     PasswordReset.deleteMany({ user: id }),

@@ -67,6 +67,10 @@ export function Confidentialite() {
           demandes. Tes questions et réponses sont publiques ; un restaurateur voit combien de personnes suivent son resto, jamais qui.
         </li>
         <li>
+          <b>Restos sponsorisés</b> : ceux que tu as vus ou ouverts sont retenus sept jours, pour ne pas te montrer le même plus de deux fois par semaine et compter les vues. Base : notre
+          intérêt à financer le site sans te déranger. Sans compte, ton adresse IP sert à cette limite, en mémoire seulement. Tu peux masquer un resto sponsorisé pour de bon.
+        </li>
+        <li>
           <b>Tes groupes</b> (membres, votes, messages) : pour décider ensemble où manger. Base : le service que tu demandes. Seuls les membres du groupe les voient ; un message signalé
           est montré à notre équipe.
         </li>
@@ -87,7 +91,7 @@ export function Confidentialite() {
       <h2>Qui voit quoi</h2>
       <p>
         Ton pseudo, ton profil, tes avis, tes photos, tes badges affichés et tes listes publiques sont visibles de tous. Ton journal n’est vu que de tes amis, sauf si tu choisis autre chose. Ton adresse mail n’est pas publique. Les administrateurs du site
-        voient ce qui sert à la modération et aux vérifications. Rien n’est vendu, et il n’y a pas de publicité.
+        voient ce qui sert à la modération et aux vérifications. Tes données ne sont jamais vendues ni transmises aux restaurateurs sponsorisés.
       </p>
 
       <h2>Services extérieurs</h2>
@@ -101,7 +105,7 @@ export function Confidentialite() {
       <h2>Stockage sur ton appareil</h2>
       <p>
         Pas de cookies publicitaires ni de mesure d’audience. Un seul cookie, nécessaire, garde ta session. Le stockage du navigateur retient seulement que tu es connecté, ton choix de
-        continuer en invité, le fait que tu as activé la position et le filtre « Halal » ou « Végé » de ton fil.
+        continuer en invité, le fait que tu as activé la position, le filtre « Halal » ou « Végé » de ton fil et, sans compte, les restos sponsorisés que tu as masqués.
       </p>
 
       <h2>Durées</h2>
@@ -133,6 +137,11 @@ export function Conditions() {
         <li>Seulement des photos que tu as le droit de partager. Tu nous autorises à les afficher sur le site tant qu’elles y sont.</li>
       </ul>
       <p>Un contenu signalé peut être retiré par un administrateur.</p>
+      <h2>Restos sponsorisés</h2>
+      <p>
+        Un restaurateur peut payer pour mettre son resto en avant. Il est alors marqué « Sponsorisé », et n’apparaît que s’il correspond à ta recherche ou à tes goûts, près de toi. Payer ne change ni
+        les notes, ni les avis, ni l’ordre des autres résultats. Les restos sont classés selon tes goûts, leur note, la distance et ce que tu cherches.
+      </p>
       <h2>Restaurateurs</h2>
       <p>Ce que tu publies au nom de ton resto doit être vrai : prix, dates et régime (halal, végétarien) engagent ton établissement.</p>
       <p>Ne rattache à ton compte que des restaurants que tu exploites ou représentes. Une fausse demande peut entraîner la fermeture du compte.</p>

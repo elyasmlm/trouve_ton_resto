@@ -14,7 +14,7 @@ const wrap = (handler) => (req, res, next) => handler(req, res, next).catch(next
 
 // Le fil : mêmes filtres que la recherche, plus `trending=1`. `feed` (rendu par la première page) garde le même ordre pour la suite.
 router.get('/', wrap(async (req, res) => {
-  res.json(await feedPage(req.query, req.user));
+  res.json(await feedPage(req.query, req.user, req.ip));
 }));
 
 const signalsPerIp = perIp(createLimiter({ max: 300, windowMs: 60 * 60 * 1000 }));
@@ -88,6 +88,7 @@ router.get('/tastes', requireAuth, wrap(async (req, res) => {
     prices: rows(tastes.prices, (p) => p).slice(0, 4),
     avoided: [...all.cuisines.map((r) => ({ ...r, what: 'cuisines' })), ...all.tags.map((r) => ({ ...r, what: 'tags' }))].filter((r) => r.source === 'muted'),
     hidden: [...hidden.values()],
+    hidden_ads: [...(await restoCards([...tastes.ads].map(toId))).values()],
   });
 }));
 

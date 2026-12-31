@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import api from '../api/client.js'
 import { errorMessage } from '../api/errors.js'
+import CampaignQueue from '../components/CampaignQueue.jsx'
 import SuggestionQueue from '../components/SuggestionQueue.jsx'
 import { useAuth } from '../auth/useAuth.js'
 import Loader from '../components/Loader.jsx'
@@ -620,7 +621,7 @@ function FeedQuality() {
 export default function Admin() {
   const { user } = useAuth()
   const [tab, setTab] = useState('pending')
-  const [stats, setStats] = useState({ pending: 0, reports: 0, claims: 0, disputes: 0, suggestions: 0 })
+  const [stats, setStats] = useState({ pending: 0, reports: 0, claims: 0, disputes: 0, suggestions: 0, campaigns: 0 })
   const isAdmin = user?.role === 'admin'
 
   const refreshStats = useCallback(() => {
@@ -651,6 +652,7 @@ export default function Admin() {
     ['suggestions', 'Corrections', stats.suggestions],
     ['reports', 'Signalements', stats.reports],
     ['rejected', 'Refusées', null],
+    ['campaigns', 'Mises en avant', stats.campaigns],
     ['feed', 'Fil', null],
   ]
   return (
@@ -665,7 +667,9 @@ export default function Admin() {
           </button>
         ))}
       </div>
-      {tab === 'feed' ? (
+      {tab === 'campaigns' ? (
+        <CampaignQueue onChange={refreshStats} />
+      ) : tab === 'feed' ? (
         <FeedQuality />
       ) : tab === 'suggestions' ? (
         <SuggestionQueue key="suggestions" all onChange={refreshStats} empty={<Empty>Aucune correction à vérifier.</Empty>} />

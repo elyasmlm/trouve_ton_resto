@@ -169,7 +169,7 @@ function learned(user) {
  */
 async function tastesOf(user) {
   if (!user) return combine({}, EMPTY(), []);
-  const [known, choices] = await Promise.all([learned(user), Signal.find({ user: user._id, kind: { $in: ['hidden', 'muted_cuisine', 'muted_tag'] } }).lean()]);
+  const [known, choices] = await Promise.all([learned(user), Signal.find({ user: user._id, kind: { $in: ['hidden', 'muted_cuisine', 'muted_tag', 'hidden_ad'] } }).lean()]);
   return combine(user.preferences || {}, known, choices);
 }
 
@@ -196,6 +196,7 @@ function combine(prefs, known, choices) {
     zones: new Map([...known.zones].map(([z, row]) => [z, Math.min(1, row.w / 3) * (row.w / top)])),
     liked: known.liked, disliked: known.disliked, known: known.known, seen: known.seen, friends: known.friends, similar: known.similar,
     hidden: new Set(picked('hidden')),
+    ads: new Set(picked('hidden_ad')), // restos sponsorisés masqués
     actions: known.actions,
     sure: [...cuisines.values()].some((c) => c.w >= 0.3), // assez de goûts connus pour oser autre chose de temps en temps
   };

@@ -100,7 +100,7 @@ export default function FeedReels({ f }) {
         )}
 
         {feed.items.map((r) => (
-          <ReelCard key={r._id} resto={r} cuisineNames={(r.cuisines || []).map((id) => cuisineNames[id]).filter(Boolean)} onTag={(t) => setFilter('tag', t)} onHide={user ? f.hide : undefined} onSeen={f.onSeen} />
+          <ReelCard key={r._id} resto={r} cuisineNames={(r.cuisines || []).map((id) => cuisineNames[id]).filter(Boolean)} onTag={(t) => setFilter('tag', t)} onHide={user ? f.hide : undefined} onSeen={f.onSeen} onAdHidden={f.removeAd} />
         ))}
 
         {status === 'ok' && feed.items.length > 0 && (hasMore ? <div ref={sentinel} className="reel reel--status" aria-hidden="true"><Loader /></div> : (

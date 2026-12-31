@@ -7,6 +7,7 @@ const Resto = require('../models/Resto');
 const { isOpenAt } = require('../utils/openHours');
 const { normalize } = require('./placeMapping');
 const { scoreOf } = require('./ranking');
+const { withFeedAds } = require('./ads');
 const { readFilters, restosByIds } = require('./restoSearch');
 const { tastesOf } = require('./tastes');
 const { trends } = require('./trends');
@@ -113,7 +114,7 @@ async function build(query, user) {
 // L'ordre est décidé une fois, à l'ouverture du fil : la suite ne se mélange pas pendant qu'on défile
 const opened = new Map(); // jeton -> { at, owner, list }
 
-async function feedPage(query, user) {
+async function feedPage(query, user, ip) {
   const limit = Math.min(Math.max(parseInt(query.limit, 10) || 8, 1), 30);
   const page = Math.max(parseInt(query.page, 10) || 1, 1);
   const owner = user ? String(user._id) : '';
@@ -122,13 +123,13 @@ async function feedPage(query, user) {
   if (page === 1 || !session || session.owner !== owner || Date.now() - session.at > TTL_MS) {
     for (const [key, s] of opened) if (Date.now() - s.at > TTL_MS || opened.size > 1000) opened.delete(key);
     token = crypto.randomUUID();
-    session = { at: Date.now(), owner, list: await build(query, user) };
+    session = { at: Date.now(), owner, list: await withFeedAds(await build(query, user), query, { user, ip }) };
     opened.set(token, session);
   }
   const slice = session.list.slice((page - 1) * limit, page * limit);
   const restos = await restosByIds(slice.map((r) => r._id));
   return {
-    items: slice.filter((r) => restos.has(String(r._id))).map((r) => ({ ...restos.get(String(r._id)), ...(r.distance !== undefined && { distance: r.distance }), ...(r.why && { why: r.why }) })),
+    items: slice.filter((r) => restos.has(String(r._id))).map((r) => ({ ...restos.get(String(r._id)), ...(r.distance !== undefined && { distance: r.distance }), ...(r.why && { why: r.why }), ...(r.ad && { ad: r.ad }) })),
     feed: token, page, limit, total: session.list.length, pages: Math.ceil(session.list.length / limit),
   };
 }

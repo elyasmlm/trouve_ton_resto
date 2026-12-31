@@ -25,6 +25,8 @@ const memberRoutes = require('./routes/members');
 const groupRoutes = require('./routes/groups');
 const feedRoutes = require('./routes/feed');
 const communityRoutes = require('./routes/community');
+const adRoutes = require('./routes/ads');
+const campaignRoutes = require('./routes/campaigns');
 const trackProgress = require('./middleware/trackProgress');
 const refreshTastes = require('./middleware/refreshTastes');
 const { createLimiter, perIp } = require('./middleware/rateLimit');
@@ -72,6 +74,8 @@ app.use('/api/members', memberRoutes);
 app.use('/api/groups', groupRoutes);
 app.use('/api/feed', feedRoutes);
 app.use('/api/community', communityRoutes);
+app.use('/api/ads', adRoutes);
+app.use('/api/campaigns', campaignRoutes);
 app.get('/api/activity', memberRoutes.activityRoute);
 
 app.use(pageRoutes); // le site lui-même, une fois construit
