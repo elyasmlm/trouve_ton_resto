@@ -40,6 +40,14 @@ const userSchema = new mongoose.Schema(
     rank: { type: mongoose.Schema.Types.ObjectId, ref: 'Rank' },
     restos: [{ type: mongoose.Schema.Types.ObjectId, ref: 'Resto' }],
     badges: [{ _id: false, badge: { type: mongoose.Schema.Types.ObjectId, ref: 'Badge' }, unlocked_at: Date }],
+    // Page publique du membre (voir services/members.js)
+    profile: {
+      bio: { type: String, trim: true, maxlength: 300 },
+      city: { type: String, trim: true, maxlength: 60 },
+      links: { type: [{ type: String, trim: true, maxlength: 200, match: [/^https:\/\/[^\s"<>]+$/i, 'links must start with https://'] }], default: undefined },
+      favorites: { type: [{ type: mongoose.Schema.Types.ObjectId, ref: 'Resto' }], default: undefined }, // 4 restos préférés, en tête du profil
+      journal_visibility: { type: String, enum: ['public', 'friends', 'private'] },
+    },
     showcase: [String], // codes des badges affichés à côté du pseudo
     exp_points: { type: Number, default: 0 },
     level: { type: Number, default: 1 },

@@ -8,6 +8,7 @@ const Claim = require('../models/Claim');
 const Dispute = require('../models/Dispute');
 const Suggestion = require('../models/Suggestion');
 const { queueFilter } = require('../services/suggestions');
+const { clearProfile } = require('../services/profile');
 const User = require('../models/User');
 const { startChallenge, publicView } = require('../services/challenges');
 const { requireAuth, requireRole, httpError } = require('../middleware/auth');
@@ -253,19 +254,21 @@ router.get('/reports', async (req, res, next) => {
     ]);
 
     const ids = (type) => groups.filter((g) => g._id.type === type).map((g) => g._id.target);
-    const [restos, photos, reviews, users] = await Promise.all([
+    const [restos, photos, reviews, users, profiles] = await Promise.all([
       Resto.find({ _id: { $in: [...ids('resto'), ...groups.map((g) => g.resto)] } }).select('name location.city status verified').lean(),
       Photo.find({ _id: { $in: ids('photo') } }).select('url thumb caption user').lean(),
       Review.find({ _id: { $in: ids('review') } }).select('rating comment user').lean(),
       mongoose.model('User').find({ _id: { $in: groups.flatMap((g) => g.reporters) } }).select('username').lean(),
+      mongoose.model('User').find({ _id: { $in: ids('user') } }).select('username profile').lean(),
     ]);
     const byId = (list) => new Map(list.map((x) => [String(x._id), x]));
     const [R, P, V, U] = [byId(restos), byId(photos), byId(reviews), byId(users)];
+    const byType = { resto: R, photo: P, review: V, user: byId(profiles) };
 
     res.json({
       items: groups.map((g) => {
         const type = g._id.type;
-        const content = type === 'resto' ? R.get(String(g._id.target)) : type === 'photo' ? P.get(String(g._id.target)) : V.get(String(g._id.target));
+        const content = byType[type]?.get(String(g._id.target));
         return {
           id: g.id,
           type,
@@ -304,11 +307,14 @@ router.post('/reports/:id/resolve', async (req, res, next) => {
         const review = await Review.findByIdAndDelete(report.target);
         if (review) await recomputeInsideRating(report.resto);
         author = review?.user;
+      } else if (report.type === 'user') {
+        // le compte reste : seul ce qui est écrit sur le profil est effacé
+        author = await clearProfile(report.target);
       } else {
         const resto = await Resto.findByIdAndUpdate(report.target, { $set: { verified: false, status: 'rejected', rejection_reason: `Signalement : ${report.reason}` } });
         author = resto?.added_by;
       }
-      const what = { photo: 'Ta photo', review: 'Ton avis', resto: 'Ta fiche' }[report.type];
+      const what = { photo: 'Ta photo', review: 'Ton avis', resto: 'Ta fiche', user: 'Le contenu de ton profil' }[report.type];
       if (author) await notify(author, 'content_removed', `${what} a été retiré(e) suite à un signalement.`, { resto: report.resto });
     }
 

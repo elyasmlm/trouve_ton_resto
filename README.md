@@ -60,6 +60,10 @@ Parti pris de l'appli : seuls les restos **halal** ou proposant une **option vé
 
 Après une mise à jour du code de recherche : `npm run backfill:search`.
 
+## Membres et journal
+
+Chaque membre a une page publique (`/membres/<pseudo>`) : présentation, 4 restos préférés, avis, listes publiques. Son **journal** (un repas par ligne, plusieurs passages possibles) n'est vu par défaut que de ses **amis**, c'est-à-dire des membres qu'il suit et qui le suivent ; les personnes avec qui il a mangé ne sont montrées qu'à lui. Voir `services/members.js`.
+
 ## Corrections de fiches
 
 Tout membre peut proposer une correction ; la fiche ne change qu'une fois la correction acceptée, champ par champ. Elle est traitée par le restaurateur rattaché ou, à défaut (ou après 14 jours sans réponse), par la modération. Un changement de régime (halal / végé) est **toujours** décidé par la modération. Une fiche devenue ni halal ni végé n'est plus affichée.

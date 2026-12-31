@@ -17,6 +17,7 @@ const TITLES = [
   ['/preferences', 'Mes préférences'],
   ['/notifications', 'Notifications'],
   ['/badges', 'Mes badges'],
+  ['/amis', 'Amis'],
   ['/admin', 'Modération'],
   ['/connexion', 'Connexion'],
   ['/inscription', 'Inscription'],
@@ -26,7 +27,7 @@ const TITLES = [
   ['/conditions', 'Conditions d’utilisation'],
 ]
 // Le titre de ces pages dépend de leur contenu : elles le donnent elles-mêmes
-const OWN = ['/restos/:id', '/listes/:id']
+const OWN = ['/restos/:id', '/listes/:id', '/membres/:username']
 
 /** Titre d'une page d'après son adresse ; undefined si la page s'en occupe. */
 export function titleFor(pathname) {

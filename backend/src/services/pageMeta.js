@@ -4,6 +4,7 @@ const List = require('../models/List');
 const Photo = require('../models/Photo');
 const Rating = require('../models/Rating');
 const Resto = require('../models/Resto');
+const User = require('../models/User');
 
 // Titre, description et image d'une page, pour les moteurs de recherche et les aperçus de liens (WhatsApp, Instagram, Discord...).
 // Ces robots n'exécutent pas le site : tout doit être dans la première réponse (voir routes/pages.js).
@@ -63,6 +64,13 @@ async function listMeta(id) {
   return { title: `${list.name}, une liste de ${list.user?.username || 'membre'}`, description: cut(`${n} resto${n > 1 ? 's' : ''}${names.length ? ` : ${names.join(', ')}${n > names.length ? '…' : ''}` : ''}`, 250) };
 }
 
+// Un profil a un aperçu de lien, mais reste hors des moteurs de recherche : c'est une personne
+async function memberMeta(username) {
+  const user = await User.findOne({ username }).select('username profile.bio').lean();
+  if (!user) return { ...DEFAULT, status: 404, index: false };
+  return { title: `${user.username} | ${SITE}`, description: cut(user.profile?.bio || `Les restos préférés et les avis de ${user.username}.`, 250), status: 200, index: false };
+}
+
 /** @returns {{ status, title, description, image?, data?, index: boolean }} */
 async function pageMeta(path) {
   const clean = path.replace(/\/+$/, '') || '/';
@@ -72,6 +80,13 @@ async function pageMeta(path) {
     // une liste privée peut être ouverte par son propriétaire : la page se charge normalement, sans rien dire aux robots
     if (!found) return { ...DEFAULT, status: kind === 'restos' ? 404 : 200, index: false };
     return { ...found, title: `${found.title} | ${SITE}`, status: 200, index: true };
+  }
+  if (kind === 'membres' && id && !more) {
+    try {
+      return await memberMeta(decodeURIComponent(id));
+    } catch {
+      return { ...DEFAULT, status: 404, index: false }; // adresse mal formée
+    }
   }
   const page = PUBLIC[clean];
   if (!page) return { ...DEFAULT, status: 200, index: false }; // pages du compte

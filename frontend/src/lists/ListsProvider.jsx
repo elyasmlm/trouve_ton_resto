@@ -30,6 +30,11 @@ export default function ListsProvider({ children }) {
     }
   }, [userId])
 
+  // Recharge les listes après une action qui les modifie côté serveur (ajout au journal)
+  const reload = useCallback(() => {
+    api.get('/lists').then((res) => setState({ status: 'ok', lists: res.data.items })).catch(() => {})
+  }, [])
+
   const replace = useCallback((list) => {
     setState((s) => {
       const exists = s.lists.some((l) => l._id === list._id)
@@ -95,8 +100,8 @@ export default function ListsProvider({ children }) {
   const openSheet = useCallback((resto) => setSheetResto(resto), [])
 
   const value = useMemo(
-    () => ({ lists: state.lists, status: state.status, create, createWithResto, toggleResto, update, remove, forget, replace, isSaved, openSheet }),
-    [state, create, createWithResto, toggleResto, update, remove, forget, replace, isSaved, openSheet],
+    () => ({ lists: state.lists, status: state.status, create, createWithResto, toggleResto, update, remove, forget, replace, reload, isSaved, openSheet }),
+    [state, create, createWithResto, toggleResto, update, remove, forget, replace, reload, isSaved, openSheet],
   )
 
   return (

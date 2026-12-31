@@ -30,6 +30,9 @@ const Notifications = lazy(() => import('./pages/Notifications.jsx'))
 const NotFound = lazy(() => import('./pages/NotFound.jsx'))
 const Search = lazy(() => import('./pages/Search.jsx'))
 
+const Member = lazy(() => import('./pages/Member.jsx'))
+const Friends = lazy(() => import('./pages/Friends.jsx'))
+
 export default function App() {
   return (
     <Routes>
@@ -161,6 +164,15 @@ export default function App() {
         <Route path="mentions-legales" element={<MentionsLegales />} />
         <Route path="confidentialite" element={<Confidentialite />} />
         <Route path="conditions" element={<Conditions />} />
+        <Route path="membres/:username" element={<Member />} />
+        <Route
+          path="amis"
+          element={
+            <RequireAuth>
+              <Friends />
+            </RequireAuth>
+          }
+        />
         <Route path="connexion" element={<Login />} />
         <Route path="mot-de-passe-oublie" element={<ForgotPassword />} />
         <Route path="inscription" element={<Register />} />

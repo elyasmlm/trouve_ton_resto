@@ -11,13 +11,15 @@ const Report = require('../models/Report');
 const Resto = require('../models/Resto');
 const Review = require('../models/Review');
 const Suggestion = require('../models/Suggestion');
+const Follow = require('../models/Follow');
+const Visit = require('../models/Visit');
 const User = require('../models/User');
 const { removeImageFiles } = require('./images');
 const { recomputeInsideRating } = require('./ratings');
 
 async function exportData(user) {
   const id = user._id;
-  const [reviews, replies, photos, lists, claims, disputes, reports, notifications, restos, corrections] = await Promise.all([
+  const [reviews, replies, photos, lists, claims, disputes, reports, notifications, restos, corrections, journal, following] = await Promise.all([
     Review.find({ user: id }).select('-__v -reply.user').lean(),
     Review.find({ 'reply.user': id }).select('resto reply.text reply.date').lean(),
     Photo.find({ user: id }).select('-__v').lean(),
@@ -28,8 +30,10 @@ async function exportData(user) {
     Notification.find({ user: id }).select('message read created_at').lean(),
     Resto.find({ added_by: id }).select('name location created_at').lean(),
     Suggestion.find({ user: id }).select('resto changes note status created_at').lean(),
+    Visit.find({ user: id }).select('-user -__v').lean(),
+    Follow.find({ follower: id }).populate('member', 'username').lean(),
   ]);
-  return { exported_at: new Date(), account: user.toJSON(), reviews, replies, photos, lists, claims, disputes, reports, notifications, restos_added: restos, corrections };
+  return { exported_at: new Date(), account: user.toJSON(), reviews, replies, photos, lists, claims, disputes, reports, notifications, restos_added: restos, corrections, journal, following: following.map((f) => f.member?.username).filter(Boolean) };
 }
 
 // Efface le compte et ce que la personne a publié. Les fiches de restos qu'elle a ajoutées restent, sans son nom.
@@ -59,12 +63,15 @@ async function deleteAccount(user) {
     Challenge.deleteMany({ $or: [{ ref: { $in: [...claims, ...disputes] } }, { created_by: id }] }),
     Report.deleteMany({ $or: [{ reporter: id }, { target: { $in: [...reviewIds, ...photos.map((p) => p._id)] } }] }),
     Suggestion.deleteMany({ user: id }),
+    Visit.deleteMany({ user: id }),
+    Follow.deleteMany({ $or: [{ follower: id }, { member: id }] }),
+    Report.deleteMany({ type: 'user', target: id }),
     PasswordReset.deleteMany({ user: id }),
     MailCode.deleteMany({ user: id }),
     Resto.updateMany({ added_by: id }, { $unset: { added_by: '' } }),
     // ses notifications, et celles d'autres comptes qui la citent (avis, invitation, demande, litige)
     Notification.deleteMany({
-      $or: [{ user: id }, { 'data.review': { $in: reviewIds } }, { 'data.list': { $in: lists } }, { 'data.claim': { $in: claims } }, { 'data.dispute': { $in: disputes } }],
+      $or: [{ user: id }, { 'data.review': { $in: reviewIds } }, { 'data.list': { $in: lists } }, { 'data.claim': { $in: claims } }, { 'data.dispute': { $in: disputes } }, { 'data.follower': id }],
     }),
   ]);
   for (const resto of new Set(reviews.map((r) => String(r.resto)))) {

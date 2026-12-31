@@ -4,6 +4,7 @@ import api from '../api/client.js'
 import { errorMessage } from '../api/errors.js'
 import { useAuth } from '../auth/useAuth.js'
 import Showcase from '../components/Showcase.jsx'
+import { memberPath } from '../utils/members.js'
 
 const ROLES = { user: 'Membre', premium: 'Membre premium', restaurateur: 'Restaurateur', admin: 'Admin' }
 
@@ -74,7 +75,16 @@ export default function Account() {
           Mes restaurants
         </Link>
       )}
-      <Link to="/compte/profil" className={`btn btn--block ${user.role === 'restaurateur' ? 'btn--secondary' : 'btn--primary'}`} style={{ marginBottom: 12 }}>
+      <Link to={memberPath(user.username)} className={`btn btn--block ${user.role === 'restaurateur' ? 'btn--secondary' : 'btn--primary'}`} style={{ marginBottom: 12 }}>
+        Voir mon profil
+      </Link>
+      <Link to={`${memberPath(user.username)}?onglet=journal`} className="btn btn--secondary btn--block" style={{ marginBottom: 12 }}>
+        Mon journal
+      </Link>
+      <Link to="/amis" className="btn btn--secondary btn--block" style={{ marginBottom: 12 }}>
+        Amis
+      </Link>
+      <Link to="/compte/profil" className="btn btn--secondary btn--block" style={{ marginBottom: 12 }}>
         Modifier mon profil
       </Link>
       <Link to="/preferences" className="btn btn--secondary btn--block" style={{ marginBottom: 12 }}>

@@ -9,17 +9,11 @@ import CriteriaBars from './CriteriaBars.jsx'
 import Loader from './Loader.jsx'
 import ReportButton from './ReportButton.jsx'
 import StarRating from './StarRating.jsx'
+import Stars from './Stars.jsx'
+import { memberPath } from '../utils/members.js'
 import Showcase from './Showcase.jsx'
 
 const date = (d) => new Date(d).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })
-
-function Stars({ value }) {
-  return (
-    <span className="stars" style={{ '--pct': `${(value / 5) * 100}%` }} role="img" aria-label={`${fmt(value)} sur 5`}>
-      ★★★★★
-    </span>
-  )
-}
 
 // Le détail des notes d'un avis, en une ligne
 function Scores({ scores }) {
@@ -332,7 +326,7 @@ export default function ReviewsSection({ resto, onChange }) {
         {items.map((r) => (
           <li key={r._id} className="review">
             <div className="review__head">
-              <b>{r.user?.username || 'Utilisateur supprimé'}</b>
+              {r.user ? <Link to={memberPath(r.user.username)} className="review__author">{r.user.username}</Link> : <b>Utilisateur supprimé</b>}
               <Showcase badges={r.user?.badges} />
               <Stars value={r.rating} />
               <time dateTime={r.date}>{date(r.date)}</time>

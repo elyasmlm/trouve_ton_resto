@@ -186,7 +186,7 @@ function ReportItem({ item, onDone }) {
     <article className="mod">
       <header>
         <h3>
-          {TYPE_LABEL[item.type]} · {item.resto?.name || 'resto supprimé'}
+          {TYPE_LABEL[item.type]} · {item.type === 'user' ? item.content?.username || 'compte supprimé' : item.resto?.name || 'resto supprimé'}
         </h3>
         <span className="tag">
           {item.count} signalement{item.count > 1 ? 's' : ''}
@@ -208,6 +208,9 @@ function ReportItem({ item, onDone }) {
           {c.name}, {c.location?.city} {c.status === 'rejected' && <b>(déjà refusé)</b>}
         </p>
       )}
+      {item.type === 'user' && c && (
+        <blockquote className="mod__quote">{[c.profile?.bio, c.profile?.city, ...(c.profile?.links || [])].filter(Boolean).join(' · ') || <i>(profil vide)</i>}</blockquote>
+      )}
       {!c && <p className="side__hint">Ce contenu a déjà été supprimé.</p>}
       {item.details.map((d, i) => (
         <blockquote key={i} className="mod__quote">
@@ -218,7 +221,7 @@ function ReportItem({ item, onDone }) {
       <div className="mod__actions">
         {c && (
           <button type="button" className="btn btn--primary btn--small" disabled={busy} onClick={() => resolve('remove')}>
-            {item.type === 'resto' ? 'Refuser la fiche' : 'Supprimer'}
+            {item.type === 'resto' ? 'Refuser la fiche' : item.type === 'user' ? 'Effacer le contenu du profil' : 'Supprimer'}
           </button>
         )}
         <button type="button" className="btn btn--secondary btn--small" disabled={busy} onClick={() => resolve('dismiss')}>

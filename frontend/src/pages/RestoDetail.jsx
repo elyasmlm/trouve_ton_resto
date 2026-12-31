@@ -11,8 +11,10 @@ import ReportButton from '../components/ReportButton.jsx'
 import ReviewsSection from '../components/ReviewsSection.jsx'
 import SourceNote from '../components/SourceNote.jsx'
 import { useLists } from '../lists/useLists.js'
+import { memberPath } from '../utils/members.js'
 import { canEditResto, fmt, isVideo, mapsUrl, safeWebsite } from '../utils/resto.js'
 import { usePageTitle } from '../hooks/usePageTitle.js'
+import LogSheet from '../components/LogSheet.jsx'
 import ShareButton from '../components/ShareButton.jsx'
 import NotFound from './NotFound.jsx'
 
@@ -39,6 +41,9 @@ export default function RestoDetail() {
   const location = useLocation()
   const [state, setState] = useState({ status: 'loading', resto: null })
   const [photos, setPhotos] = useState([])
+  const [notice, setNotice] = useState('')
+  const [log, setLog] = useState(null) // fenêtre « J'y ai mangé » : { canReview }
+  const [logged, setLogged] = useState(0) // change après un avis publié depuis le journal, pour recharger les avis
 
   const loadResto = useCallback(async () => {
     try {
@@ -79,6 +84,12 @@ export default function RestoDetail() {
   const saved = isSaved(r._id)
   const canEdit = canEditResto(user, r)
 
+  // l'avis n'est proposé que s'il n'existe pas déjà, et jamais sur son propre resto
+  const openLog = async () => {
+    const mine = await api.get(`/restos/${r._id}/reviews/mine`).catch(() => null)
+    setLog({ canReview: Boolean(mine) && !mine.data.review && !(user.restos || []).includes(r._id) })
+  }
+
   const track = (type) => () => api.post(`/restos/${r._id}/events`, { type }).catch(() => {})
 
   return (
@@ -114,6 +125,11 @@ export default function RestoDetail() {
           </div>
         </div>
         <div className="detail__tools">
+        {user && (
+          <button type="button" className="btn btn--primary btn--small" onClick={openLog}>
+            J’y ai mangé
+          </button>
+        )}
         <ShareButton path={`/restos/${r._id}`} title={r.name} text={`${r.name}, ${r.location.city}`} />
         {canEdit && (
           <Link to={`/restos/${r._id}/modifier`} className="btn btn--secondary btn--small">
@@ -131,6 +147,12 @@ export default function RestoDetail() {
         )}
         </div>
       </div>
+
+      {notice && (
+        <p className="notice" role="status">
+          {notice} <Link to={`${memberPath(user.username)}?onglet=journal`}>Voir mon journal</Link>
+        </p>
+      )}
 
       {traits.length > 0 && (
         <div className="traits">
@@ -173,7 +195,20 @@ export default function RestoDetail() {
         <RestoDescription description={r.description} />
         <OpeningHours hours={r.open_hours} />
       </div>
-      <ReviewsSection resto={r} onChange={loadResto} />
+      <ReviewsSection key={logged} resto={r} onChange={loadResto} />
+      {log && (
+        <LogSheet
+          resto={r}
+          canReview={log.canReview}
+          onClose={() => setLog(null)}
+          onSaved={(visit, { reviewed }) => {
+            setNotice('C’est dans ton journal.')
+            if (!reviewed) return
+            setLogged((n) => n + 1)
+            loadResto()
+          }}
+        />
+      )}
     </article>
   )
 }
