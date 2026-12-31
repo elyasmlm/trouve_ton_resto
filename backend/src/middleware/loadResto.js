@@ -8,6 +8,9 @@ async function loadResto(req, res, next) {
     if (!mongoose.isValidObjectId(req.params.id)) throw httpError(404, 'Resto not found');
     const resto = await Resto.findById(req.params.id);
     if (!resto) throw httpError(404, 'Resto not found');
+    // fiche refusée par la modération : ses avis et photos disparaissent avec elle, sauf pour son restaurateur et notre équipe
+    const own = req.user && (req.user.role === 'admin' || resto.added_by?.equals(req.user._id) || (req.user.restos || []).some((id) => id.equals(resto._id)));
+    if (resto.status === 'rejected' && !own && req.method !== 'DELETE') throw httpError(404, 'Resto not found');
     req.resto = resto;
     next();
   } catch (err) {

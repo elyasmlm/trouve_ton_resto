@@ -1,6 +1,7 @@
 // Traduit les erreurs de l'API en messages simples, dans le ton du site
 const KNOWN = [
-  [/username must be/i, 'Ton pseudo doit faire au moins 3 caractères.'],
+  [/username must be/i, 'Ton pseudo doit faire entre 3 et 30 caractères.'],
+  [/username is not allowed/i, 'Ce pseudo n’est pas possible : choisis-en un autre, sans caractère invisible ni nom réservé à notre équipe.'],
   [/mail is invalid/i, 'Cette adresse mail ne semble pas valide.'],
   [/password must be/i, 'Ton mot de passe doit faire au moins 8 caractères.'],
   [/^mail already used/i, 'Cette adresse est déjà utilisée par un autre compte.'],

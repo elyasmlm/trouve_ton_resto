@@ -112,10 +112,12 @@ router.post('/', requireAuth, async (req, res, next) => {
 router.get('/:id', loadList, async (req, res, next) => {
   try {
     const uid = req.user && req.user._id;
-    const docs = await Resto.find({ _id: { $in: req.list.restos }, status: { $ne: 'rejected' } }).lean();
+    const docs = await Resto.find({ _id: { $in: req.list.restos }, status: { $ne: 'rejected' } }).select('-siret -added_by -search_norm -__v').lean();
     const byId = new Map(docs.map((r) => [String(r._id), r]));
     const restos = req.list.restos.map((id) => byId.get(String(id))).filter(Boolean);
-    res.json({ list: (await present([req.list], uid))[0], restos, can_write: req.canWrite });
+    const [list] = await present([req.list], uid);
+    if (!req.canWrite) list.collaborators = []; // une liste publique ne dit pas avec qui elle est partagée
+    res.json({ list, restos, can_write: req.canWrite });
   } catch (err) {
     next(err);
   }

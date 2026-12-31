@@ -1,6 +1,7 @@
 const crypto = require('crypto');
 const PasswordReset = require('../models/PasswordReset');
 const User = require('../models/User');
+const { disconnect } = require('./live');
 const { sendMessage } = require('./messaging');
 
 const CODE_TTL_MS = 15 * 60 * 1000;
@@ -47,6 +48,7 @@ async function resetPassword(mail, code, password) {
   user.mail_verified = true; // le code reçu prouve que l'adresse est la sienne
   user.token_version += 1; // déconnecte tous les appareils
   await user.save({ validateModifiedOnly: true });
+  disconnect(user._id);
   return true;
 }
 
