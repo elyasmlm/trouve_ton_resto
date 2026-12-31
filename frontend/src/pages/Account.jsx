@@ -80,6 +80,9 @@ export default function Account() {
       <Link to={`${memberPath(user.username)}?onglet=journal`} className="btn btn--secondary btn--block" style={{ marginBottom: 12 }}>
         Mon journal
       </Link>
+      <Link to="/groupes" className="btn btn--secondary btn--block" style={{ marginBottom: 12 }}>
+        Groupes de graille
+      </Link>
       <Link to="/amis" className="btn btn--secondary btn--block" style={{ marginBottom: 12 }}>
         Amis
       </Link>

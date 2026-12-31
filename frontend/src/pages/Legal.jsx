@@ -58,6 +58,10 @@ export function Confidentialite() {
           que tu demandes. Les personnes avec qui tu manges ne sont visibles que de toi.
         </li>
         <li>
+          <b>Tes groupes</b> (membres, votes, messages) : pour décider ensemble où manger. Base : le service que tu demandes. Seuls les membres du groupe les voient ; un message signalé
+          est montré à notre équipe.
+        </li>
+        <li>
           <b>Pour les restaurateurs</b> (SIRET, raison sociale, adresse mail ou numéro qui reçoit un code) : pour vérifier qu’un resto est bien le tien. Base : notre intérêt à
           empêcher l’usurpation.
         </li>

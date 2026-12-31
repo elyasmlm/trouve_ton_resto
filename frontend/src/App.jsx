@@ -31,6 +31,9 @@ const NotFound = lazy(() => import('./pages/NotFound.jsx'))
 const Search = lazy(() => import('./pages/Search.jsx'))
 
 const Member = lazy(() => import('./pages/Member.jsx'))
+const Groups = lazy(() => import('./pages/Groups.jsx'))
+const Group = lazy(() => import('./pages/Group.jsx'))
+const JoinGroup = lazy(() => import('./pages/JoinGroup.jsx'))
 const Recap = lazy(() => import('./pages/Recap.jsx'))
 const Friends = lazy(() => import('./pages/Friends.jsx'))
 
@@ -170,6 +173,30 @@ export default function App() {
           element={
             <RequireAuth>
               <Recap />
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="groupes"
+          element={
+            <RequireAuth>
+              <Groups />
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="groupes/:id"
+          element={
+            <RequireAuth>
+              <Group />
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="groupes/rejoindre/:code"
+          element={
+            <RequireAuth>
+              <JoinGroup />
             </RequireAuth>
           }
         />

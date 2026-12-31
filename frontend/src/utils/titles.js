@@ -18,6 +18,8 @@ const TITLES = [
   ['/notifications', 'Notifications'],
   ['/badges', 'Mes badges'],
   ['/amis', 'Amis'],
+  ['/groupes', 'Groupes de graille'],
+  ['/groupes/rejoindre/:code', 'Rejoindre un groupe'],
   ['/bilan', 'Mon année'],
   ['/admin', 'Modération'],
   ['/connexion', 'Connexion'],
@@ -28,7 +30,7 @@ const TITLES = [
   ['/conditions', 'Conditions d’utilisation'],
 ]
 // Le titre de ces pages dépend de leur contenu : elles le donnent elles-mêmes
-const OWN = ['/restos/:id', '/listes/:id', '/membres/:username']
+const OWN = ['/restos/:id', '/listes/:id', '/membres/:username', '/groupes/:id']
 
 /** Titre d'une page d'après son adresse ; undefined si la page s'en occupe. */
 export function titleFor(pathname) {

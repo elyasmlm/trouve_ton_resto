@@ -364,6 +364,46 @@ ensureCollection("follows", {
 db.follows.createIndex({ follower: 1, member: 1 }, { unique: true });
 db.follows.createIndex({ member: 1 });
 
+//GROUPS, OUTINGS, MESSAGES : groupes de graille (membres, sorties à décider, discussion)
+ensureCollection("groups", {
+  bsonType: "object",
+  required: ["name", "owner", "members", "invite_code"],
+  properties: {
+    name: { bsonType: "string" },
+    owner: { bsonType: "objectId" },
+    members: { bsonType: "array", items: { bsonType: "object", required: ["user"], properties: { user: { bsonType: "objectId" }, joined_at: { bsonType: "date" }, read_at: { bsonType: "date" } } } },
+    invite_code: { bsonType: "string" }
+  }
+});
+db.groups.createIndex({ "members.user": 1 });
+db.groups.createIndex({ invite_code: 1 }, { unique: true });
+ensureCollection("outings", {
+  bsonType: "object",
+  required: ["group", "by", "status", "choices"],
+  properties: {
+    group: { bsonType: "objectId" },
+    by: { bsonType: "objectId" },
+    title: { bsonType: "string" },
+    when: { bsonType: "date" },
+    status: { enum: ["open", "decided"] },
+    choices: { bsonType: "array" },
+    winner: { bsonType: "objectId" }
+  }
+});
+db.outings.createIndex({ group: 1, status: 1, created_at: -1 });
+ensureCollection("messages", {
+  bsonType: "object",
+  required: ["group", "text", "created_at"],
+  properties: {
+    group: { bsonType: "objectId" },
+    user: { bsonType: "objectId" },
+    text: { bsonType: "string", maxLength: 1000 },
+    created_at: { bsonType: "date" }
+  }
+});
+db.messages.createIndex({ group: 1, _id: -1 });
+db.messages.createIndex({ user: 1 });
+
 //SUGGESTIONS : corrections de fiches proposées par les membres, validées par le restaurateur ou la modération
 ensureCollection("suggestions", {
   bsonType: "object",
