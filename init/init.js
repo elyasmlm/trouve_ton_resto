@@ -365,6 +365,53 @@ ensureCollection("follows", {
 db.follows.createIndex({ follower: 1, member: 1 }, { unique: true });
 db.follows.createIndex({ member: 1 });
 
+//RESTO_FOLLOWS, POSTS, QUESTIONS : abonnements aux restos, publications des restaurateurs, onglet « Questions »
+ensureCollection("resto_follows", {
+  bsonType: "object",
+  required: ["user", "resto", "notify"],
+  properties: {
+    user: { bsonType: "objectId" },
+    resto: { bsonType: "objectId" },
+    notify: { bsonType: "bool" }
+  }
+});
+db.resto_follows.createIndex({ user: 1, resto: 1 }, { unique: true });
+db.resto_follows.createIndex({ resto: 1, notify: 1 });
+
+ensureCollection("posts", {
+  bsonType: "object",
+  required: ["resto", "user", "type", "text", "created_at"],
+  properties: {
+    resto: { bsonType: "objectId" },
+    user: { bsonType: "objectId" },
+    type: { enum: ["news", "dish", "offer", "event"] },
+    text: { bsonType: "string" },
+    day: { bsonType: "string" },
+    likes: { bsonType: NUM },
+    created_at: { bsonType: "date" }
+  }
+});
+db.posts.createIndex({ resto: 1, created_at: -1 });
+db.posts.createIndex({ created_at: -1 });
+db.posts.createIndex({ liked_by: 1 });
+
+ensureCollection("questions", {
+  bsonType: "object",
+  required: ["resto", "user", "text", "answers", "created_at"],
+  properties: {
+    resto: { bsonType: "objectId" },
+    user: { bsonType: "objectId" },
+    text: { bsonType: "string" },
+    by_resto: { bsonType: "bool" },
+    answers: { bsonType: "array" },
+    created_at: { bsonType: "date" }
+  }
+});
+db.questions.createIndex({ resto: 1, created_at: -1 });
+db.questions.createIndex({ user: 1, created_at: -1 });
+db.questions.createIndex({ "answers._id": 1 });
+db.questions.createIndex({ "answers.user": 1 });
+
 //GROUPS, OUTINGS, MESSAGES : groupes de graille (membres, sorties à décider, discussion)
 ensureCollection("groups", {
   bsonType: "object",

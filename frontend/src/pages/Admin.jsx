@@ -212,7 +212,8 @@ function ReportItem({ item, onDone }) {
       {item.type === 'user' && [c?.profile?.style?.avatar, c?.profile?.style?.banner].filter((i) => i?.thumb).map((i) => (
         <span className="mod__preview" key={i.thumb}><img src={i.thumb} alt="Image du profil signalé" /></span>
       ))}
-      {item.type === 'message' && c && <blockquote className="mod__quote">{c.text}</blockquote>}
+      {['message', 'post', 'question', 'answer'].includes(item.type) && c && <blockquote className="mod__quote">{c.question && <><i>{c.question}</i><br /></>}{c.text}</blockquote>}
+      {item.type === 'post' && c?.photo?.thumb && <span className="mod__preview"><img src={c.photo.thumb} alt="Photo de la publication signalée" /></span>}
       {item.type === 'user' && c && (
         <blockquote className="mod__quote">{[c.profile?.bio, c.profile?.city, ...(c.profile?.links || [])].filter(Boolean).join(' · ') || <i>(profil vide)</i>}</blockquote>
       )}

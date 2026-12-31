@@ -19,6 +19,7 @@ const TITLES = [
   ['/notifications', 'Notifications'],
   ['/badges', 'Mes badges'],
   ['/amis', 'Amis'],
+  ['/communaute', 'La vie des restos'],
   ['/groupes', 'Groupes de graille'],
   ['/groupes/rejoindre/:code', 'Rejoindre un groupe'],
   ['/bilan', 'Mon année'],

@@ -8,6 +8,8 @@ const { prepareClaim, submitClaim, sameDomainAsSite } = require('../services/cla
 const { startChallenge, confirmChallenge, knownContacts, publicView, mask } = require('../services/challenges');
 const { available } = require('../services/messaging');
 
+const { waitingQuestions } = require('../services/community');
+
 const router = express.Router();
 router.use(requireAuth);
 
@@ -20,6 +22,8 @@ router.get('/mine', async (req, res, next) => {
       Resto.find({ _id: { $in: req.user.restos || [] } }).select('name location.city location.street verified status').sort({ name: 1 }).lean(),
       Claim.find({ user: req.user._id, status: { $ne: 'approved' } }).sort({ created_at: -1 }).populate('resto', 'name location.city location.street').lean(),
     ]);
+    const waiting = await waitingQuestions(restos.map((r) => r._id));
+    for (const r of restos) r.questions = waiting.get(String(r._id)) || 0;
     res.json({ restos, claims: claims.filter((c) => c.resto) });
   } catch (err) {
     next(err);

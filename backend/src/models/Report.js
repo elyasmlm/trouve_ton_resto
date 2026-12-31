@@ -1,6 +1,6 @@
 const mongoose = require('mongoose');
 
-const TYPES = ['resto', 'photo', 'review', 'user', 'message'];
+const TYPES = ['resto', 'photo', 'review', 'user', 'message', 'post', 'question', 'answer'];
 const REASONS = ['inaccurate', 'closed', 'duplicate', 'inappropriate', 'spam', 'copyright', 'other'];
 
 // Signalement d'un contenu par un utilisateur, traité par un admin (voir routes/admin.js)

@@ -13,6 +13,9 @@ const Review = require('../models/Review');
 const Suggestion = require('../models/Suggestion');
 const Follow = require('../models/Follow');
 const Signal = require('../models/Signal');
+const Post = require('../models/Post');
+const Question = require('../models/Question');
+const RestoFollow = require('../models/RestoFollow');
 const Visit = require('../models/Visit');
 const Group = require('../models/Group');
 const Message = require('../models/Message');
@@ -20,11 +23,12 @@ const User = require('../models/User');
 const { removeImageFiles } = require('./images');
 const { dropFiles, profileImages } = require('./profile');
 const { leaveAllGroups } = require('./groups');
+const { deleteUserCommunity } = require('./community');
 const { recomputeInsideRating } = require('./ratings');
 
 async function exportData(user) {
   const id = user._id;
-  const [reviews, replies, photos, lists, claims, disputes, reports, notifications, restos, corrections, journal, following, groups, messages, signals] = await Promise.all([
+  const [reviews, replies, photos, lists, claims, disputes, reports, notifications, restos, corrections, journal, following, groups, messages, signals, posts, questions, answered, restosFollowed] = await Promise.all([
     Review.find({ user: id }).select('-__v -reply.user').lean(),
     Review.find({ 'reply.user': id }).select('resto reply.text reply.date').lean(),
     Photo.find({ user: id }).select('-__v').lean(),
@@ -40,8 +44,12 @@ async function exportData(user) {
     Group.find({ 'members.user': id }).select('name').lean(),
     Message.find({ user: id }).select('group text created_at').lean(),
     Signal.find({ user: id }).select('-_id -user').lean(),
+    Post.find({ user: id }).select('resto type text day photo created_at').lean(),
+    Question.find({ user: id }).select('resto text created_at').lean(),
+    Question.find({ 'answers.user': id }).select('resto text answers').lean(),
+    RestoFollow.find({ user: id }).select('-_id resto notify created_at').lean(),
   ]);
-  return { exported_at: new Date(), account: user.toJSON(), reviews, replies, photos, lists, claims, disputes, reports, notifications, restos_added: restos, corrections, journal, following: following.map((f) => f.member?.username).filter(Boolean), groups, messages, feed_learning: signals };
+  return { exported_at: new Date(), account: user.toJSON(), reviews, replies, photos, lists, claims, disputes, reports, notifications, restos_added: restos, corrections, journal, following: following.map((f) => f.member?.username).filter(Boolean), groups, messages, feed_learning: signals, posts, questions, answers: answered.flatMap((q) => q.answers.filter((a) => a.user.equals(id)).map((a) => ({ question: q.text, resto: q.resto, text: a.text, date: a.date }))), restos_followed: restosFollowed };
 }
 
 // Efface le compte et ce que la personne a publié. Les fiches de restos qu'elle a ajoutées restent, sans son nom.
@@ -57,7 +65,7 @@ async function deleteAccount(user) {
   ]);
   const lists = ownLists.map((l) => l._id);
   await dropFiles([...profileImages(user.toObject()), ...ownLists.map((l) => l.cover)]);
-  await leaveAllGroups(id);
+  await Promise.all([leaveAllGroups(id), deleteUserCommunity(id)]);
   const reviewIds = reviews.map((r) => r._id);
 
   await Promise.all(photos.map((p) => removeImageFiles(p).catch((err) => console.warn('Photo file not removed:', err.message))));

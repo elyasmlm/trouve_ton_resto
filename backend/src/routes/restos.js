@@ -14,6 +14,8 @@ const loadResto = require('../middleware/loadResto');
 const reviewRoutes = require('./reviews');
 const photoRoutes = require('./photos');
 const ratingRoutes = require('./ratings');
+const communityRoutes = require('./restoCommunity');
+const { deleteRestoCommunity, restoCommunity } = require('../services/community');
 const { isOpenAt } = require('../utils/openHours');
 const { createLimiter } = require('../middleware/rateLimit');
 const { recordEvent, restoStats } = require('../services/stats');
@@ -89,14 +91,15 @@ router.get('/:id', loadResto, async (req, res, next) => {
   try {
     const seesRejected = req.user && (req.user.role === 'admin' || (req.resto.added_by && req.resto.added_by.equals(req.user._id)));
     if (req.resto.status === 'rejected' && !seesRejected) throw httpError(404, 'Resto not found');
-    const [resto, hours, ratings, owner] = await Promise.all([
+    const [resto, hours, ratings, owner, community] = await Promise.all([
       Resto.findById(req.resto._id).populate('cuisines').lean(),
       OpenHours.findOne({ resto: req.resto._id }).lean(),
       Rating.find({ resto: req.resto._id }).lean(),
       User.exists({ restos: req.resto._id }),
+      restoCommunity(req.resto._id, req.user),
     ]);
     // has_owner : un compte est rattaché à la fiche (sans dire lequel) ; il permet de proposer « contester ce rattachement »
-    res.json({ resto: { ...resto, open_hours: hours || null, ratings, is_open: isOpenAt(hours), has_owner: Boolean(owner) } });
+    res.json({ resto: { ...resto, open_hours: hours || null, ratings, is_open: isOpenAt(hours), has_owner: Boolean(owner), community } });
   } catch (err) {
     next(err);
   }
@@ -224,6 +227,7 @@ router.delete('/:id', requireAuth, requireRole('admin'), loadResto, async (req, 
       Rating.deleteMany({ resto: id }),
       Suggestion.deleteMany({ resto: id }),
       Visit.deleteMany({ resto: id }),
+      deleteRestoCommunity(id),
       db.collection('signals').deleteMany({ kind: { $in: ['resto', 'hidden'] }, ref: id }),
       db.collection('outings').updateMany({ 'choices.resto': id }, { $pull: { choices: { resto: id } } }),
       User.updateMany({ 'profile.favorites': id }, { $pull: { 'profile.favorites': id } }),
@@ -238,5 +242,8 @@ router.delete('/:id', requireAuth, requireRole('admin'), loadResto, async (req, 
     next(err);
   }
 });
+
+// après les routes de la fiche elle-même : ne répond qu'à /follow, /posts et /questions
+router.use('/:id', communityRoutes);
 
 module.exports = router;
