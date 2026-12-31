@@ -55,6 +55,11 @@ export default function RestoDetail() {
       .catch(() => setPhotos([]))
   }, [id, loadResto])
 
+  const loaded = state.status === 'ok' ? state.resto._id : null
+  useEffect(() => {
+    if (loaded) api.post(`/restos/${loaded}/events`, { type: 'view' }).catch(() => {}) // la fréquentation n'est jamais bloquante
+  }, [loaded])
+
   const { status, resto: r } = state
   if (status === 'loading') return <Loader />
   if (status === 'missing') return <NotFound />
@@ -69,6 +74,8 @@ export default function RestoDetail() {
   const traits = [r.vegan && 'Végé', r.halal_certificate && 'Halal'].filter(Boolean)
   const saved = isSaved(r._id)
   const canEdit = canEditResto(user, r)
+
+  const track = (type) => () => api.post(`/restos/${r._id}/events`, { type }).catch(() => {})
 
   return (
     <article className="wrap fade-in detail">
@@ -144,9 +151,9 @@ export default function RestoDetail() {
           </span>
         </p>
         <div className="actions">
-          <a href={mapsUrl(r)} target="_blank" rel="noopener noreferrer"><MapIcon /> Itinéraire</a>
-          {phone && <a href={`tel:${phone.replace(/[^\d+]/g, '')}`}><PhoneIcon /> {phone}</a>}
-          {website && <a href={website} target="_blank" rel="noopener noreferrer"><GlobeIcon /> Site web</a>}
+          <a href={mapsUrl(r)} onClick={track('directions')} target="_blank" rel="noopener noreferrer"><MapIcon /> Itinéraire</a>
+          {phone && <a href={`tel:${phone.replace(/[^\d+]/g, '')}`} onClick={track('phone')}><PhoneIcon /> {phone}</a>}
+          {website && <a href={website} onClick={track('website')} target="_blank" rel="noopener noreferrer"><GlobeIcon /> Site web</a>}
           <ReportButton resto={r} photo={photos[0]} />
           {user?.role === 'restaurateur' && r.has_owner && !(user.restos || []).includes(r._id) && (
             <Link to={`/restos/${r._id}/usurpation`} className="report-link">C’est mon resto : contester</Link>
