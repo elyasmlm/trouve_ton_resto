@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef } from 'react'
 import api from '../api/client.js'
+import { adOpened, adViewed } from '../utils/ads.js'
 
 const GLANCE_MS = 1200 // en dessous, on n'a fait que passer
 const LINGER_MS = 8000
@@ -35,6 +36,14 @@ export function useSeenQueue(enabled) {
     },
     [enabled, flush],
   )
+}
+
+/** Suivi d'une carte sponsorisée : la vue utile, et l'ouverture (fiche, itinéraire, téléphone ou site). Rien pour les autres cartes. */
+export function useAd(ad) {
+  const token = ad?.token
+  const onView = useCallback(() => adViewed(token), [token])
+  const onClick = useCallback((e) => e.target.closest('a:not([href^="/connexion"])') && adOpened(token), [token])
+  return token ? { onView, onClick } : {}
 }
 
 /** Mesure combien de temps une carte du fil reste à l'écran, et le signale une fois quand elle en sort. */

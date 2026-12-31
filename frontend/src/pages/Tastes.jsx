@@ -91,7 +91,7 @@ export default function Tastes() {
       <Rows title="Envies" items={data.tags.map((t) => ({ ...t, name: `#${t.name}` }))} what="tags" onHide={hide} busy={busy} />
       <Rows title="Budget" items={data.prices} busy={busy} />
 
-      {(data.avoided.length > 0 || data.hidden.length > 0) && (
+      {(data.avoided.length > 0 || data.hidden.length > 0 || data.hidden_ads?.length > 0) && (
         <section className="chart">
           <h2>Pas pour toi</h2>
           <ul className="tastes">
@@ -105,6 +105,12 @@ export default function Tastes() {
               <li key={r._id}>
                 <div><Link to={`/restos/${r._id}`}>{r.name}</Link><small>{r.city}</small></div>
                 <button type="button" className="btn btn--link" disabled={busy} onClick={() => restore('restos', r._id)} aria-label={`Remettre ${r.name}`}>Remettre</button>
+              </li>
+            ))}
+            {(data.hidden_ads || []).map((r) => (
+              <li key={`ad${r._id}`}>
+                <div><Link to={`/restos/${r._id}`}>{r.name}</Link><small>Masqué quand il est sponsorisé</small></div>
+                <button type="button" className="btn btn--link" disabled={busy} onClick={() => run(() => api.delete(`/ads/hidden/${r._id}`))} aria-label={`Ne plus masquer ${r.name}`}>Remettre</button>
               </li>
             ))}
           </ul>

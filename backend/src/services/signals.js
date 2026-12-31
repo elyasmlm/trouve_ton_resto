@@ -76,7 +76,7 @@ async function trackSearch(user, ip, { q, cuisines = [], tags = [] }) {
   return refs.length;
 }
 
-const CHOICES = { resto: 'hidden', cuisine: 'muted_cuisine', tag: 'muted_tag' };
+const CHOICES = { resto: 'hidden', cuisine: 'muted_cuisine', tag: 'muted_tag', ad: 'hidden_ad' };
 
 /** « Pas pour moi » : un resto, une cuisine ou un mot-clé que la personne ne veut plus voir proposé. Gardé même sans apprentissage : c'est un choix. */
 async function setHidden(user, what, ref, hidden) {

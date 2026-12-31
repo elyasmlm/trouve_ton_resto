@@ -13,6 +13,8 @@ const Message = require('../models/Message');
 const live = require('../services/live');
 const Signal = require('../models/Signal');
 const Post = require('../models/Post');
+const Campaign = require('../models/Campaign');
+const { stopCampaigns } = require('../services/ads');
 const Question = require('../models/Question');
 const { deletePosts, dropOfficialContent } = require('../services/community');
 const User = require('../models/User');
@@ -33,14 +35,15 @@ const validId = (id) => mongoose.isValidObjectId(id);
 
 router.get('/stats', async (req, res, next) => {
   try {
-    const [pending, reports, claims, disputes, suggestions] = await Promise.all([
+    const [pending, reports, claims, disputes, suggestions, campaigns] = await Promise.all([
       Resto.countDocuments(PENDING),
       Report.aggregate([{ $match: { status: 'open' } }, { $group: { _id: { type: '$type', target: '$target' } } }, { $count: 'n' }]),
       Claim.countDocuments({ status: 'pending' }),
       Dispute.countDocuments({ status: { $ne: 'resolved' } }),
       queueFilter(req.user, true).then((filter) => Suggestion.countDocuments(filter)),
+      Campaign.countDocuments({ status: 'pending' }),
     ]);
-    res.json({ pending, reports: reports[0] ? reports[0].n : 0, claims, disputes, suggestions });
+    res.json({ pending, reports: reports[0] ? reports[0].n : 0, claims, disputes, suggestions, campaigns });
   } catch (err) {
     next(err);
   }
@@ -55,6 +58,34 @@ router.get('/feed', async (req, res, next) => {
       { $sort: { shown: -1 } },
     ]);
     res.json({ items: rows.map(({ _id, shown, opened }) => ({ why: _id, shown, opened })) });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// ---------- mises en avant ----------
+// Les demandes d'abord (la plus ancienne en tête), puis celles en cours
+router.get('/campaigns', async (req, res, next) => {
+  try {
+    const items = await Campaign.find({ status: { $in: ['pending', 'active', 'paused'] } }).sort({ status: -1, created_at: 1 }).limit(100).populate('resto', 'name location.city verified').populate('user', 'username mail').lean();
+    res.json({ items: items.filter((c) => c.resto) });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// POST { reason } pour un refus. Le paiement se règle en dehors de l'appli : lancer une campagne suppose qu'il est fait.
+router.post('/campaigns/:id/:decision', async (req, res, next) => {
+  try {
+    const accept = req.params.decision === 'activate';
+    if ((!accept && req.params.decision !== 'reject') || !validId(req.params.id)) throw httpError(404, 'Not found');
+    const reason = typeof req.body?.reason === 'string' ? req.body.reason.trim() : '';
+    if (!accept && (reason.length < 3 || reason.length > 300)) throw httpError(400, 'reason must be 3 to 300 characters');
+    const campaign = await Campaign.findOneAndUpdate({ _id: req.params.id, status: 'pending' }, { $set: accept ? { status: 'active', started_at: new Date() } : { status: 'rejected', reason, ended_at: new Date() } }, { returnDocument: 'after' }).populate('resto', 'name');
+    if (!campaign) throw httpError(409, 'This request was already handled');
+    const name = campaign.resto?.name;
+    await notify(campaign.user, accept ? 'campaign_active' : 'campaign_rejected', accept ? `La mise en avant de « ${name} » est lancée : ${campaign.views} vues utiles.` : `La mise en avant de « ${name} » n’a pas été acceptée : ${reason}`, { resto: campaign.resto?._id });
+    res.json({ campaign });
   } catch (err) {
     next(err);
   }
@@ -236,6 +267,7 @@ router.post('/disputes/:id/resolve', async (req, res, next) => {
         throw err;
       });
       await User.updateMany({ _id: { $in: dispute.against } }, { $pull: { restos: resto._id } });
+      await stopCampaigns({ resto: resto._id, user: { $in: dispute.against } });
       await dropOfficialContent(resto._id, dispute.against); // ce qu'ils ont publié au nom du resto part avec eux
       await User.updateOne({ _id: dispute.challenger }, { $addToSet: { restos: resto._id } });
     }

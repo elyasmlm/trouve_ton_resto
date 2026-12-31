@@ -9,11 +9,11 @@ import { ago } from '../utils/posts.js'
 import { useNotifications } from '../notifications/useNotifications.js'
 
 // Où mène une notification : la liste, ou à défaut la fiche du resto concerné
-const ADMIN_TYPES = ['suggestion_review', 'claim_request', 'dispute_report', 'dispute_verified']
+const ADMIN_TYPES = ['campaign_request', 'suggestion_review', 'claim_request', 'dispute_report', 'dispute_verified']
 const MINE_TYPES = ['suggestion_new', 'dispute_opened', 'dispute_verification']
 const TAB = { resto_post: 'actus', question_new: 'faq', question_answered: 'faq', new_review: 'avis', review_reply: 'avis' }
 const target = (n) =>
-  n.type === 'new_follower' && n.data?.username ? memberPath(n.data.username) : n.type === 'new_badge' ? '/badges' : ADMIN_TYPES.includes(n.type) ? '/admin' : MINE_TYPES.includes(n.type) ? '/mes-restos' : n.data?.group ? `/groupes/${n.data.group}` : n.data?.list ? `/listes/${n.data.list}` : n.data?.resto ? `/restos/${n.data.resto}${TAB[n.type] ? `?onglet=${TAB[n.type]}` : ''}` : null
+  n.type?.startsWith('campaign_') && n.type !== 'campaign_request' ? `/mes-restos/${n.data?.resto}/mise-en-avant` : n.type === 'new_follower' && n.data?.username ? memberPath(n.data.username) : n.type === 'new_badge' ? '/badges' : ADMIN_TYPES.includes(n.type) ? '/admin' : MINE_TYPES.includes(n.type) ? '/mes-restos' : n.data?.group ? `/groupes/${n.data.group}` : n.data?.list ? `/listes/${n.data.list}` : n.data?.resto ? `/restos/${n.data.resto}${TAB[n.type] ? `?onglet=${TAB[n.type]}` : ''}` : null
 
 export default function Notifications() {
   const { setUnread, refresh } = useNotifications()

@@ -41,7 +41,7 @@ export default function SearchList({ filters, coords, cuisineNames, filtered, on
         <>
           <div className={`feed ${status === 'loading' ? 'is-stale' : ''}`}>
             {results.items.map((r, i) => (
-              <RestoCard key={r._id} index={i % 8} resto={r} cuisineNames={(r.cuisines || []).map((id) => cuisineNames[id]).filter(Boolean)} />
+              <RestoCard key={r._id} index={i % 8} resto={r} cuisineNames={(r.cuisines || []).map((id) => cuisineNames[id]).filter(Boolean)} onAdHidden={results.removeAd} />
             ))}
           </div>
           {results.page < results.pages && (

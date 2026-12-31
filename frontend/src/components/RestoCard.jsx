@@ -1,11 +1,12 @@
 import { useRef } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { useAuth } from '../auth/useAuth.js'
-import { useWatched } from '../hooks/useSeen.js'
+import { useAd, useWatched } from '../hooks/useSeen.js'
 import { useLists } from '../lists/useLists.js'
 import { track } from '../utils/track.js'
 import { whyText } from '../utils/why.js'
 import { BadgeCheckIcon, ListPlusIcon, MapPinIcon, MapIcon } from './Icons.jsx'
+import AdNote from './AdNote.jsx'
 import PlateArt from './PlateArt.jsx'
 import ReportButton from './ReportButton.jsx'
 import { distance, fmt, isVideo, mapsUrl, safeWebsite } from '../utils/resto.js'
@@ -39,14 +40,15 @@ function Price({ range }) {
 }
 
 
-export default function RestoCard({ resto: r, cuisineNames = [], index = 0, extra = null, onHide, onSeen }) {
+export default function RestoCard({ resto: r, cuisineNames = [], index = 0, extra = null, onHide, onSeen, onAdHidden }) {
   const { user } = useAuth()
   const { isSaved, openSheet } = useLists()
   const location = useLocation()
   const root = useRef(null)
-  useWatched(root, r, onSeen)
+  const { onView, onClick } = useAd(r.ad)
+  useWatched(root, r, onView || onSeen)
   const saved = isSaved(r._id)
-  const premium = r.sponsored
+  const premium = Boolean(r.ad)
   const rating = r.rating || {}
   const noRating = rating.inside_rating == null && rating.google_rating == null && rating.tripadvisor_rating == null
   const website = safeWebsite(r.website)
@@ -57,7 +59,7 @@ export default function RestoCard({ resto: r, cuisineNames = [], index = 0, extr
   const traits = [r.vegan && 'Végé', r.halal_certificate && 'Halal'].filter(Boolean)
 
   return (
-    <article ref={root} className={`resto ${premium ? 'resto--premium' : ''}`} style={{ '--i': index }}>
+    <article ref={root} onClickCapture={onClick} className={`resto ${premium ? 'resto--premium' : ''}`} style={{ '--i': index }}>
       <div className="resto__photo">
         {cover ? (
           isVideo(cover.url) ? (
@@ -146,9 +148,10 @@ export default function RestoCard({ resto: r, cuisineNames = [], index = 0, extr
               Site web
             </a>
           )}
-          {onHide && <button type="button" className="report-link" onClick={() => onHide(r)}>Pas pour moi</button>}
+          {onHide && !r.ad && <button type="button" className="report-link" onClick={() => onHide(r)}>Pas pour moi</button>}
           <ReportButton resto={r} photo={cover?._id ? cover : undefined} />
         </div>
+        {r.ad && onAdHidden && <AdNote resto={r} onHidden={onAdHidden} />}
         {extra}
       </div>
     </article>

@@ -22,6 +22,9 @@ const { recordEvent, restoStats } = require('../services/stats');
 const { restoAdvice } = require('../services/advice');
 const { trackContact, trackOpen } = require('../services/signals');
 const Suggestion = require('../models/Suggestion');
+const Campaign = require('../models/Campaign');
+const AdView = require('../models/AdView');
+const { searchAd } = require('../services/ads');
 const Visit = require('../models/Visit');
 const { propose } = require('../services/suggestions');
 
@@ -31,7 +34,7 @@ const EDITABLE = [
   'name', 'price_range', 'cuisines', 'meal_types', 'halal_certificate', 'vegan',
   'social_networks', 'phone_numbers', 'website', 'tags', 'description',
 ];
-const ADMIN_ONLY = ['verified', 'sponsored', 'sponsored_until', 'status'];
+const ADMIN_ONLY = ['verified', 'status'];
 const LOCATION_FIELDS = ['street', 'city', 'state', 'zip', 'country'];
 
 function toGeo(input) {
@@ -82,7 +85,9 @@ router.use('/:id/ratings', ratingRoutes);
 
 router.get('/', async (req, res, next) => {
   try {
-    res.json(await searchRestos(req.query, req.user));
+    const result = await searchRestos(req.query, req.user);
+    const ad = await searchAd(req.query, result, { user: req.user, ip: req.ip });
+    res.json({ ...result, ...(ad && { ad }) }); // à part des résultats, jamais dedans
   } catch (err) {
     next(err);
   }
@@ -230,7 +235,9 @@ router.delete('/:id', requireAuth, requireRole('admin'), loadResto, async (req, 
       Suggestion.deleteMany({ resto: id }),
       Visit.deleteMany({ resto: id }),
       deleteRestoCommunity(id),
-      db.collection('signals').deleteMany({ kind: { $in: ['resto', 'hidden'] }, ref: id }),
+      Campaign.deleteMany({ resto: id }),
+      AdView.deleteMany({ resto: id }),
+      db.collection('signals').deleteMany({ kind: { $in: ['resto', 'hidden', 'hidden_ad'] }, ref: id }),
       db.collection('outings').updateMany({ 'choices.resto': id }, { $pull: { choices: { resto: id } } }),
       User.updateMany({ 'profile.favorites': id }, { $pull: { 'profile.favorites': id } }),
       Review.deleteMany({ resto: id }),

@@ -33,6 +33,7 @@ const Search = lazy(() => import('./pages/Search.jsx'))
 const Member = lazy(() => import('./pages/Member.jsx'))
 const Tastes = lazy(() => import('./pages/Tastes.jsx'))
 const Community = lazy(() => import('./pages/Community.jsx'))
+const Sponsor = lazy(() => import('./pages/Sponsor.jsx'))
 const Groups = lazy(() => import('./pages/Groups.jsx'))
 const Group = lazy(() => import('./pages/Group.jsx'))
 const JoinGroup = lazy(() => import('./pages/JoinGroup.jsx'))
@@ -149,6 +150,14 @@ export default function App() {
           element={
             <RequireAuth>
               <Badges />
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="mes-restos/:id/mise-en-avant"
+          element={
+            <RequireAuth>
+              <Sponsor />
             </RequireAuth>
           }
         />

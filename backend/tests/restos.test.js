@@ -145,7 +145,7 @@ describe('write access', () => {
     const res = await request(app).post('/api/restos').set(as(tokens.alice)).send({ ...payload, verified: true, sponsored: true });
     expect(res.status).toBe(201);
     created = res.body.resto;
-    expect(created).toMatchObject({ verified: false, sponsored: false, added_by: expect.any(String) });
+    expect(created).toMatchObject({ verified: false, added_by: expect.any(String) });
     expect(created.geo.coordinates).toEqual([2.35, 48.85]);
     expect(created.location.country).toBe('FR');
   });

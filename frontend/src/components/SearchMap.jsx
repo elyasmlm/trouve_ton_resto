@@ -18,7 +18,7 @@ const FRANCE = [46.6, 2.4]
 // cadrage de départ : l'outre-mer ne doit pas faire dézoomer sur le monde entier
 const inFrance = ([lat, lng]) => lat > 41 && lat < 52 && lng > -6 && lng < 11
 const pin = (cls) => L.divIcon({ className: 'pin-wrap', html: `<span class="pin ${cls}"></span>`, iconSize: [30, 36], iconAnchor: [15, 34] })
-const ICONS = { normal: pin(''), selected: pin('pin--on'), sponsored: pin('pin--sponso'), sponsoredOn: pin('pin--sponso pin--on') }
+const ICONS = { normal: pin(''), selected: pin('pin--on') }
 
 const clusterIcon = (count) => {
   const size = count < 10 ? 34 : count < 100 ? 42 : count < 1000 ? 50 : 58
@@ -173,7 +173,7 @@ export default function SearchMap({ filters, coords, cuisineNames, onStatus, onL
           <Marker
             key={r._id}
             position={[r.geo.coordinates[1], r.geo.coordinates[0]]}
-            icon={r.sponsored ? (r._id === selected ? ICONS.sponsoredOn : ICONS.sponsored) : r._id === selected ? ICONS.selected : ICONS.normal}
+            icon={r._id === selected ? ICONS.selected : ICONS.normal}
             title={r.name}
             keyboard
             eventHandlers={{ click: () => setSelected(r._id) }}

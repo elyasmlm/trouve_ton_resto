@@ -28,8 +28,8 @@ beforeAll(async () => {
     { name: 'Sushi Bar', location: address, cuisines: [jap], price_range: '€€', tags: ['Sushi', 'terrasse'], verified: true, geo: { coordinates: [2.35, 48.86] } },
     { name: 'Pizza Place', location: address, cuisines: [ita], price_range: '€', tags: ['pizza', 'terrasse'], verified: true, rating: { google_rating: 4.8 }, geo: { coordinates: [2.36, 48.87] } },
     { name: 'Bistrot', location: address, cuisines: [fra], price_range: '€€€', tags: ['terrasse'], verified: false, geo: { coordinates: [2.5, 48.9] } },
-    { name: 'Pub Sponsorisé', location: address, cuisines: [fra], price_range: '€€€€', sponsored: true, tags: ['bar'], verified: false },
-    { name: 'Ramen Sponsorisé', location: address, cuisines: [jap], price_range: '€€€€', sponsored: true, tags: ['ramen'], verified: false },
+    { name: 'Pub Ancien', location: address, cuisines: [fra], price_range: '€€€€', tags: ['bar'], verified: false },
+    { name: 'Ramen Ancien', location: address, cuisines: [jap], price_range: '€€€€', tags: ['ramen'], verified: false },
   ]);
 
   const res = await request(app).post('/api/auth/register').send({ username: 'alice', mail: 'alice@test.local', password: 'motdepasse123' });
@@ -105,12 +105,6 @@ describe('GET /api/restos?sort=for_you', () => {
     expect(res.status).toBe(200);
     expect(res.body.items[0].name).toBe('Sushi Bar');
     expect(res.body.items.every((r) => r.for_you_score === undefined)).toBe(true);
-  });
-
-  it('boosts a sponsored resto only when it matches the tastes', async () => {
-    const list = names(await request(app).get('/api/restos?sort=for_you&limit=50').set(as(token)));
-    expect(list.indexOf('Ramen Sponsorisé')).toBeLessThan(list.indexOf('Pub Sponsorisé')); // goûts japonais
-    expect(list.indexOf('Pub Sponsorisé')).toBeGreaterThan(list.indexOf('Pizza Place')); // pas de passe-droit
   });
 
   it('falls back to quality signals for anonymous visitors', async () => {

@@ -52,8 +52,6 @@ function scoreOf(tastes, { hasGeo, text, cheap, feed, trending } = {}) {
   return {
     $add: [
       liking, avoiding, budget,
-      // un resto sponsorisé n'est remonté que s'il correspond déjà aux goûts
-      when({ $and: [{ $eq: ['$sponsored', true] }, { $gt: [liking, 0] }] }, 1.5),
       when({ $eq: ['$verified', true] }, 1),
       { $multiply: [1.2, { $subtract: [{ $ifNull: [TRUSTED_RATING, USUAL] }, USUAL] }] },
       tastes.disliked.size ? when(isIn('$_id', ids(tastes.disliked)), -5) : 0,

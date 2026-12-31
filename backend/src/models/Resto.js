@@ -44,8 +44,6 @@ const restoSchema = new mongoose.Schema(
     status: { type: String, default: 'active' }, // 'active', ou 'rejected' (fiche refusée par la modération : masquée du public)
     rejection_reason: { type: String, trim: true, maxlength: 300 },
     verified: { type: Boolean, default: false },
-    sponsored: { type: Boolean, default: false },
-    sponsored_until: Date,
     open_hours: { type: mongoose.Schema.Types.ObjectId, ref: 'OpenHours' },
     halal_certificate: { type: Boolean, default: false },
     vegan: { type: Boolean, default: false },

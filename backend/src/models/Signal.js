@@ -2,7 +2,7 @@ const mongoose = require('mongoose');
 
 // Ce que le fil retient d'un membre pour lui proposer de meilleurs restos. Une ligne par resto, cuisine ou mot-clé : des compteurs, pas un historique.
 // Jamais vu des autres ; désactivable et effaçable depuis « Mon algorithme ».
-const KINDS = ['resto', 'cuisine', 'tag', 'hidden', 'muted_cuisine', 'muted_tag'];
+const KINDS = ['resto', 'cuisine', 'tag', 'hidden', 'muted_cuisine', 'muted_tag', 'hidden_ad'];
 
 const signalSchema = new mongoose.Schema(
   {

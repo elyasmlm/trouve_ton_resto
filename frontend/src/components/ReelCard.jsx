@@ -1,13 +1,14 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { useAuth } from '../auth/useAuth.js'
-import { useWatched } from '../hooks/useSeen.js'
+import { useAd, useWatched } from '../hooks/useSeen.js'
 import { useLists } from '../lists/useLists.js'
 import { distance, fmt, isVideo, mapsUrl, safeWebsite } from '../utils/resto.js'
 import { track } from '../utils/track.js'
 import { whyText } from '../utils/why.js'
 import ShareButton from './ShareButton.jsx'
 import { BadgeCheckIcon, GlobeIcon, ListPlusIcon, MapIcon, MapPinIcon, NotForMeIcon, PhoneIcon, ShareIcon, StarIcon } from './Icons.jsx'
+import AdNote from './AdNote.jsx'
 import PlateArt from './PlateArt.jsx'
 import ReportButton from './ReportButton.jsx'
 
@@ -25,7 +26,7 @@ function Media({ resto: r, visible, slide, onSlide }) {
 
   if (!photos.length) {
     return (
-      <div className="reel__art" data-hue={r.sponsored ? 'premium' : hue(r.name)} aria-hidden="true">
+      <div className="reel__art" data-hue={r.ad ? 'premium' : hue(r.name)} aria-hidden="true">
         <PlateArt />
       </div>
     )
@@ -54,14 +55,15 @@ function Media({ resto: r, visible, slide, onSlide }) {
   )
 }
 
-export default function ReelCard({ resto: r, cuisineNames = [], onTag, onHide, onSeen }) {
+export default function ReelCard({ resto: r, cuisineNames = [], onTag, onHide, onSeen, onAdHidden }) {
   const { user } = useAuth()
   const { isSaved, openSheet } = useLists()
   const location = useLocation()
   const root = useRef(null)
   const [visible, setVisible] = useState(false)
   const [slide, setSlide] = useState(0)
-  useWatched(root, r, onSeen)
+  const { onView, onClick } = useAd(r.ad)
+  useWatched(root, r, onView || onSeen)
   const saved = isSaved(r._id)
   const website = safeWebsite(r.website)
   const phone = r.phone_numbers?.[0]
@@ -78,7 +80,7 @@ export default function ReelCard({ resto: r, cuisineNames = [], onTag, onHide, o
 
   const price = r.price_range
   return (
-    <article ref={root} className={`reel ${r.sponsored ? 'reel--premium' : ''}`} aria-label={r.name}>
+    <article ref={root} onClickCapture={onClick} className={`reel ${r.ad ? 'reel--premium' : ''}`} aria-label={r.name}>
       <Media resto={r} visible={visible} slide={slide} onSlide={setSlide} />
       <div className="reel__scrim" />
 
@@ -137,7 +139,7 @@ export default function ReelCard({ resto: r, cuisineNames = [], onTag, onHide, o
             </>
           )}
         </ShareButton>
-        {onHide && (
+        {onHide && !r.ad && (
           <button type="button" className="reel__act" onClick={() => onHide(r)} aria-label={`Ne plus me proposer ${r.name}`}>
             <span className="reel__btn">
               <NotForMeIcon />
@@ -150,7 +152,7 @@ export default function ReelCard({ resto: r, cuisineNames = [], onTag, onHide, o
       <div className="reel__info">
         {r.why && <p className="reel__why">{whyText(r.why)}</p>}
         <div className="reel__flags">
-          {r.sponsored && <span className="flag flag--sponso">Sponsorisé</span>}
+          {r.ad && <span className="flag flag--sponso">Sponsorisé</span>}
           {r.is_open === true && (
             <span className="flag flag--open">
               <i /> Ouvert
@@ -185,6 +187,7 @@ export default function ReelCard({ resto: r, cuisineNames = [], onTag, onHide, o
             ))}
           </p>
         )}
+        {r.ad && onAdHidden && <AdNote resto={r} onHidden={onAdHidden} className="adnote adnote--reel" />}
         <ReportButton resto={r} photo={r.photos?.[slide]?._id ? r.photos[slide] : undefined} className="reel__report">
           Signaler
         </ReportButton>

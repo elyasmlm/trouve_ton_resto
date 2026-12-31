@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import api from '../api/client.js'
+import { adParams, withAd } from '../utils/ads.js'
 import { apiParams } from '../utils/searchParams.js'
 
 const PAGE_SIZE = 12
@@ -10,13 +11,13 @@ export function useSearchResults(filters, coords) {
   const [loadingMore, setLoadingMore] = useState(false)
   const request = useRef(0)
 
-  const fetchPage = useCallback((page) => api.get('/restos', { params: { ...apiParams(filters, coords), page, limit: PAGE_SIZE } }).then((r) => r.data), [filters, coords])
+  const fetchPage = useCallback((page) => api.get('/restos', { params: { ...apiParams(filters, coords), ads: 1, ...adParams(), page, limit: PAGE_SIZE } }).then((r) => r.data), [filters, coords])
 
   const load = useCallback(() => {
     const id = ++request.current
     setState((s) => ({ ...s, status: 'loading' }))
     fetchPage(1)
-      .then((res) => id === request.current && setState({ status: 'ok', items: res.items, total: res.total, page: 1, pages: res.pages, meta: res }))
+      .then((res) => id === request.current && setState({ status: 'ok', items: withAd(res.items, res.ad), total: res.total, page: 1, pages: res.pages, meta: res }))
       .catch(() => id === request.current && setState((s) => ({ ...s, status: 'error' })))
   }, [fetchPage])
 
@@ -29,7 +30,7 @@ export function useSearchResults(filters, coords) {
     setLoadingMore(true)
     try {
       const res = await fetchPage(state.page + 1)
-      if (id === request.current) setState((s) => ({ ...s, items: [...s.items, ...res.items], page: s.page + 1, pages: res.pages, total: res.total }))
+      if (id === request.current) setState((s) => ({ ...s, items: [...s.items, ...res.items.filter((r) => !s.items.some((x) => x._id === r._id))], page: s.page + 1, pages: res.pages, total: res.total }))
     } catch {
       /* le bouton reste disponible pour réessayer */
     } finally {
@@ -37,5 +38,7 @@ export function useSearchResults(filters, coords) {
     }
   }, [fetchPage, state.page])
 
-  return { ...state, loadingMore, loadMore, reload: load }
+  const removeAd = useCallback((ad) => setState((s) => ({ ...s, items: s.items.filter((r) => r._id !== ad._id) })), [])
+
+  return { ...state, removeAd, loadingMore, loadMore, reload: load }
 }

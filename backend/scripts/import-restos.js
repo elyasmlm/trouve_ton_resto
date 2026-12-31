@@ -101,7 +101,7 @@ async function main() {
     const batch = fresh.slice(i, i + 1000).map(({ hours, ...r }) => ({
       hours,
       resto: {
-        ...r, _id: new mongoose.Types.ObjectId(), cuisines: r.cuisines.map((c) => cuisines.get(c)).filter(Boolean), meal_types: [], status: 'active', verified: false, sponsored: false,
+        ...r, _id: new mongoose.Types.ObjectId(), cuisines: r.cuisines.map((c) => cuisines.get(c)).filter(Boolean), meal_types: [], status: 'active', verified: false,
         source: { ...r.source, imported_at: now }, add_date: now, created_at: now, updated_at: now,
         ...(r.website === undefined && { website: undefined }),
       },

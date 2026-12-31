@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import api, { storage } from '../api/client.js'
+import { adParams } from '../utils/ads.js'
 import { useAuth } from '../auth/useAuth.js'
 import { useGeolocation } from './useGeolocation.js'
 import { useSeenQueue } from './useSeen.js'
@@ -47,7 +48,7 @@ export function useFeed() {
 
   const fetchPage = useCallback(
     async (page, token) => {
-      const base = { limit: PAGE_SIZE, page, feed: token, ...(tag && { tags: tag }), ...(cuisine && { cuisine }), ...(trending && { trending: 1 }), ...(diet && { [diet]: true }) }
+      const base = { limit: PAGE_SIZE, page, feed: token, ...adParams(), ...(tag && { tags: tag }), ...(cuisine && { cuisine }), ...(trending && { trending: 1 }), ...(diet && { [diet]: true }) }
       if (lat === undefined) return { ...(await api.get('/feed', { params: base })).data, widened: false }
       const res = (await api.get('/feed', { params: { ...base, lat, lng, radius: NEARBY_RADIUS_KM } })).data
       if (res.total > 0 || page > 1) return { ...res, widened: false }
@@ -122,8 +123,9 @@ export function useFeed() {
     const id = hidden.resto.cuisines[0]
     await api.put(`/feed/hidden/cuisines/${id}`).then(() => setHidden((h) => h && { ...h, muted: true })).catch(() => {})
   }
+  const removeAd = useCallback((ad) => setFeed((f) => ({ ...f, items: f.items.filter((r) => r._id !== ad._id) })), [])
   const closeHidden = useCallback(() => setHidden(null), [])
 
   const filterLabel = tag ? `#${tag}` : cuisine || (trending ? 'Ça cartonne' : null)
-  return { user, tag, cuisine, trending, diet, setDiet, hidden, hide, undoHide, muteCuisine, closeHidden, onSeen, filterLabel, setFilter, geo, trends, cuisineNames, feed, load, loadMore, loadingMore }
+  return { user, tag, cuisine, trending, diet, setDiet, hidden, hide, undoHide, muteCuisine, closeHidden, removeAd, onSeen, filterLabel, setFilter, geo, trends, cuisineNames, feed, load, loadMore, loadingMore }
 }

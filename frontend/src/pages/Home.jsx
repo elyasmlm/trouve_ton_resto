@@ -86,9 +86,9 @@ function Landing() {
               tu suis ta popularité avec des stats claires.
             </p>
             <div className="perks">
-              <span>Boost</span>
+              <span>Mise en avant</span>
               <span>Statistiques</span>
-              <span>Messagerie</span>
+              <span>Conseils</span>
             </div>
           </div>
           <Link to="/inscription" className="btn btn--secondary">

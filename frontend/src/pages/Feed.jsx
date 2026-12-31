@@ -101,7 +101,7 @@ function FeedDesktop({ f }) {
             <>
               <div className="feed">
                 {feed.items.map((r, i) => (
-                  <RestoCard key={r._id} index={i % 8} resto={r} cuisineNames={(r.cuisines || []).map((id) => cuisineNames[id]).filter(Boolean)} onHide={user ? f.hide : undefined} onSeen={f.onSeen} />
+                  <RestoCard key={r._id} index={i % 8} resto={r} cuisineNames={(r.cuisines || []).map((id) => cuisineNames[id]).filter(Boolean)} onHide={user ? f.hide : undefined} onSeen={f.onSeen} onAdHidden={f.removeAd} />
                 ))}
               </div>
               {feed.page < feed.pages && (
