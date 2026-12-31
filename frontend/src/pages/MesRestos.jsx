@@ -128,6 +128,7 @@ export default function MesRestos() {
                 </div>
                 <div className="mine__actions">
                   <Link to={`/restos/${r._id}`} className="btn btn--link">Voir</Link>
+                  <Link to={`/mes-restos/${r._id}/statistiques`} className="btn btn--secondary btn--small">Statistiques</Link>
                   <Link to={`/restos/${r._id}/modifier`} className="btn btn--secondary btn--small">Modifier</Link>
                 </div>
               </li>

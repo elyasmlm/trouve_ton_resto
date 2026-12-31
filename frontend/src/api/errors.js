@@ -27,6 +27,7 @@ const KNOWN = [
   [/cannot become a restaurateur/i, 'Ce type de compte ne peut pas passer restaurateur.'],
   [/choose up to 3 different badges/i, 'Choisis trois badges au maximum.'],
   [/not unlocked this badge/i, 'Tu n’as pas encore débloqué ce badge.'],
+  [/only the resto owner can see/i, 'Ces statistiques sont réservées au restaurateur de cette fiche.'],
   [/too many attempts/i, 'Trop d’essais, réessaie dans quelques minutes.'],
   [/invalid or expired code/i, 'Code incorrect ou expiré.'],
   [/sending by e-mail is not configured/i, 'L’envoi d’e-mails n’est pas disponible pour le moment.'],

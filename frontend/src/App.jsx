@@ -3,6 +3,7 @@ import Layout from './components/Layout.jsx'
 import RequireAuth from './auth/RequireAuth.jsx'
 import Home from './pages/Home.jsx'
 import Login from './pages/Login.jsx'
+import RestoStats from './pages/RestoStats.jsx'
 import Badges from './pages/Badges.jsx'
 import ForgotPassword from './pages/ForgotPassword.jsx'
 import Register from './pages/Register.jsx'
@@ -114,6 +115,14 @@ export default function App() {
           element={
             <RequireAuth>
               <Badges />
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="mes-restos/:id/statistiques"
+          element={
+            <RequireAuth>
+              <RestoStats />
             </RequireAuth>
           }
         />

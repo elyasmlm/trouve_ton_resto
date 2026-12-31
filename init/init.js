@@ -306,6 +306,21 @@ ensureCollection("password_resets", {
 db.password_resets.createIndex({ user: 1 }, { unique: true });
 db.password_resets.createIndex({ updated_at: 1 }, { expireAfterSeconds: 86400 });
 
+//RESTO_STATS : fréquentation d'une fiche, des totaux par jour
+ensureCollection("resto_stats", {
+  bsonType: "object",
+  required: ["resto", "day"],
+  properties: {
+    resto: { bsonType: "objectId" },
+    day: { bsonType: "string" },
+    views: { bsonType: NUM },
+    phone: { bsonType: NUM },
+    website: { bsonType: NUM },
+    directions: { bsonType: NUM }
+  }
+});
+db.resto_stats.createIndex({ resto: 1, day: 1 }, { unique: true });
+
 //DISPUTES : un restaurateur conteste le rattachement d'un resto à un autre compte (usurpation), départagé par un admin
 ensureCollection("disputes", {
   bsonType: "object",

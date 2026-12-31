@@ -15,6 +15,8 @@ const reviewRoutes = require('./reviews');
 const photoRoutes = require('./photos');
 const ratingRoutes = require('./ratings');
 const { isOpenAt } = require('../utils/openHours');
+const { createLimiter } = require('../middleware/rateLimit');
+const { recordEvent, restoStats } = require('../services/stats');
 
 const router = express.Router();
 
@@ -99,6 +101,32 @@ router.get('/:id', loadResto, async (req, res, next) => {
 // Un utilisateur ne peut pas ajouter plus de 10 restos par jour (les admins n'ont pas de limite)
 const MAX_NEW_RESTOS_PER_DAY = 10;
 
+// Fréquentation de la fiche. Anonyme : l'adresse IP ne sert qu'à ignorer les répétitions, en mémoire.
+const EVENT_NAMES = { view: 'views', phone: 'phone', website: 'website', directions: 'directions' };
+const sameVisit = createLimiter({ max: 1, windowMs: 30 * 60 * 1000 });
+const eventsByIp = createLimiter({ max: 200, windowMs: 60 * 60 * 1000 });
+
+router.post('/:id/events', loadResto, async (req, res, next) => {
+  try {
+    const event = EVENT_NAMES[req.body?.type];
+    if (!event) throw httpError(400, 'unknown event type');
+    const own = (req.user?.restos || []).some((id) => id.equals(req.resto._id)); // le restaurateur ne compte pas chez lui
+    if (!own && !eventsByIp.take(req.ip) && !sameVisit.take(`${req.ip} ${req.resto._id} ${event}`)) await recordEvent(req.resto._id, event);
+    res.status(204).end();
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.get('/:id/stats', requireAuth, loadResto, async (req, res, next) => {
+  try {
+    if (!(req.user.restos || []).some((id) => id.equals(req.resto._id))) throw httpError(403, 'Only the resto owner can see its statistics');
+    res.json({ resto: { _id: req.resto._id, name: req.resto.name }, stats: await restoStats(req.resto) });
+  } catch (err) {
+    next(err);
+  }
+});
+
 router.post('/', requireAuth, async (req, res, next) => {
   try {
     if (req.user.role !== 'admin') {
@@ -159,6 +187,7 @@ router.delete('/:id', requireAuth, requireRole('admin'), loadResto, async (req, 
       Rating.deleteMany({ resto: id }),
       Review.deleteMany({ resto: id }),
       Photo.find({ resto: id }).lean().then((photos) => Promise.all(photos.map((p) => removeImageFiles(p).catch(() => {})))).then(() => Photo.deleteMany({ resto: id })),
+      db.collection('resto_stats').deleteMany({ resto: id }),
       db.collection('lists').updateMany({ restos: id }, { $pull: { restos: id } }),
     ]);
     await req.resto.deleteOne();
