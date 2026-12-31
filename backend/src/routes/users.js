@@ -1,6 +1,7 @@
 const express = require('express');
 const mongoose = require('mongoose');
 const Cuisine = require('../models/Cuisine');
+const Resto = require('../models/Resto');
 const User = require('../models/User');
 const { requireAuth, httpError } = require('../middleware/auth');
 const { needsRenewal } = require('../services/tokens');
@@ -147,6 +148,36 @@ router.patch('/me', requireAuth, async (req, res, next) => {
     res.json({ user: req.user });
   } catch (err) {
     if (err.code === 11000) return next(httpError(409, 'username already used'));
+    next(err);
+  }
+});
+
+const MAX_FAVORITES = 4;
+const MAX_LINKS = 3;
+
+// PATCH : page publique du membre. Seuls les champs envoyés changent ; une valeur vide efface.
+router.patch('/me/profile', requireAuth, async (req, res, next) => {
+  try {
+    const { bio, city, links, favorites, journal_visibility: visibility } = req.body || {};
+    const set = (key, value) => req.user.set(`profile.${key}`, value || undefined);
+    for (const [key, value] of [['bio', bio], ['city', city]]) {
+      if (value === undefined) continue;
+      if (typeof value !== 'string') throw httpError(400, `${key} must be a text`);
+      set(key, value.trim());
+    }
+    if (links !== undefined) {
+      if (!Array.isArray(links) || links.length > MAX_LINKS) throw httpError(400, `links: up to ${MAX_LINKS}`);
+      set('links', links);
+    }
+    if (favorites !== undefined) {
+      if (!Array.isArray(favorites) || favorites.length > MAX_FAVORITES || new Set(favorites.map(String)).size !== favorites.length || !favorites.every((id) => mongoose.isValidObjectId(id))) throw httpError(400, `choose up to ${MAX_FAVORITES} different restos`);
+      if ((await Resto.countDocuments({ _id: { $in: favorites }, status: { $ne: 'rejected' } })) !== favorites.length) throw httpError(404, 'Resto not found');
+      set('favorites', favorites);
+    }
+    if (visibility !== undefined) set('journal_visibility', visibility);
+    await req.user.save({ validateModifiedOnly: true });
+    res.json({ user: req.user });
+  } catch (err) {
     next(err);
   }
 });

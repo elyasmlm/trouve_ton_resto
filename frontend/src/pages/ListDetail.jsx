@@ -8,6 +8,7 @@ import RestoCard from '../components/RestoCard.jsx'
 import { useLists } from '../lists/useLists.js'
 import { usePageTitle } from '../hooks/usePageTitle.js'
 import ShareButton from '../components/ShareButton.jsx'
+import { memberPath } from '../utils/members.js'
 
 const TYPE_LABEL = { wishlist: 'Wishlist', eatenlist: 'Déjà testés', custom: 'Liste perso' }
 
@@ -124,7 +125,7 @@ export default function ListDetail() {
         )}
         <p>
           {list.count} resto{list.count > 1 ? 's' : ''}
-          {!list.is_owner && ` · par ${list.owner.username}`}
+          {!list.is_owner && <> · par <Link to={memberPath(list.owner.username)}>{list.owner.username}</Link></>}
           {list.is_public && ' · publique'}
         </p>
       </div>

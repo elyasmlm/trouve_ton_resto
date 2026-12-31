@@ -54,6 +54,10 @@ export function Confidentialite() {
           <b>Ce que tu publies</b> (avis, réponses, photos, listes, restos ajoutés, signalements) : pour faire fonctionner le site. Base : le service que tu demandes.
         </li>
         <li>
+          <b>Ton journal et ton profil</b> (restos où tu as mangé, dates, notes, présentation, membres suivis) : pour te les montrer et les partager selon tes choix. Base : le service
+          que tu demandes. Les personnes avec qui tu manges ne sont visibles que de toi.
+        </li>
+        <li>
           <b>Pour les restaurateurs</b> (SIRET, raison sociale, adresse mail ou numéro qui reçoit un code) : pour vérifier qu’un resto est bien le tien. Base : notre intérêt à
           empêcher l’usurpation.
         </li>
@@ -68,7 +72,7 @@ export function Confidentialite() {
 
       <h2>Qui voit quoi</h2>
       <p>
-        Ton pseudo, tes avis, tes photos, tes badges affichés et tes listes publiques sont visibles de tous. Ton adresse mail n’est pas publique. Les administrateurs du site
+        Ton pseudo, ton profil, tes avis, tes photos, tes badges affichés et tes listes publiques sont visibles de tous. Ton journal n’est vu que de tes amis, sauf si tu choisis autre chose. Ton adresse mail n’est pas publique. Les administrateurs du site
         voient ce qui sert à la modération et aux vérifications. Rien n’est vendu, et il n’y a pas de publicité.
       </p>
 

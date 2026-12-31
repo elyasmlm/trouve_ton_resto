@@ -335,6 +335,35 @@ ensureCollection("mail_codes", {
 db.mail_codes.createIndex({ user: 1 }, { unique: true });
 db.mail_codes.createIndex({ updated_at: 1 }, { expireAfterSeconds: 86400 });
 
+//VISITS : journal des repas d'un membre
+ensureCollection("visits", {
+  bsonType: "object",
+  required: ["user", "resto", "day"],
+  properties: {
+    user: { bsonType: "objectId" },
+    resto: { bsonType: "objectId" },
+    day: { bsonType: "string" },
+    rating: { bsonType: NUM },
+    note: { bsonType: "string" },
+    with: { bsonType: "array", items: { bsonType: "string" } },
+    again: { bsonType: "bool" }
+  }
+});
+db.visits.createIndex({ user: 1, day: -1, _id: -1 });
+db.visits.createIndex({ resto: 1 });
+
+//FOLLOWS : un membre en suit un autre
+ensureCollection("follows", {
+  bsonType: "object",
+  required: ["follower", "member"],
+  properties: {
+    follower: { bsonType: "objectId" },
+    member: { bsonType: "objectId" }
+  }
+});
+db.follows.createIndex({ follower: 1, member: 1 }, { unique: true });
+db.follows.createIndex({ member: 1 });
+
 //SUGGESTIONS : corrections de fiches proposées par les membres, validées par le restaurateur ou la modération
 ensureCollection("suggestions", {
   bsonType: "object",

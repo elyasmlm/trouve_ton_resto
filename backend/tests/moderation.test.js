@@ -138,7 +138,7 @@ describe('reports', () => {
 
   it('requires authentication and valid input', async () => {
     expect((await report(null, { type: 'resto', target: resto.id, reason: 'spam' })).status).toBe(401);
-    for (const body of [{}, { type: 'user', target: resto.id, reason: 'spam' }, { type: 'resto', target: resto.id, reason: 'nope' }, { type: 'resto', target: 'abc', reason: 'spam' }, { type: 'resto', target: resto.id, reason: 'spam', details: 'x'.repeat(501) }]) {
+    for (const body of [{}, { type: 'planete', target: resto.id, reason: 'spam' }, { type: 'resto', target: resto.id, reason: 'nope' }, { type: 'resto', target: 'abc', reason: 'spam' }, { type: 'resto', target: resto.id, reason: 'spam', details: 'x'.repeat(501) }]) {
       expect((await report(tokens.bob, body)).status).toBe(400);
     }
     expect((await report(tokens.bob, { type: 'photo', target: new mongoose.Types.ObjectId(), reason: 'spam' })).status).toBe(404);

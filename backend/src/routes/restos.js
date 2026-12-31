@@ -18,6 +18,7 @@ const { isOpenAt } = require('../utils/openHours');
 const { createLimiter } = require('../middleware/rateLimit');
 const { recordEvent, restoStats } = require('../services/stats');
 const Suggestion = require('../models/Suggestion');
+const Visit = require('../models/Visit');
 const { propose } = require('../services/suggestions');
 
 const router = express.Router();
@@ -214,6 +215,8 @@ router.delete('/:id', requireAuth, requireRole('admin'), loadResto, async (req, 
       OpenHours.deleteMany({ resto: id }),
       Rating.deleteMany({ resto: id }),
       Suggestion.deleteMany({ resto: id }),
+      Visit.deleteMany({ resto: id }),
+      User.updateMany({ 'profile.favorites': id }, { $pull: { 'profile.favorites': id } }),
       Review.deleteMany({ resto: id }),
       Photo.find({ resto: id }).lean().then((photos) => Promise.all(photos.map((p) => removeImageFiles(p).catch(() => {})))).then(() => Photo.deleteMany({ resto: id })),
       db.collection('resto_stats').deleteMany({ resto: id }),

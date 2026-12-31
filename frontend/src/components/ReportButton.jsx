@@ -9,9 +9,9 @@ import { REASONS } from '../utils/reports.js'
 const REVIEW_REASONS = ['inappropriate', 'spam', 'inaccurate', 'other']
 
 // Fenêtre « Signaler » : on choisit ce qui pose problème (la photo affichée ou le resto), le motif, et un détail facultatif
-function ReportDialog({ resto, photo, review, onClose }) {
+function ReportDialog({ resto, photo, review, member, onClose }) {
   const dialog = useRef(null)
-  const [scope, setScope] = useState(review ? 'review' : photo ? 'photo' : 'resto')
+  const [scope, setScope] = useState(member ? 'user' : review ? 'review' : photo ? 'photo' : 'resto')
   const [reason, setReason] = useState('')
   const [details, setDetails] = useState('')
   const [state, setState] = useState({ status: 'idle', error: '' })
@@ -27,7 +27,7 @@ function ReportDialog({ resto, photo, review, onClose }) {
     try {
       await api.post('/reports', {
         type: scope,
-        target: scope === 'review' ? review._id : scope === 'photo' ? photo._id : resto._id,
+        target: scope === 'user' ? member._id : scope === 'review' ? review._id : scope === 'photo' ? photo._id : resto._id,
         reason,
         ...(details.trim() && { details: details.trim() }),
       })
@@ -42,8 +42,8 @@ function ReportDialog({ resto, photo, review, onClose }) {
       <div className="sheet__inner">
         <div className="sheet__head">
           <div>
-            <h2 id="report-title">{review ? 'Signaler un avis' : 'Signaler'}</h2>
-            <p>{review ? `Avis de ${review.user?.username || 'un utilisateur'} sur ${resto.name}` : resto.name}</p>
+            <h2 id="report-title">{member ? 'Signaler ce profil' : review ? 'Signaler un avis' : 'Signaler'}</h2>
+            <p>{member ? member.username : review ? `Avis de ${review.user?.username || 'un utilisateur'} sur ${resto.name}` : resto.name}</p>
           </div>
           <button type="button" className="icon-btn" onClick={() => dialog.current.close()} aria-label="Fermer">
             ✕
@@ -53,7 +53,7 @@ function ReportDialog({ resto, photo, review, onClose }) {
         {state.status === 'done' ? (
           <>
             <p className="notice notice--soft" role="status">
-              Merci, c’est noté. Un admin va regarder ça.
+              Merci, c’est noté. Notre équipe va regarder ça.
             </p>
             <button type="button" className="btn btn--primary" onClick={() => dialog.current.close()}>
               Fermer
@@ -79,7 +79,7 @@ function ReportDialog({ resto, photo, review, onClose }) {
             <fieldset className="fieldset">
               <legend>Pourquoi ?</legend>
               <ul className="reasons">
-                {REASONS.filter(([value]) => !review || REVIEW_REASONS.includes(value)).map(([value, label]) => (
+                {REASONS.filter(([value]) => !(review || member) || REVIEW_REASONS.includes(value)).map(([value, label]) => (
                   <li key={value}>
                     <label className="switch">
                       <input type="radio" name="reason" value={value} checked={reason === value} onChange={() => setReason(value)} required />
@@ -108,7 +108,7 @@ function ReportDialog({ resto, photo, review, onClose }) {
   )
 }
 
-export default function ReportButton({ resto, photo, review, className = 'report-link', children = 'Signaler' }) {
+export default function ReportButton({ resto, photo, review, member, className = 'report-link', children = 'Signaler' }) {
   const { user } = useAuth()
   const location = useLocation()
   const [open, setOpen] = useState(false)
@@ -125,7 +125,7 @@ export default function ReportButton({ resto, photo, review, className = 'report
       <button type="button" className={className} onClick={() => setOpen(true)}>
         {children}
       </button>
-      {open && <ReportDialog resto={resto} photo={photo} review={review} onClose={() => setOpen(false)} />}
+      {open && <ReportDialog resto={resto} photo={photo} review={review} member={member} onClose={() => setOpen(false)} />}
     </>
   )
 }

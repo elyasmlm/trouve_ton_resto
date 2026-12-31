@@ -875,3 +875,44 @@ p.checks.is-ok { background: #e6f5ec; color: #1f6b3d; }
 .diff__from { color: var(--ink-soft); text-decoration: line-through; font-size: 0.9rem; }
 .diff__to { font-weight: 600; }
 .diff__to::before { content: '→ '; color: var(--gold); }
+
+/* ---------- Membres, profils et journal ---------- */
+.ava { display: inline-grid; place-items: center; flex: none; border-radius: 50%; background: var(--taupe); color: var(--brown-deep); font-weight: 800; border: 2px solid var(--brown-deep); overflow: hidden; }
+.member-link { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.member-link a { display: inline-flex; align-items: center; gap: 8px; text-decoration: none; }
+.people { list-style: none; padding: 0; margin: 12px 0; display: grid; gap: 10px; }
+.member__head { display: flex; gap: 18px; align-items: flex-start; margin-bottom: 18px; }
+.member__head h1 { font-size: 1.8rem; display: flex; align-items: center; flex-wrap: wrap; gap: 8px; overflow-wrap: anywhere; }
+.member__head > div { display: grid; gap: 8px; min-width: 0; }
+.member__meta { color: var(--ink-soft); }
+.member__bio { white-space: pre-line; overflow-wrap: anywhere; }
+.member__links { display: flex; flex-wrap: wrap; gap: 4px 14px; overflow-wrap: anywhere; }
+.member__tabs { margin: 18px 0; }
+button.stat { font: inherit; cursor: pointer; color: inherit; }
+button.stat:disabled { cursor: default; }
+.posters { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.mini { display: grid; gap: 2px; align-content: start; text-decoration: none; color: var(--ink); min-width: 0; font-size: 0.88rem; line-height: 1.3; }
+.mini b { overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: anywhere; }
+.mini small { color: var(--ink-soft); }
+.mini__img { aspect-ratio: 4 / 5; border-radius: var(--radius-sm); overflow: hidden; background: var(--cream-2); border: 1px solid var(--line); display: grid; place-items: center; margin-bottom: 4px; }
+.mini__img img { width: 100%; height: 100%; object-fit: cover; }
+.mini--gone { color: var(--ink-soft); font-style: italic; }
+.journal { list-style: none; padding: 0; margin: 16px 0; display: grid; gap: 12px; }
+.journal h3 { margin: 14px 0 10px; color: var(--gold); text-transform: capitalize; }
+.entry { display: grid; grid-template-columns: 92px minmax(0, 1fr); gap: 14px; padding: 12px; background: var(--cream); border: 1px solid var(--line); border-radius: var(--radius-sm); }
+.entry > div { display: grid; gap: 6px; align-content: start; justify-items: start; min-width: 0; }
+.entry time, .entry small { color: var(--ink-soft); font-size: 0.85rem; }
+.entry p { white-space: pre-line; overflow-wrap: anywhere; }
+.histo { display: flex; align-items: flex-end; gap: 6px; height: 110px; max-width: 360px; }
+.histo span { flex: 1; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 4px; }
+.histo i { width: 100%; background: var(--gold); border-radius: 4px 4px 0 0; min-height: 2px; }
+.histo small { color: var(--ink-soft); font-size: 0.75rem; }
+.review__author { font-weight: 700; }
+.picks { margin-top: 8px; }
+.field__label { font-size: 0.8rem; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; }
+@media (max-width: 480px) { .member__head { flex-direction: column; } .posters { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.member__tabs { grid-template-columns: repeat(4, 1fr); }
+.member__tabs button { padding-inline: 4px; }
+.member .stats--wrap { grid-template-columns: repeat(auto-fit, minmax(74px, 1fr)); }
+.entry .myreview__actions { gap: 4px 16px; }
+.entry .myreview__actions .btn { padding-inline: 0; min-height: 32px; }
