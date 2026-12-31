@@ -10,6 +10,7 @@ import Outing from '../components/Outing.jsx'
 import { useGroup } from '../hooks/useGroup.js'
 import { useMediaQuery } from '../hooks/useMediaQuery.js'
 import { usePageTitle } from '../hooks/usePageTitle.js'
+import { useActive } from '../screens/ScreenContext.js'
 import NotFound from './NotFound.jsx'
 
 function NewOuting({ groupId, onCreated }) {
@@ -45,6 +46,7 @@ export default function Group() {
   const { user } = useAuth()
   const navigate = useNavigate()
   const wide = useMediaQuery('(min-width: 900px)')
+  const active = useActive()
   const [tab, setTab] = useState('sorties')
   const [settings, setSettings] = useState(false)
   const { status, data, error, reload, addMessage, setOuting, loadOlder } = useGroup(id, () => navigate('/groupes', { replace: true }))
@@ -92,7 +94,7 @@ export default function Group() {
             {past.map((o) => <Outing key={o._id} group={group} outing={o} me={user} onChange={setOuting} onDeleted={reload} />)}
           </div>
         )}
-        {chatShown && <Chat group={group} me={user} messages={messages} more={more} visible={chatShown} onSent={addMessage} onOlder={loadOlder} />}
+        {chatShown && <Chat group={group} me={user} messages={messages} more={more} visible={active} onSent={addMessage} onOlder={loadOlder} />}
       </div>
     </section>
   )

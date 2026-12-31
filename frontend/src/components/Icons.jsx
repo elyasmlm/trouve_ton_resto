@@ -1,8 +1,18 @@
 // Icônes en trait, 24px, héritent de la couleur du texte
 const base = { viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 2, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true }
 
-export const HomeIcon = (p) => (
-  <svg {...base} {...p}><path d="M3 11.5 12 4l9 7.5" /><path d="M5.5 10v9.5h13V10" /><path d="M10 19.5v-5h4v5" /></svg>
+export const FeedIcon = (p) => (
+  <svg {...base} {...p}><path className="f" d="M6 3.5v6a2.5 2.5 0 0 0 5 0v-6M8.5 3.5v17" /><path className="f" d="M17.5 13.5h-3c0-5 .8-8.6 3-10z" /><path d="M17.5 13v7.5" /></svg>
+)
+export const ForkIcon = FeedIcon
+export const FriendsIcon = (p) => (
+  <svg {...base} {...p}><circle className="f" cx="9" cy="8.5" r="3.6" /><path className="f" d="M2.5 19.5c.6-3.3 3.2-5 6.5-5s5.9 1.7 6.5 5z" /><path d="M15.5 5.2a3.5 3.5 0 0 1 0 6.6M18 14.9c1.9.7 3.1 2.3 3.5 4.6" /></svg>
+)
+export const ChevronLeftIcon = (p) => (
+  <svg {...base} {...p}><path d="M15 5.5 8.5 12l6.5 6.5" /></svg>
+)
+export const ChevronRightIcon = (p) => (
+  <svg {...base} {...p}><path d="m9 5.5 6.5 6.5L9 18.5" /></svg>
 )
 export const SearchIcon = (p) => (
   <svg {...base} {...p}><circle cx="11" cy="11" r="6.5" /><path d="m16 16 4.5 4.5" /></svg>
@@ -14,7 +24,7 @@ export const ListIcon = (p) => (
   <svg {...base} {...p}><path d="M12 20.5s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7.6a4.3 4.3 0 0 1 7.5 2.7c0 5.6-7.5 10.2-7.5 10.2z" /></svg>
 )
 export const UserIcon = (p) => (
-  <svg {...base} {...p}><circle cx="12" cy="8.5" r="4" /><path d="M4.5 20c.8-3.6 3.8-5.5 7.5-5.5s6.7 1.9 7.5 5.5" /></svg>
+  <svg {...base} {...p}><circle className="f" cx="12" cy="8.5" r="4" /><path className="f" d="M4.5 20c.8-3.6 3.8-5.5 7.5-5.5s6.7 1.9 7.5 5.5z" /></svg>
 )
 export const BellIcon = (p) => (
   <svg {...base} {...p}><path d="M6 16.5V11a6 6 0 1 1 12 0v5.5l1.5 2h-15z" /><path d="M10 21h4" /></svg>
@@ -45,7 +55,7 @@ export const CameraIcon = (p) => (
   <svg {...base} {...p}><path d="M4 8h3l1.6-2.2h6.8L17 8h3v11H4z" /><circle cx="12" cy="13" r="3.3" /></svg>
 )
 export const MapIcon = (p) => (
-  <svg {...base} {...p}><path d="m3.5 6.5 5.5-2 6 2 5.5-2v13l-5.5 2-6-2-5.5 2z" /><path d="M9 4.5v13M15 6.5v13" /></svg>
+  <svg {...base} {...p}><path className="f" d="m3.5 6.5 5.5-2 6 2 5.5-2v13l-5.5 2-6-2-5.5 2z" /><path className="fold" d="M9 4.5v13M15 6.5v13" /></svg>
 )
 export const StarIcon = (p) => (
   <svg {...base} {...p}><path d="m12 3.5 2.6 5.4 5.9.8-4.3 4.1 1 5.9L12 16.9 6.8 19.7l1-5.9-4.3-4.1 5.9-.8z" /></svg>

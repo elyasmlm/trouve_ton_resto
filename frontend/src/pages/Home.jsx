@@ -3,6 +3,7 @@ import { useAuth } from '../auth/useAuth.js'
 import Compass from '../components/Compass.jsx'
 import FeatureSlider from '../components/FeatureSlider.jsx'
 import Loader from '../components/Loader.jsx'
+import { useMediaQuery } from '../hooks/useMediaQuery.js'
 import Feed from './Feed.jsx'
 
 function Landing() {
@@ -102,6 +103,7 @@ function Landing() {
 
 export default function Home() {
   const { user, guest, loading } = useAuth()
-  if (loading) return <Loader />
+  const phone = useMediaQuery('(max-width: 879px)')
+  if (loading) return phone ? <div className="reels"><Loader kind="reel" /></div> : <div className="wrap"><Loader kind="cards" /></div>
   return user || guest ? <Feed /> : <Landing />
 }

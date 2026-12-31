@@ -33,6 +33,11 @@ async function signup(name, role) {
   return { token: res.body.token, id: res.body.user._id };
 }
 
+// Avis datés d'un jour ordinaire, à midi : un 1er janvier, un 14 juillet ou la nuit, ils débloquent un badge de plus
+const createReview = Review.create.bind(Review);
+const onPlainDay = (doc) => ({ ...doc, date: new Date('2026-06-10T10:00:00Z') });
+Review.create = (docs) => createReview(Array.isArray(docs) ? docs.map(onPlainDay) : onPlainDay(docs));
+
 beforeAll(async () => {
   mongod = await MongoMemoryServer.create();
   await mongoose.connect(mongod.getUri());

@@ -37,7 +37,7 @@ export default function Lists() {
         <p>Garde tes envies, retrouve tes restos testés et partage tes bonnes adresses.</p>
       </div>
 
-      {status === 'loading' && lists.length === 0 && <Loader />}
+      {status === 'loading' && lists.length === 0 && <Loader kind="rows" />}
       {status === 'error' && <p className="alert">Impossible de charger tes listes. Réessaie dans un instant.</p>}
 
       <ul className="list-grid">

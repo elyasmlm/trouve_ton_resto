@@ -1,9 +1,10 @@
-import { useEffect, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import api from '../api/client.js'
 import { errorMessage } from '../api/errors.js'
 import { useLists } from '../lists/useLists.js'
 import { today } from '../utils/members.js'
 import RestoPicker from './RestoPicker.jsx'
+import Sheet from './Sheet.jsx'
 import StarRating from './StarRating.jsx'
 
 /**
@@ -11,7 +12,7 @@ import StarRating from './StarRating.jsx'
  * `canReview` : la personne n'a pas encore d'avis sur ce resto, on lui propose d'en publier un avec la même note.
  */
 export default function LogSheet({ resto: initial, visit, canReview = false, onClose, onSaved }) {
-  const dialog = useRef(null)
+  const sheet = useRef(null)
   const { reload } = useLists()
   const [resto, setResto] = useState(visit?.resto || initial || null)
   const [day, setDay] = useState(visit?.day || today())
@@ -22,10 +23,6 @@ export default function LogSheet({ resto: initial, visit, canReview = false, onC
   const [publish, setPublish] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
-
-  useEffect(() => {
-    if (!dialog.current?.open) dialog.current?.showModal()
-  }, [])
 
   const saved = useRef(visit || null) // déjà enregistré : un nouvel essai le modifie, sans en créer un deuxième
   const save = async (e) => {
@@ -39,7 +36,7 @@ export default function LogSheet({ resto: initial, visit, canReview = false, onC
       if (publish && rating) await api.post(`/restos/${resto._id}/reviews`, { rating, comment: note.trim() })
       if (!visit) reload()
       onSaved?.(data.visit, { reviewed: publish && rating > 0 })
-      dialog.current?.close()
+      sheet.current?.close()
     } catch (err) {
       setError(errorMessage(err))
       setBusy(false)
@@ -47,15 +44,7 @@ export default function LogSheet({ resto: initial, visit, canReview = false, onC
   }
 
   return (
-    <dialog ref={dialog} className="sheet" aria-labelledby="log-title" onClose={onClose} onClick={(e) => e.target === dialog.current && dialog.current.close()}>
-      <div className="sheet__inner">
-        <div className="sheet__head">
-          <div>
-            <h2 id="log-title">{visit ? 'Modifier ce repas' : 'J’y ai mangé'}</h2>
-            {resto && <p>{[resto.name, resto.city || resto.location?.city].filter(Boolean).join(', ')}</p>}
-          </div>
-          <button type="button" className="icon-btn" onClick={() => dialog.current.close()} aria-label="Fermer">✕</button>
-        </div>
+    <Sheet ref={sheet} title={visit ? 'Modifier ce repas' : 'J’y ai mangé'} subtitle={resto && [resto.name, resto.city || resto.location?.city].filter(Boolean).join(', ')} onClose={onClose}>
         {!resto ? (
           <RestoPicker label="Où as-tu mangé ?" onPick={setResto} />
         ) : (
@@ -95,7 +84,6 @@ export default function LogSheet({ resto: initial, visit, canReview = false, onC
             <button className="btn btn--primary btn--block" disabled={busy}>{busy ? 'Enregistrement…' : visit ? 'Enregistrer' : 'Ajouter à mon journal'}</button>
           </form>
         )}
-      </div>
-    </dialog>
+    </Sheet>
   )
 }

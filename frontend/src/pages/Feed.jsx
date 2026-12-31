@@ -1,4 +1,3 @@
-import { useEffect } from 'react'
 import { Link } from 'react-router-dom'
 import { useFeed } from '../hooks/useFeed.js'
 import { useMediaQuery } from '../hooks/useMediaQuery.js'
@@ -8,6 +7,7 @@ import Loader from '../components/Loader.jsx'
 import { MapPinIcon } from '../components/Icons.jsx'
 import RestoCard from '../components/RestoCard.jsx'
 import TrendChips from '../components/TrendChips.jsx'
+import { useRootClass } from '../screens/ScreenContext.js'
 import FeedReels from './FeedReels.jsx'
 import { NEARBY_RADIUS_KM } from '../hooks/useFeed.js'
 import { GEO_TEXT } from '../hooks/useGeolocation.js'
@@ -17,10 +17,7 @@ function FeedDesktop({ f }) {
   const { user, tag, cuisine, filterLabel, setFilter, geo, trends, cuisineNames, feed, load, loadMore, loadingMore } = f
 
   // Scroll aimanté entre les restos (uniquement sur cette page)
-  useEffect(() => {
-    document.documentElement.classList.add('snap-feed')
-    return () => document.documentElement.classList.remove('snap-feed')
-  }, [])
+  useRootClass('snap-feed')
 
   return (
     <div className="wrap wrap--feed fade-in">
@@ -72,7 +69,7 @@ function FeedDesktop({ f }) {
 
           {feed.widened && <p className="notice notice--soft">Rien à moins de {NEARBY_RADIUS_KM} km : voici les restos les plus proches.</p>}
 
-          {feed.status === 'loading' && <Loader />}
+          {feed.status === 'loading' && <Loader kind="cards" />}
           {feed.status === 'error' && (
             <div className="state">
               <h2>Les restos n’ont pas pu charger</h2>

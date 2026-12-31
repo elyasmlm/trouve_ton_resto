@@ -1,22 +1,17 @@
-import { useEffect, useRef, useState } from 'react'
+import { useState } from 'react'
 import { errorMessage } from '../api/errors.js'
 import { useLists } from '../lists/useLists.js'
 import { CheckCircleIcon, FolderIcon, ListIcon } from './Icons.jsx'
+import Sheet from './Sheet.jsx'
 
 const ICONS = { wishlist: ListIcon, eatenlist: CheckCircleIcon, custom: FolderIcon }
 
 // Fenêtre « Ajouter à une liste » : feuille en bas de l'écran sur mobile, fenêtre centrée sur ordinateur
 export default function ListSheet({ resto, onClose }) {
   const { lists, status, toggleResto, createWithResto } = useLists()
-  const dialog = useRef(null)
   const [name, setName] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
-
-  useEffect(() => {
-    const el = dialog.current
-    if (el && !el.open) el.showModal()
-  }, [])
 
   const toggle = async (list) => {
     setError('')
@@ -43,17 +38,7 @@ export default function ListSheet({ resto, onClose }) {
   }
 
   return (
-    <dialog ref={dialog} className="sheet" aria-labelledby="sheet-title" onClose={onClose} onClick={(e) => e.target === dialog.current && dialog.current.close()}>
-      <div className="sheet__inner">
-        <div className="sheet__head">
-          <div>
-            <h2 id="sheet-title">Ajouter à une liste</h2>
-            <p>{resto.name}</p>
-          </div>
-          <button type="button" className="icon-btn" onClick={() => dialog.current.close()} aria-label="Fermer">
-            ✕
-          </button>
-        </div>
+    <Sheet title="Ajouter à une liste" subtitle={resto.name} onClose={onClose}>
 
         {status === 'loading' && <p className="sheet__hint">Chargement de tes listes…</p>}
         {status === 'error' && <p className="alert">Impossible de charger tes listes.</p>}
@@ -90,7 +75,6 @@ export default function ListSheet({ resto, onClose }) {
             {error}
           </p>
         )}
-      </div>
-    </dialog>
+    </Sheet>
   )
 }

@@ -2,6 +2,7 @@ import { useId, useState } from 'react'
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../auth/useAuth.js'
 import { errorMessage } from '../api/errors.js'
+import LegalLinks from '../components/LegalLinks.jsx'
 import PasswordField from '../components/PasswordField.jsx'
 import { LogoMark } from '../components/Icons.jsx'
 
@@ -68,6 +69,7 @@ export default function Login() {
       <p className="auth__switch">
         Pas encore de compte ? <Link to="/inscription" state={{ from: location.state?.from }}>Inscris-toi</Link>
       </p>
+      <LegalLinks className="legal-links only-phone" />
     </section>
   )
 }

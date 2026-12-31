@@ -32,7 +32,7 @@ export default function Groups() {
         <p>Proposez des restos, votez, et décidez enfin.</p>
       </div>
       {error && <p className="alert" role="alert">{error}</p>}
-      {!groups && !error && <Loader />}
+      {!groups && !error && <Loader kind="rows" />}
       <ul className="mine">
         {(groups || []).map((g) => (
           <li key={g._id} className="group-row">

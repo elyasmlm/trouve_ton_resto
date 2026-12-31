@@ -2,10 +2,10 @@ import { useEffect, useRef } from 'react'
 import { Link } from 'react-router-dom'
 import { GEO_TEXT } from '../hooks/useGeolocation.js'
 import FeedToast from '../components/FeedToast.jsx'
-import { LogoMark, SearchIcon } from '../components/Icons.jsx'
+import { LogoMark } from '../components/Icons.jsx'
 import Loader from '../components/Loader.jsx'
-import NotificationBell from '../components/NotificationBell.jsx'
 import ReelCard from '../components/ReelCard.jsx'
+import { useRootClass } from '../screens/ScreenContext.js'
 import TrendChips from '../components/TrendChips.jsx'
 
 // Fil vertical plein écran (téléphone) : un resto par écran, comme une vidéo TikTok
@@ -16,10 +16,14 @@ export default function FeedReels({ f }) {
   const near = geo.status === 'granted'
 
   // la page elle-même ne défile pas : seul le fil le fait
+  useRootClass('reels-mode')
+
+  // nouvelle sélection (filtre, rechargement) : on repart du premier resto
+  const batch = useRef(feed.batch)
   useEffect(() => {
-    document.documentElement.classList.add('reels-mode')
-    return () => document.documentElement.classList.remove('reels-mode')
-  }, [])
+    if (batch.current !== feed.batch) scroller.current.scrollTo({ top: 0, behavior: 'instant' })
+    batch.current = feed.batch
+  }, [feed.batch])
 
   // charge la suite quand on approche de la fin
   const hasMore = feed.page < feed.pages
@@ -48,11 +52,8 @@ export default function FeedReels({ f }) {
               {geo.status === 'asking' ? 'Localisation…' : 'Autour de moi'}
             </button>
           </div>
-          <Link to="/recherche" className="reels__icon" aria-label="Rechercher">
-            <SearchIcon />
-          </Link>
           {user ? (
-            <NotificationBell className="reels__icon" plain />
+            <span className="reels__logo" />
           ) : (
             <Link to="/connexion" className="reels__login">
               Connexion
@@ -72,7 +73,7 @@ export default function FeedReels({ f }) {
       <div className="reels" ref={scroller} tabIndex={0} role="feed" aria-busy={status === 'loading'} aria-label="Fil de restos">
         {status === 'loading' && feed.items.length === 0 && (
           <div className="reel reel--status">
-            <Loader />
+            <Loader kind="reel" />
           </div>
         )}
         {status === 'error' && (
@@ -104,7 +105,7 @@ export default function FeedReels({ f }) {
           <ReelCard key={r._id} resto={r} cuisineNames={(r.cuisines || []).map((id) => cuisineNames[id]).filter(Boolean)} onTag={(t) => setFilter('tag', t)} onHide={user ? f.hide : undefined} onSeen={f.onSeen} onAdHidden={f.removeAd} />
         ))}
 
-        {status === 'ok' && feed.items.length > 0 && (hasMore ? <div ref={sentinel} className="reel reel--status" aria-hidden="true"><Loader /></div> : (
+        {status === 'ok' && feed.items.length > 0 && (hasMore ? <div ref={sentinel} className="reel reel--status" aria-hidden="true"><Loader kind="reel" /></div> : (
           <div className="reel reel--status">
             <h2>Tu as tout vu !</h2>
             <p>Reviens plus tard, ou ajoute une bonne adresse que tu connais.</p>

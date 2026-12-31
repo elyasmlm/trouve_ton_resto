@@ -28,7 +28,7 @@ export default function PostsTab({ resto, isOwner, onChange }) {
       <h2 id="actus">Actus</h2>
       {resto.community?.followers > 0 && <p className="detail__muted">{resto.community.followers} abonné{resto.community.followers > 1 ? 's' : ''}</p>}
       {isOwner && <PostForm key={formKey} restoId={resto._id} reach={reach} onSaved={(post) => { edit((list) => [post, ...list]); setFormKey((k) => k + 1); onChange() }} />}
-      {status === 'loading' && <Loader />}
+      {status === 'loading' && <Loader kind="rows" />}
       {status === 'error' && <p className="alert">Impossible de charger les actus.</p>}
       {status === 'ok' && items.length === 0 && (
         <p className="detail__muted">

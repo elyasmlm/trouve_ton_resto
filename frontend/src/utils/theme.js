@@ -10,7 +10,9 @@ export function applyTheme(name = 'clair') {
   storage.set(KEY, name)
   const shown = name === 'auto' ? (dark() ? 'sombre' : 'clair') : name
   document.documentElement.dataset.theme = shown
-  const bar = getComputedStyle(document.documentElement).getPropertyValue('--bar').trim()
+  // sur téléphone, la barre du haut est de la couleur de la page
+  const phone = typeof matchMedia === 'function' && matchMedia('(max-width: 879px)').matches
+  const bar = getComputedStyle(document.documentElement).getPropertyValue(phone ? '--page' : '--bar').trim()
   if (bar) document.querySelector('meta[name="theme-color"]')?.setAttribute('content', bar)
 }
 

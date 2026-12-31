@@ -22,7 +22,7 @@ export default function JournalList({ username, mine }) {
     journal.reload()
   }
 
-  if (journal.status === 'loading') return <Loader />
+  if (journal.status === 'loading') return <Loader kind="rows" />
   if (journal.status === 'private') return <p className="notice">Ce journal est réservé à ses amis : il faut vous suivre tous les deux.</p>
   if (journal.status === 'error') return <p className="alert">Impossible de charger ce journal.</p>
   return (

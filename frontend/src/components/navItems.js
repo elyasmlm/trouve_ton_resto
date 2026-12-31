@@ -1,10 +1,9 @@
-import { HomeIcon, SearchIcon, PlusIcon, ListIcon, UserIcon } from './Icons.jsx'
+import { FeedIcon, FriendsIcon, MapIcon, UserIcon } from './Icons.jsx'
 
-// Ordre de la barre du bas (mobile) : le bouton « Ajouter » est au centre
+// Les quatre onglets du téléphone, de part et d'autre du bouton « + »
 export const NAV_ITEMS = [
-  { to: '/', label: 'Accueil', icon: HomeIcon, end: true },
-  { to: '/recherche', label: 'Recherche', icon: SearchIcon },
-  { to: '/ajouter', label: 'Ajouter', long: 'Ajouter un resto', icon: PlusIcon, fab: true },
-  { to: '/listes', label: 'Listes', icon: ListIcon },
-  { to: '/compte', label: 'Compte', icon: UserIcon },
+  { to: '/', label: 'Pour toi', icon: FeedIcon },
+  { to: '/recherche', first: '/recherche?view=map', label: 'Carte', icon: MapIcon },
+  { to: '/amis', label: 'Amis', icon: FriendsIcon },
+  { to: '/compte', label: 'Moi', icon: UserIcon },
 ]

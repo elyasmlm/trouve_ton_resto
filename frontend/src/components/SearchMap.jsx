@@ -7,6 +7,7 @@ import api from '../api/client.js'
 import { useAuth } from '../auth/useAuth.js'
 import { useLists } from '../lists/useLists.js'
 import { apiParams } from '../utils/searchParams.js'
+import { useActive } from '../screens/ScreenContext.js'
 import { distance, fmt, mapsUrl } from '../utils/resto.js'
 import { track } from '../utils/track.js'
 import { ListPlusIcon, MapIcon } from './Icons.jsx'
@@ -59,6 +60,7 @@ function Loader({ filters, coords, onData, onState }) {
   const query = useRef(filters.q)
 
   const load = useCallback(() => {
+    if (!map.getSize().x) return // carte cachée : rien à chercher
     const id = ++request.current
     // un autre texte peut viser une autre ville : la carte suit les nouveaux résultats
     if (query.current !== filters.q) first.current = Boolean(filters.q)
@@ -90,6 +92,16 @@ function Loader({ filters, coords, onData, onState }) {
   }, [load])
 
   useMapEvents({ moveend: () => !first.current && load() })
+  return null
+}
+
+// La carte était cachée pendant que l'écran tournait ou changeait de taille : on la recale, sans la déplacer
+function Refit() {
+  const map = useMap()
+  const active = useActive()
+  useEffect(() => {
+    if (active) map.invalidateSize({ pan: false })
+  }, [active, map])
   return null
 }
 
@@ -181,6 +193,7 @@ export default function SearchMap({ filters, coords, cuisineNames, onStatus, onL
       <SearchHints meta={data} hasPosition={!!coords} onLocate={onLocate} />
       <MapContainer center={coords ? [coords.lat, coords.lng] : FRANCE} zoom={coords ? 13 : 6} minZoom={4} scrollWheelZoom zoomControl={false} className="searchmap__map" attributionControl>
         <ZoomControl position="bottomright" />
+        <Refit />
         <Deselect onClear={() => setSelected(null)} />
         <TileLayer url={TILE_URL} maxZoom={19} attribution='&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">les contributeurs d’OpenStreetMap</a>' />
         <Loader filters={filters} coords={coords} onData={onData} onState={onState} />

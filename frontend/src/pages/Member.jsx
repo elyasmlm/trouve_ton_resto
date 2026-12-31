@@ -41,7 +41,7 @@ function Follow({ username, relation, onChange }) {
 
 function Reviews({ username }) {
   const reviews = usePages(`/members/${encodeURIComponent(username)}/reviews`)
-  if (reviews.status === 'loading') return <Loader />
+  if (reviews.status === 'loading') return <Loader kind="rows" />
   if (reviews.status !== 'ok') return <p className="alert">Impossible de charger les avis.</p>
   if (!reviews.items.length) return <p className="detail__muted">Aucun avis pour le moment.</p>
   return (
@@ -67,7 +67,7 @@ function Reviews({ username }) {
 
 function People({ username, kind }) {
   const people = usePages(`/members/${encodeURIComponent(username)}/${kind}`)
-  if (people.status === 'loading') return <Loader />
+  if (people.status === 'loading') return <Loader kind="rows" />
   if (people.status !== 'ok') return <p className="alert">Impossible de charger cette liste.</p>
   return (
     <>

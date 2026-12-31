@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import api from '../api/client.js'
 import { errorMessage } from '../api/errors.js'
+import { useActive } from '../screens/ScreenContext.js'
 
 const merge = (messages, fresh) => (messages.some((m) => m._id === fresh._id) ? messages : [...messages, fresh])
 
@@ -37,6 +38,18 @@ export function useGroup(id, onGone) {
   useEffect(() => {
     setState({ status: 'loading', data: null, error: '' })
     load()
+  }, [id, load])
+
+  // en direct seulement quand le groupe est affiché ; au retour, on rattrape ce qui a été manqué
+  const active = useActive()
+  const away = useRef(false)
+  useEffect(() => {
+    if (!active) {
+      away.current = true
+      return undefined
+    }
+    if (away.current) load()
+    away.current = false
     if (typeof EventSource === 'undefined') return undefined
     const live = new EventSource(`${api.defaults.baseURL}/groups/${id}/live`, { withCredentials: true })
     let opened = false
@@ -63,7 +76,7 @@ export function useGroup(id, onGone) {
       clearTimeout(timer)
       live.close()
     }
-  }, [id, load, addMessage, patch])
+  }, [id, active, load, addMessage, patch])
 
   return { ...state, reload: load, addMessage, setOuting, loadOlder }
 }

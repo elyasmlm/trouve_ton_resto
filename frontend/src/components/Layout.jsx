@@ -1,13 +1,19 @@
-import { Suspense, useEffect, useState } from 'react'
-import { Link, NavLink, Outlet, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
+import { useEffect, useState } from 'react'
+import { Link, NavLink, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { useAuth } from '../auth/useAuth.js'
-import { ListIcon, LogoMark, MegaphoneIcon, PlusIcon, SearchIcon } from './Icons.jsx'
+import { ChevronLeftIcon, ListIcon, LogoMark, MegaphoneIcon, PlusIcon, SearchIcon } from './Icons.jsx'
 import Avatar from './Avatar.jsx'
 import { usePageTitle } from '../hooks/usePageTitle.js'
 import { titleFor } from '../utils/titles.js'
-import Loader from './Loader.jsx'
+import { useMediaQuery } from '../hooks/useMediaQuery.js'
+import { useNotifications } from '../notifications/useNotifications.js'
+import Screen from '../screens/Screen.jsx'
+import { parentOf, TABS, tabOf } from '../screens/stack.js'
+import { useScreens } from '../screens/useScreens.js'
+import LegalLinks from './LegalLinks.jsx'
 import NotificationBell from './NotificationBell.jsx'
 import { NAV_ITEMS } from './navItems.js'
+import PlusSheet from './PlusSheet.jsx'
 
 function Brand() {
   return (
@@ -82,24 +88,89 @@ function Header() {
     </header>
   )
 }
-function TabBar() {
+
+const BAR_PX = 52
+
+// Le nom de la page, dans la barre du haut, une fois que son grand titre est passé derrière
+function useSmallTitle(key) {
+  const [title, setTitle] = useState('')
+  useEffect(() => {
+    const update = () => {
+      const h1 = document.querySelector('.screen:not([hidden]) h1')
+      setTitle(h1 && h1.getBoundingClientRect().bottom < BAR_PX ? h1.textContent.trim() : '')
+    }
+    update()
+    window.addEventListener('scroll', update, { passive: true })
+    return () => window.removeEventListener('scroll', update)
+  }, [key])
+  return title
+}
+
+// Barre du haut du téléphone : revenir en arrière, et savoir où l'on est
+function PhoneBar({ canGoBack }) {
+  const { user } = useAuth()
+  const navigate = useNavigate()
+  const { pathname, search, key } = useLocation()
+  const title = useSmallTitle(key)
+  const signing = ['/connexion', '/inscription', '/mot-de-passe-oublie'].includes(pathname)
+  return (
+    <header className={title ? 'phonebar is-scrolled' : 'phonebar'}>
+      {TABS.includes(pathname) ? (
+        <Brand />
+      ) : (
+        <button type="button" className="icon-btn" onClick={() => (canGoBack ? navigate(-1) : navigate(parentOf(pathname), { replace: true }))} aria-label="Retour">
+          <ChevronLeftIcon />
+        </button>
+      )}
+      <span className="phonebar__title" aria-hidden="true">{title}</span>
+      {user && pathname === '/compte' && <NotificationBell className="icon-btn" />}
+      {!user && !signing && (
+        <Link to="/connexion" state={{ from: pathname + search }} className="btn btn--primary btn--small">
+          Connexion
+        </Link>
+      )}
+    </header>
+  )
+}
+
+function TabBar({ tab, places, onPlus }) {
+  const { pathname } = useLocation()
+  const { unread } = useNotifications()
+  const item = ({ to, first, label, icon: Icon }) => {
+    const here = pathname === to
+    const fresh = to === '/compte' && unread > 0
+    return (
+      <li key={to}>
+        <Link
+          to={places[to] || first || to}
+          className={tab === to ? 'tab active' : 'tab'}
+          aria-current={here ? 'page' : undefined}
+          aria-label={fresh ? `${label}, du nouveau` : undefined}
+          onClick={(e) => {
+            if (!here) return
+            e.preventDefault()
+            window.dispatchEvent(new Event('ttr:top'))
+          }}
+        >
+          <span className="tab__icon">
+            <Icon />
+            {fresh && <i className="tab__dot" />}
+          </span>
+          <span>{label}</span>
+        </Link>
+      </li>
+    )
+  }
   return (
     <nav className="tabbar" aria-label="Navigation principale">
       <ul className="tabbar__list">
-        {NAV_ITEMS.map(({ to, label, icon: Icon, end, fab }) => (
-          <li key={to}>
-            <NavLink to={to} end={end} className={fab ? 'tab tab--add' : 'tab'}>
-              {fab ? (
-                <span className="tab__fab">
-                  <Icon />
-                </span>
-              ) : (
-                <Icon />
-              )}
-              <span>{label}</span>
-            </NavLink>
-          </li>
-        ))}
+        {NAV_ITEMS.slice(0, 2).map(item)}
+        <li>
+          <button type="button" className="tab tab--add" onClick={onPlus} aria-label="Ajouter" aria-haspopup="dialog">
+            <PlusIcon />
+          </button>
+        </li>
+        {NAV_ITEMS.slice(2).map(item)}
       </ul>
     </nav>
   )
@@ -123,11 +194,7 @@ function Footer() {
             <Link to="/communaute">La vie des restos</Link>
             <Link to="/ajouter">Ajouter un resto</Link>
           </nav>
-          <nav className="footer__legal" aria-label="Informations légales">
-            <Link to="/mentions-legales">Mentions légales</Link>
-            <Link to="/confidentialite">Confidentialité</Link>
-            <Link to="/conditions">Conditions d’utilisation</Link>
-          </nav>
+          <LegalLinks className="footer__legal" />
           <small>© {new Date().getFullYear()} Trouve Ton Resto</small>
         </div>
       </div>
@@ -135,34 +202,32 @@ function Footer() {
   )
 }
 
-function ScrollToTop() {
-  const { pathname } = useLocation()
-  useEffect(() => {
-    window.scrollTo({ top: 0, left: 0, behavior: 'instant' })
-  }, [pathname])
-  return null
-}
-
-export default function Layout() {
+export default function Layout({ routes }) {
   const { user, guest, loading } = useAuth()
   const { pathname } = useLocation()
+  const stack = useScreens(user?._id)
+  const { screens, id: current, reloads, reload } = stack
+  const phone = useMediaQuery('(max-width: 879px)')
+  const [plus, setPlus] = useState(false)
   usePageTitle(titleFor(pathname))
   // La page d'accueil visiteur est une page de présentation : pas de barre du bas
   const landing = pathname === '/' && !user && !guest && !loading
+  // un onglet se rouvre là où on l'a laissé, avec ses filtres
+  const places = Object.fromEntries(screens.filter((s) => TABS.includes(s.id)).map((s) => [s.id, s.location.pathname + s.location.search]))
   return (
     <div className={landing ? 'shell shell--landing' : 'shell'}>
       <a className="skip" href="#contenu">
         Aller au contenu
       </a>
-      <ScrollToTop />
-      <Header />
+      {phone ? <PhoneBar canGoBack={stack.index > 0} /> : <Header />}
       <main id="contenu" className="main">
-        <Suspense fallback={<Loader />}>
-          <Outlet />
-        </Suspense>
+        {screens.map((s) => (
+          <Screen key={`${s.id} ${s.version} ${reloads[s.id] || 0}`} id={s.id} routes={routes} location={s.location} active={s.id === current} back={s.back} onIdle={reload} />
+        ))}
       </main>
       <Footer />
-      {!landing && <TabBar />}
+      {!landing && <TabBar tab={tabOf(stack)} places={places} onPlus={() => setPlus(true)} />}
+      {plus && <PlusSheet onClose={() => setPlus(false)} />}
     </div>
   )
 }
