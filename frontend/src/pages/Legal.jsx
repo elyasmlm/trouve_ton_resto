@@ -1,0 +1,122 @@
+import { Link } from 'react-router-dom'
+import { LEGAL } from '../legal.js'
+
+const UPDATED = '31 décembre 2026'
+const Info = ({ name }) => LEGAL[name] || <span className="legal__todo">à compléter</span>
+
+function Page({ title, children }) {
+  return (
+    <article className="wrap fade-in legal" style={{ maxWidth: 720 }}>
+      <h1>{title}</h1>
+      <p className="detail__muted">Mise à jour le {UPDATED}</p>
+      {children}
+    </article>
+  )
+}
+
+export function MentionsLegales() {
+  return (
+    <Page title="Mentions légales">
+      <h2>Éditeur du site</h2>
+      <p>
+        <Info name="editor" />
+        <br />
+        <Info name="address" />
+        <br />
+        Contact : <Info name="contact" />
+      </p>
+      <h2>Hébergeur</h2>
+      <p>
+        <Info name="host" />
+      </p>
+      <h2>Données et crédits</h2>
+      <p>
+        Cartes et recherche d’adresses : © les contributeurs d’OpenStreetMap. Une partie des informations sur les restaurants provient d’Overture Maps. Les vérifications de SIRET
+        utilisent l’API Recherche d’entreprises de l’État.
+      </p>
+    </Page>
+  )
+}
+
+export function Confidentialite() {
+  return (
+    <Page title="Confidentialité">
+      <p>
+        Le responsable du traitement est <Info name="editor" /> (contact : <Info name="contact" />).
+      </p>
+
+      <h2>Ce que nous enregistrons, et pourquoi</h2>
+      <ul>
+        <li>
+          <b>Ton compte</b> (pseudo, adresse mail, mot de passe chiffré, préférences) : pour te connecter et personnaliser le site. Base : le service que tu demandes.
+        </li>
+        <li>
+          <b>Ce que tu publies</b> (avis, réponses, photos, listes, restos ajoutés, signalements) : pour faire fonctionner le site. Base : le service que tu demandes.
+        </li>
+        <li>
+          <b>Pour les restaurateurs</b> (SIRET, raison sociale, adresse mail ou numéro qui reçoit un code) : pour vérifier qu’un resto est bien le tien. Base : notre intérêt à
+          empêcher l’usurpation.
+        </li>
+        <li>
+          <b>Adresse IP</b> : gardée en mémoire un court moment pour bloquer les abus. Base : la sécurité du site.
+        </li>
+        <li>
+          <b>Fréquentation des fiches</b> : des totaux par jour, sans rien sur les visiteurs.
+        </li>
+      </ul>
+      <p>Ta position n’est demandée que si tu cherches autour de toi. Elle est arrondie à environ 100 m, sert à la recherche et n’est pas enregistrée dans ton compte.</p>
+
+      <h2>Qui voit quoi</h2>
+      <p>
+        Ton pseudo, tes avis, tes photos, tes badges affichés et tes listes publiques sont visibles de tous. Ton adresse mail n’est pas publique. Les administrateurs du site
+        voient ce qui sert à la modération et aux vérifications. Rien n’est vendu, et il n’y a pas de publicité.
+      </p>
+
+      <h2>Services extérieurs</h2>
+      <ul>
+        <li>OpenStreetMap : ton navigateur y charge les fonds de carte (ton adresse IP lui est donc transmise), et notre serveur y cherche les adresses.</li>
+        <li>API Recherche d’entreprises : reçoit le SIRET à vérifier.</li>
+        <li>Prestataires d’envoi de mails et de SMS : reçoivent l’adresse ou le numéro qui doit recevoir un code.</li>
+        <li>Google Maps : seulement si tu cliques sur « Itinéraire ».</li>
+      </ul>
+
+      <h2>Stockage sur ton appareil</h2>
+      <p>
+        Pas de cookies publicitaires ni de mesure d’audience. Le stockage du navigateur garde seulement ta session, ton choix de continuer en invité et le fait que tu as activé la
+        position.
+      </p>
+
+      <h2>Durées</h2>
+      <p>
+        Ton compte et ce que tu publies sont gardés tant que ton compte existe. Les codes de réinitialisation sont effacés après un jour, les codes de vérification des
+        restaurateurs après 30 jours.
+      </p>
+
+      <h2>Tes droits</h2>
+      <p>
+        Dans <Link to="/compte/supprimer">Mes données</Link>, tu peux télécharger tes données ou supprimer ton compte. Pour toute autre demande (correction, opposition,
+        limitation), écris à <Info name="contact" />. Tu peux aussi saisir la CNIL sur cnil.fr.
+      </p>
+    </Page>
+  )
+}
+
+export function Conditions() {
+  return (
+    <Page title="Conditions d’utilisation">
+      <h2>Le service</h2>
+      <p>Trouve Ton Resto aide à trouver un restaurant et à partager son avis. Les informations des fiches peuvent être incomplètes ou dépassées : vérifie avant de te déplacer.</p>
+      <h2>Ton compte</h2>
+      <p>Garde ton mot de passe pour toi. Tu peux supprimer ton compte à tout moment.</p>
+      <h2>Ce que tu publies</h2>
+      <ul>
+        <li>Des avis sincères, sur des restaurants que tu as essayés.</li>
+        <li>Pas d’insultes, de propos illégaux, de publicité ni d’informations privées sur quelqu’un.</li>
+        <li>Seulement des photos que tu as le droit de partager. Tu nous autorises à les afficher sur le site tant qu’elles y sont.</li>
+      </ul>
+      <p>Un contenu signalé peut être retiré par un administrateur.</p>
+      <h2>Restaurateurs</h2>
+      <p>Ne rattache à ton compte que des restaurants que tu exploites ou représentes. Une fausse demande peut entraîner la fermeture du compte.</p>
+    </Page>
+  )
+}

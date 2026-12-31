@@ -837,3 +837,9 @@ p.checks.is-ok { background: #e6f5ec; color: #1f6b3d; }
 .chart table { width: 100%; border-collapse: collapse; margin-top: 8px; }
 .chart td, .chart th { text-align: right; padding: 3px 6px; border-bottom: 1px solid var(--line); }
 .chart td:first-child, .chart th:first-child { text-align: left; }
+
+/* ---------- Pages légales ---------- */
+.footer__legal { font-size: 0.85rem; margin-top: 8px; }
+.legal h2 { font-size: 1.2rem; margin: 26px 0 8px; }
+.legal p, .legal ul { margin-bottom: 10px; }
+.legal__todo { background: var(--yellow-soft); border-radius: 6px; padding: 0 6px; }

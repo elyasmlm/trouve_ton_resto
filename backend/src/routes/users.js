@@ -6,6 +6,8 @@ const { requireAuth, httpError } = require('../middleware/auth');
 const { signToken, needsRenewal } = require('../services/tokens');
 const { syncProgress } = require('../services/progress');
 const { MAX_SHOWCASE } = require('../services/badges');
+const { createLimiter, tooMany } = require('../middleware/rateLimit');
+const { exportData, deleteAccount } = require('../services/account');
 
 const router = express.Router();
 
@@ -13,6 +15,33 @@ const router = express.Router();
 router.get('/me', requireAuth, (req, res) => {
   const renewed = req.tokenPayload && needsRenewal(req.tokenPayload) ? { token: signToken(req.user) } : {};
   res.json({ user: req.user, ...renewed });
+});
+
+// Toutes ses données, dans un fichier lisible (droit d'accès et de portabilité)
+router.get('/me/export', requireAuth, async (req, res, next) => {
+  try {
+    res.json(await exportData(req.user));
+  } catch (err) {
+    next(err);
+  }
+});
+
+// Suppression définitive, confirmée par le mot de passe. 403 et non 401 : une faute de frappe ne doit pas déconnecter.
+const deleteAttempts = createLimiter({ max: 5, windowMs: 15 * 60 * 1000 });
+
+router.delete('/me', requireAuth, async (req, res, next) => {
+  try {
+    if (req.user.role === 'admin') throw httpError(409, 'An admin account cannot be deleted from the app');
+    const wait = deleteAttempts.take(String(req.user._id));
+    if (wait) throw tooMany(res, wait);
+    const { password } = req.body || {};
+    const user = await User.findById(req.user._id).select('+password');
+    if (typeof password !== 'string' || !(await user.checkPassword(password))) throw httpError(403, 'Wrong password');
+    await deleteAccount(req.user);
+    res.status(204).end();
+  } catch (err) {
+    next(err);
+  }
 });
 
 // XP, grade et badges, recalculés à la demande

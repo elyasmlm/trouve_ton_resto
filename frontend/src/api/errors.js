@@ -28,6 +28,8 @@ const KNOWN = [
   [/choose up to 3 different badges/i, 'Choisis trois badges au maximum.'],
   [/not unlocked this badge/i, 'Tu n’as pas encore débloqué ce badge.'],
   [/only the resto owner can see/i, 'Ces statistiques sont réservées au restaurateur de cette fiche.'],
+  [/^wrong password/i, 'Ce mot de passe n’est pas le bon.'],
+  [/admin account cannot be deleted/i, 'Un compte admin ne peut pas être supprimé depuis l’application.'],
   [/too many attempts/i, 'Trop d’essais, réessaie dans quelques minutes.'],
   [/invalid or expired code/i, 'Code incorrect ou expiré.'],
   [/sending by e-mail is not configured/i, 'L’envoi d’e-mails n’est pas disponible pour le moment.'],
