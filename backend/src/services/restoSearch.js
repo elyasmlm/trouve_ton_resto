@@ -18,7 +18,7 @@ const SORTS = ['for_you', 'distance', 'rating', 'recent', 'name', 'price_asc', '
 
 const escapeRegex = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const list = (v) =>
-  v === undefined || v === '' ? [] : [].concat(v).join(',').split(',').map((s) => s.trim()).filter(Boolean);
+  v === undefined || v === '' ? [] : [].concat(v).join(',').split(',').map((s) => s.trim()).filter(Boolean).slice(0, 50);
 const bool = (v) => (v === 'true' || v === '1' ? true : v === 'false' || v === '0' ? false : undefined);
 
 function num(v, name, min, max) {
@@ -163,7 +163,7 @@ async function readFilters(query) {
 const PAGE_DETAILS = [
   { $lookup: { from: 'open_hours', localField: '_id', foreignField: 'resto', as: '_hours' } },
   { $addFields: { _hours: { $first: '$_hours' } } },
-  { $project: { search_words: 0, open_index: 0, sponsored: 0, sponsored_until: 0 } },
+  { $project: { search_words: 0, search_norm: 0, open_index: 0, siret: 0, added_by: 0, __v: 0, sponsored: 0, sponsored_until: 0 } },
 ];
 function present({ _hours, price_level: _level, for_you_score: _score, ...resto }, openAt) {
   resto.is_open = isOpenAt(_hours, openAt || new Date());

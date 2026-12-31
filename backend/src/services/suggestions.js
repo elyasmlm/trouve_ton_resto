@@ -3,6 +3,7 @@ const OpenHours = require('../models/OpenHours');
 const Resto = require('../models/Resto');
 const Suggestion = require('../models/Suggestion');
 const User = require('../models/User');
+const { checkSizes } = require('../utils/restoLimits');
 const { httpError } = require('../middleware/auth');
 const { notify } = require('./notifications');
 
@@ -35,6 +36,7 @@ function apply(resto, field, value) {
 /** Compare ce qui est proposé à la fiche actuelle et ne garde que les vraies différences, une fois vérifiées. */
 async function readChanges(resto, input) {
   if (!input || typeof input !== 'object' || Array.isArray(input)) throw httpError(400, 'changes must be an object');
+  checkSizes(input);
   const draft = await Resto.findById(resto._id);
   const changes = {};
   for (const field of FIELDS) {

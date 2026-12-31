@@ -2,6 +2,7 @@ const crypto = require('crypto');
 const Challenge = require('../models/Challenge');
 const Place = require('../models/Place');
 const { httpError } = require('../middleware/auth');
+const { isMail } = require('../utils/account');
 const { sendMessage } = require('./messaging');
 const { similarNames } = require('./sirene');
 
@@ -9,7 +10,6 @@ const CODE_TTL_MS = 15 * 60 * 1000;
 const MAX_ATTEMPTS = 5;
 const MAX_SENDS_PER_HOUR = 3; // par demande (ou litige), par destinataire, et par compte pour un même resto
 const MAX_CLAIM_SENDS_PER_ACCOUNT = 10; // par compte, tous restos confondus (une chaîne en rattache plusieurs)
-const MAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 const hash = (code) => crypto.createHash('sha256').update(`${code}:${process.env.JWT_SECRET}`).digest('hex');
 
@@ -24,7 +24,7 @@ function normalizePhone(value) {
 function normalizeTarget(channel, value) {
   if (channel === 'email') {
     const mail = String(value || '').trim().toLowerCase();
-    return MAIL_RE.test(mail) && mail.length <= 120 ? mail : null;
+    return mail.length <= 120 && isMail(mail) ? mail : null;
   }
   return normalizePhone(value);
 }
@@ -113,12 +113,11 @@ async function confirmChallenge(challenge, code, userId) {
   if (challenge.expires_at < new Date()) throw httpError(410, 'This code has expired, request a new one');
   if (challenge.attempts >= MAX_ATTEMPTS) throw httpError(429, 'Too many wrong codes, request a new one');
   const given = String(code || '').replace(/\s/g, '');
-  const expected = (await Challenge.findById(challenge._id).select('+code_hash')).code_hash;
-  const ok = /^\d{6}$/.test(given) && crypto.timingSafeEqual(Buffer.from(hash(given)), Buffer.from(expected));
-  if (!ok) {
-    await Challenge.updateOne({ _id: challenge._id }, { $inc: { attempts: 1 } });
-    throw httpError(400, 'Wrong code');
-  }
+  // l'essai est compté avant la comparaison : des envois simultanés ne donnent pas d'essais en plus
+  const tried = await Challenge.findOneAndUpdate({ _id: challenge._id, status: 'pending', attempts: { $lt: MAX_ATTEMPTS } }, { $inc: { attempts: 1 } }).select('+code_hash');
+  if (!tried) throw httpError(429, 'Too many wrong codes, request a new one');
+  const ok = /^\d{6}$/.test(given) && crypto.timingSafeEqual(Buffer.from(hash(given)), Buffer.from(tried.code_hash));
+  if (!ok) throw httpError(400, 'Wrong code');
   Object.assign(challenge, { status: 'verified', verified_by: userId, verified_at: new Date() });
   await challenge.save();
   return challenge;

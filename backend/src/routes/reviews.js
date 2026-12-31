@@ -54,11 +54,13 @@ const SORTS = {
 router.get('/', loadResto, async (req, res, next) => {
   try {
     const p = pageParams(req.query);
-    const sort = SORTS[req.query.sort || 'recent'];
+    const key = req.query.sort || 'recent';
+    const sort = Object.hasOwn(SORTS, key) && SORTS[key];
     if (!sort) throw httpError(400, `sort must be one of ${Object.keys(SORTS).join(', ')}`);
     const filter = { resto: req.resto._id };
+    // le compte qui a répondu n'est pas dit : il révélerait à qui appartient le resto
     const [items, total] = await Promise.all([
-      Review.find(filter).sort({ ...sort, _id: 1 }).skip(p.skip).limit(p.limit).populate('user', 'username showcase role profile.style').lean(),
+      Review.find(filter).select('-reply.user').sort({ ...sort, _id: 1 }).skip(p.skip).limit(p.limit).populate('user', 'username showcase role profile.style').lean(),
       Review.countDocuments(filter),
     ]);
     // les avis que la personne connectée a déjà trouvés utiles

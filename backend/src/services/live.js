@@ -39,6 +39,11 @@ function kick(groupId, userId) {
   }
 }
 
+/** Session fermée partout : les connexions déjà ouvertes tombent aussi. Le navigateur se reconnecte seul si sa session est encore bonne. */
+function disconnect(userId) {
+  for (const [key, room] of [...rooms]) for (const c of [...room]) if (c.user === String(userId)) drop(key, c);
+}
+
 const isWatching = (groupId, userId) => [...(rooms.get(String(groupId)) || [])].some((c) => c.user === String(userId));
 
-module.exports = { join, send, kick, isWatching };
+module.exports = { join, send, kick, disconnect, isWatching };

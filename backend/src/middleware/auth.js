@@ -8,7 +8,7 @@ function httpError(status, message) {
 
 // Vérifie la signature, la date et la « version » du jeton (augmentée par « se déconnecter partout »)
 async function authenticate(token) {
-  const payload = jwt.verify(token, process.env.JWT_SECRET);
+  const payload = jwt.verify(token, process.env.JWT_SECRET, { algorithms: ['HS256'] });
   const user = await User.findById(payload.sub);
   if (!user || (payload.v || 0) !== (user.token_version || 0)) return null;
   return { user, payload };

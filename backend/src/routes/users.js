@@ -16,6 +16,9 @@ const { setProfileImage } = require('../services/profile');
 const { createLimiter, tooMany } = require('../middleware/rateLimit');
 const { exportData, deleteAccount } = require('../services/account');
 
+const { disconnect } = require('../services/live');
+const { isMail, readUsername } = require('../utils/account');
+
 const router = express.Router();
 
 // Profil. Si le jeton a plus de 7 jours, on en renvoie un neuf : la session se prolonge à chaque ouverture de l'appli.
@@ -56,13 +59,13 @@ router.put('/me/password', requireAuth, async (req, res, next) => {
     user.password = fresh;
     user.token_version = (user.token_version || 0) + 1;
     await user.save({ validateModifiedOnly: true });
+    disconnect(user._id);
     res.json({ ...openSession(req, res, user), user });
   } catch (err) {
     next(err);
   }
 });
 
-const MAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 // POST { mail?, password? } : envoie un code à l'adresse du compte, ou à une nouvelle adresse (le mot de passe est alors exigé).
 // L'adresse du compte ne change qu'une fois le code confirmé.
@@ -71,7 +74,7 @@ router.post('/me/mail/code', requireAuth, async (req, res, next) => {
     let mail = req.user.mail;
     if (req.body?.mail !== undefined) {
       mail = typeof req.body.mail === 'string' ? req.body.mail.trim().toLowerCase() : '';
-      if (!MAIL_RE.test(mail) || mail.length > 254) throw httpError(400, 'mail is invalid');
+      if (!isMail(mail)) throw httpError(400, 'mail is invalid');
       await checkPassword(req, res);
       if (mail !== req.user.mail && (await User.exists({ mail }))) throw httpError(409, 'mail already used');
     }
@@ -145,9 +148,7 @@ router.put('/me/showcase', requireAuth, async (req, res, next) => {
 // PATCH { username } : le nom du profil est libre (un groupe peut mettre son nom plutôt que celui d'un resto)
 router.patch('/me', requireAuth, async (req, res, next) => {
   try {
-    const username = typeof req.body?.username === 'string' ? req.body.username.trim() : '';
-    if (username.length < 3 || username.length > 30) throw httpError(400, 'username must be 3 to 30 characters');
-    req.user.username = username;
+    req.user.username = readUsername(req.body?.username, req.user);
     await req.user.save();
     res.json({ user: req.user });
   } catch (err) {

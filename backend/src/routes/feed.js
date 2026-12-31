@@ -3,7 +3,7 @@ const Cuisine = require('../models/Cuisine');
 const Resto = require('../models/Resto');
 const Signal = require('../models/Signal');
 const { requireAuth, httpError } = require('../middleware/auth');
-const { createLimiter, perIp } = require('../middleware/rateLimit');
+const { createLimiter, perIp, visitorOf } = require('../middleware/rateLimit');
 const { feedPage } = require('../services/feed');
 const { restoCards } = require('../services/members');
 const { forget, learns, setHidden, toId, trackSearch, trackSeen } = require('../services/signals');
@@ -14,7 +14,7 @@ const wrap = (handler) => (req, res, next) => handler(req, res, next).catch(next
 
 // Le fil : mêmes filtres que la recherche, plus `trending=1`. `feed` (rendu par la première page) garde le même ordre pour la suite.
 router.get('/', wrap(async (req, res) => {
-  res.json(await feedPage(req.query, req.user, req.ip));
+  res.json(await feedPage(req.query, req.user, visitorOf(req)));
 }));
 
 const signalsPerIp = perIp(createLimiter({ max: 300, windowMs: 60 * 60 * 1000 }));
@@ -34,7 +34,7 @@ router.post('/seen', signalsPerIp, wrap(async (req, res) => {
 // POST { q, cuisines, tags } : une recherche dont la personne a regardé les résultats
 router.post('/search', signalsPerIp, wrap(async (req, res) => {
   const texts = (v) => (Array.isArray(v) ? v : []).filter((x) => typeof x === 'string').slice(0, 5);
-  await trackSearch(req.user, req.ip, { q: typeof req.body?.q === 'string' ? req.body.q.slice(0, 100) : '', cuisines: texts(req.body?.cuisines), tags: texts(req.body?.tags) });
+  await trackSearch(req.user, visitorOf(req), { q: typeof req.body?.q === 'string' ? req.body.q.slice(0, 100) : '', cuisines: texts(req.body?.cuisines), tags: texts(req.body?.tags) });
   res.status(204).end();
 }));
 
@@ -42,7 +42,7 @@ router.post('/search', signalsPerIp, wrap(async (req, res) => {
 const HIDEABLE = { restos: 'resto', cuisines: 'cuisine', tags: 'tag' };
 
 async function readChoice(req) {
-  const what = HIDEABLE[req.params.what];
+  const what = Object.hasOwn(HIDEABLE, req.params.what) && HIDEABLE[req.params.what];
   if (!what) throw httpError(404, 'Not found');
   if (what === 'tag') {
     const tag = req.params.ref.trim().toLowerCase();

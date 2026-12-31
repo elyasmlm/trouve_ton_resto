@@ -17,7 +17,7 @@ const ratingRoutes = require('./ratings');
 const communityRoutes = require('./restoCommunity');
 const { deleteRestoCommunity, owns, restoCommunity } = require('../services/community');
 const { isOpenAt } = require('../utils/openHours');
-const { createLimiter } = require('../middleware/rateLimit');
+const { createLimiter, visitorOf } = require('../middleware/rateLimit');
 const { recordEvent, restoStats } = require('../services/stats');
 const { restoAdvice } = require('../services/advice');
 const { trackContact, trackOpen } = require('../services/signals');
@@ -27,6 +27,8 @@ const AdView = require('../models/AdView');
 const { searchAd } = require('../services/ads');
 const Visit = require('../models/Visit');
 const { propose } = require('../services/suggestions');
+
+const { checkSizes } = require('../utils/restoLimits');
 
 const router = express.Router();
 
@@ -53,6 +55,7 @@ function checkDiet(resto) {
 const touchesContent = (body) => EDITABLE.some((key) => body[key] !== undefined) || body.location !== undefined || body.geo !== undefined;
 
 function applyBody(resto, body, isAdmin) {
+  checkSizes(body);
   for (const key of isAdmin ? [...EDITABLE, ...ADMIN_ONLY] : EDITABLE) {
     // une chaîne vide retire la valeur (vider le site web, le budget ou la description depuis « Modifier la fiche »)
     if (body[key] !== undefined) resto.set(key, body[key] === '' ? undefined : body[key]);
@@ -86,7 +89,7 @@ router.use('/:id/ratings', ratingRoutes);
 router.get('/', async (req, res, next) => {
   try {
     const result = await searchRestos(req.query, req.user);
-    const ad = await searchAd(req.query, result, { user: req.user, ip: req.ip });
+    const ad = await searchAd(req.query, result, { user: req.user, ip: visitorOf(req) });
     res.json({ ...result, ...(ad && { ad }) }); // à part des résultats, jamais dedans
   } catch (err) {
     next(err);
@@ -98,12 +101,13 @@ router.get('/:id', loadResto, async (req, res, next) => {
     const seesRejected = req.user && (req.user.role === 'admin' || (req.resto.added_by && req.resto.added_by.equals(req.user._id)) || owns(req.user, req.resto._id));
     if (req.resto.status === 'rejected' && !seesRejected) throw httpError(404, 'Resto not found');
     const [resto, hours, ratings, owner, community] = await Promise.all([
-      Resto.findById(req.resto._id).populate('cuisines').lean(),
+      Resto.findById(req.resto._id).select('-siret -search_norm -__v').populate('cuisines', 'cuisine_name').lean(),
       OpenHours.findOne({ resto: req.resto._id }).lean(),
       Rating.find({ resto: req.resto._id }).lean(),
       User.exists({ restos: req.resto._id }),
       restoCommunity(req.resto._id, req.user),
     ]);
+    if (!req.user || (req.user.role !== 'admin' && !req.resto.added_by?.equals(req.user._id))) delete resto.added_by; // qui a ajouté la fiche ne regarde que cette personne
     // has_owner : un compte est rattaché à la fiche (sans dire lequel) ; il permet de proposer « contester ce rattachement »
     res.json({ resto: { ...resto, open_hours: hours || null, ratings, is_open: isOpenAt(hours), has_owner: Boolean(owner), community } });
   } catch (err) {
@@ -121,13 +125,13 @@ const eventsByIp = createLimiter({ max: 200, windowMs: 60 * 60 * 1000 });
 
 router.post('/:id/events', loadResto, async (req, res, next) => {
   try {
-    const event = EVENT_NAMES[req.body?.type];
+    const event = Object.hasOwn(EVENT_NAMES, req.body?.type ?? '') && EVENT_NAMES[req.body.type];
     if (!event) throw httpError(400, 'unknown event type');
     const own = (req.user?.restos || []).some((id) => id.equals(req.resto._id)); // le restaurateur ne compte pas chez lui
-    if (!own && !eventsByIp.take(req.ip)) {
+    if (!own && !eventsByIp.take(visitorOf(req))) {
       const once = (who) => !sameVisit.take(`${who} ${req.resto._id} ${event}`);
       await Promise.all([
-        once(req.ip) && recordEvent(req.resto._id, event),
+        once(visitorOf(req)) && recordEvent(req.resto._id, event),
         // pour le fil de la personne : compté à part, plusieurs membres peuvent partager une même adresse IP
         req.user && once(req.user._id) && (event === 'views' ? trackOpen : trackContact)(req.user, req.resto._id),
       ]);
@@ -212,6 +216,7 @@ router.post('/:id/suggestions', requireAuth, requireVerifiedMail, loadResto, asy
 router.put('/:id/open-hours', requireAuth, loadResto, requireEditor, async (req, res, next) => {
   try {
     const { timezone, weekly, exceptions, temporaryClosures } = req.body || {};
+    checkSizes({ weekly });
     const hours = (await OpenHours.findOne({ resto: req.resto._id })) || new OpenHours({ resto: req.resto._id });
     hours.set({ timezone, weekly, exceptions, temporaryClosures });
     await hours.save();

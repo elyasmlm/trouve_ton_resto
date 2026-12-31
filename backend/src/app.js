@@ -28,6 +28,7 @@ const communityRoutes = require('./routes/community');
 const adRoutes = require('./routes/ads');
 const campaignRoutes = require('./routes/campaigns');
 const trackProgress = require('./middleware/trackProgress');
+const oneAtATime = require('./middleware/oneAtATime');
 const refreshTastes = require('./middleware/refreshTastes');
 const { createLimiter, perIp } = require('./middleware/rateLimit');
 const { notFound, errorHandler } = require('./middleware/errorHandler');
@@ -41,6 +42,11 @@ if (process.env.TRUST_PROXY) app.set('trust proxy', Number(process.env.TRUST_PRO
 app.use(helmet({ crossOriginResourcePolicy: { policy: 'same-site' } }));
 app.use(cors({ origin: process.env.CORS_ORIGIN || 'http://localhost:5173', credentials: true }));
 app.use('/api', perIp(createLimiter({ max: 600, windowMs: 60 * 1000 }))); // garde-fou général, très au-dessus d'un usage normal
+// réponses personnelles : aucun cache intermédiaire (hébergeur, proxy) ne doit les resservir à quelqu'un d'autre
+app.use('/api', (req, res, next) => {
+  res.set('Cache-Control', 'private, no-cache');
+  next();
+});
 app.use(express.json({ limit: '200kb' }));
 app.use(cookieParser());
 app.use(attachUser);
@@ -51,6 +57,7 @@ app.use(
   (req, res, next) => express.static(uploadDir(), { index: false, dotfiles: 'deny', maxAge: '30d', immutable: true, setHeaders: (r) => r.set('X-Content-Type-Options', 'nosniff') })(req, res, next)
 );
 
+app.use(['/api/restos', '/api/lists', '/api/journal', '/api/groups', '/api/reports', '/api/claims', '/api/disputes', '/api/campaigns', '/api/members'], oneAtATime);
 app.use(['/api/restos', '/api/lists', '/api/admin', '/api/suggestions', '/api/journal'], trackProgress);
 app.use(['/api/restos', '/api/lists', '/api/journal', '/api/groups', '/api/members', '/api/users', '/api/feed/search'], refreshTastes);
 
