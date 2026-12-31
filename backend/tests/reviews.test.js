@@ -170,3 +170,54 @@ describe('ratings from external sources', () => {
     expect(await Rating.countDocuments({ resto: resto._id, source: 'google' })).toBe(1);
   });
 });
+
+describe('criteria and helpful votes', () => {
+  let place;
+  const url = () => `/api/restos/${place.id}/reviews`;
+  const post = (who, body) => request(app).post(url()).set(as(tokens[who])).send(body);
+  const list = async (qs = '', who) => (await request(app).get(`${url()}${qs}`).set(who ? as(tokens[who]) : {})).body.items;
+
+  beforeEach(async () => {
+    place = await Resto.create({ name: 'Critères', location: address });
+  });
+
+  it('averages each criterion over the people who rated it', async () => {
+    await post('alice', { rating: 4, scores: { food: 5, service: 3, inconnu: 1 } });
+    const { body } = await post('bob', { rating: 3, scores: { food: 4 } });
+    expect((await Resto.findById(place._id)).criteria).toEqual({ food: { average: 4.5, count: 2 }, service: { average: 3, count: 1 } });
+    await request(app).patch(`${url()}/${body.review._id}`).set(as(tokens.bob)).send({ scores: { price: 2, food: null } });
+    expect((await Resto.findById(place._id)).criteria).toEqual({ food: { average: 5, count: 1 }, service: { average: 3, count: 1 }, price: { average: 2, count: 1 } });
+  });
+
+  it('refuses impossible scores, and removes the averages with the last review', async () => {
+    for (const scores of [{ food: 6 }, { food: 4.3 }, { food: 'top' }, 'top', [5]]) expect((await post('alice', { rating: 4, scores })).status).toBe(400);
+    const { body } = await post('alice', { rating: 4, scores: { food: 5 } });
+    await request(app).delete(`${url()}/${body.review._id}`).set(as(tokens.alice));
+    expect((await Resto.findById(place._id)).criteria).toBeUndefined();
+  });
+
+  it('counts one helpful vote per person, never on your own review', async () => {
+    const { body } = await post('alice', { rating: 4 });
+    const vote = (who, method = 'put') => request(app)[method](`${url()}/${body.review._id}/helpful`).set(as(tokens[who]));
+    expect((await vote('alice')).status).toBe(403);
+    await Promise.all([vote('bob'), vote('bob')]);
+    expect((await vote('bob')).body).toEqual({ helpful: 1, voted: true });
+    expect((await list('', 'bob'))[0]).toMatchObject({ helpful: 1, voted: true });
+    const [seen] = await list();
+    expect(seen.voted).toBeUndefined();
+    expect(seen).not.toHaveProperty('helpful_by');
+    await vote('bob', 'delete');
+    expect((await vote('bob', 'delete')).body).toEqual({ helpful: 0, voted: false });
+  });
+
+  it('sorts reviews', async () => {
+    await post('alice', { rating: 2 });
+    const { body } = await post('bob', { rating: 5 });
+    await request(app).put(`${url()}/${(await list('?sort=worst'))[0]._id}/helpful`).set(as(tokens.bob));
+    expect((await list('?sort=best')).map((r) => r.rating)).toEqual([5, 2]);
+    expect((await list('?sort=worst')).map((r) => r.rating)).toEqual([2, 5]);
+    expect((await list('?sort=helpful')).map((r) => r.rating)).toEqual([2, 5]);
+    expect((await list())[0]._id).toBe(body.review._id);
+    expect((await request(app).get(`${url()}?sort=nimporte`)).status).toBe(400);
+  });
+});

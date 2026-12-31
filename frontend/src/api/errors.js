@@ -31,6 +31,7 @@ const KNOWN = [
   [/only the resto owner can see/i, 'Ces statistiques sont réservées au restaurateur de cette fiche.'],
   [/confirm your mail address first/i, 'Confirme d’abord ton adresse mail : Mon compte, puis « Connexion et sécurité ».'],
   [/already confirmed/i, 'Cette adresse est déjà confirmée.'],
+  [/sort must be one of/i, 'Ce tri n’existe pas.'],
   [/^wrong password/i, 'Ce mot de passe n’est pas le bon.'],
   [/admin account cannot be deleted/i, 'Un compte admin ne peut pas être supprimé depuis l’application.'],
   [/too many attempts/i, 'Trop d’essais, réessaie dans quelques minutes.'],

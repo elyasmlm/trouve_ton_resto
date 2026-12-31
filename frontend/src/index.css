@@ -850,3 +850,21 @@ p.checks.is-ok { background: #e6f5ec; color: #1f6b3d; }
 .searchmap .hints > * { background: var(--page); border-radius: 10px; padding: 4px 10px; box-shadow: var(--shadow-sm); pointer-events: auto; }
 .cluster { display: grid; place-items: center; width: 100%; height: 100%; border-radius: 50%; background: var(--yellow); border: 2px solid var(--brown-deep); color: var(--brown-deep); font: 700 0.82rem var(--font); box-shadow: var(--shadow); }
 .source-note { margin: 12px 0; }
+
+/* ---------- Avis par critère ---------- */
+.criteria { display: grid; gap: 8px; margin: 0 0 16px; max-width: 460px; }
+.criteria > div { display: grid; grid-template-columns: minmax(0, 11.5em) 1fr; gap: 10px; align-items: center; }
+.criteria dt { font-size: 0.9rem; }
+.criteria dd { margin: 0; display: flex; align-items: center; gap: 8px; }
+.criteria__bar { flex: 1; height: 8px; border-radius: 4px; background: var(--taupe-soft); overflow: hidden; }
+.criteria__bar i { display: block; height: 100%; border-radius: 0 4px 4px 0; background: var(--gold); }
+.criteria small { color: var(--ink-soft); }
+.scores { border: 0; padding: 0; margin: 0; display: grid; gap: 6px; min-width: 0; }
+.scores legend { font-size: 0.85rem; color: var(--ink-soft); padding: 0; margin-bottom: 6px; }
+.scores > div { display: flex; align-items: center; justify-content: space-between; gap: 10px; max-width: 420px; }
+.starinput--small .starinput__stars { font-size: 1.65rem; }
+.starinput--small .starinput__hit { width: 20%; }
+.review__scores { display: flex; flex-wrap: wrap; gap: 2px 14px; font-size: 0.85rem; color: var(--ink-soft); }
+.review__scores b { color: var(--ink); }
+.review__useful { font-size: 0.82rem; }
+.reviews__sort { max-width: 260px; margin: 12px 0; }

@@ -8,6 +8,7 @@ const loadResto = require('../middleware/loadResto');
 const { requireAuth, requireVerifiedMail, httpError } = require('../middleware/auth');
 const { recomputeInsideRating } = require('../services/ratings');
 const { pageParams, pageResult } = require('../utils/pagination');
+const { CRITERIA } = require('../utils/criteria');
 
 const router = express.Router({ mergeParams: true });
 
@@ -35,14 +36,33 @@ function requireResponder(req, res, next) {
   next();
 }
 
+// Notes par critère envoyées : seulement les critères connus ; une valeur vide retire la note
+function readScores(input) {
+  if (input === undefined || input === null) return {};
+  if (typeof input !== 'object' || Array.isArray(input)) throw httpError(400, 'scores must be an object');
+  return Object.fromEntries(CRITERIA.filter((c) => input[c]).map((c) => [c, input[c]]));
+}
+
+const SORTS = {
+  recent: { date: -1 },
+  helpful: { helpful: -1, date: -1 },
+  best: { rating: -1, date: -1 },
+  worst: { rating: 1, date: -1 },
+};
+
 router.get('/', loadResto, async (req, res, next) => {
   try {
     const p = pageParams(req.query);
+    const sort = SORTS[req.query.sort || 'recent'];
+    if (!sort) throw httpError(400, `sort must be one of ${Object.keys(SORTS).join(', ')}`);
     const filter = { resto: req.resto._id };
     const [items, total] = await Promise.all([
-      Review.find(filter).sort({ date: -1, _id: 1 }).skip(p.skip).limit(p.limit).populate('user', 'username showcase').lean(),
+      Review.find(filter).sort({ ...sort, _id: 1 }).skip(p.skip).limit(p.limit).populate('user', 'username showcase').lean(),
       Review.countDocuments(filter),
     ]);
+    // les avis que la personne connectée a déjà trouvés utiles
+    const voted = req.user ? new Set((await Review.find({ _id: { $in: items.map((r) => r._id) }, helpful_by: req.user._id }).distinct('_id')).map(String)) : new Set();
+    for (const review of items) if (voted.has(String(review._id))) review.voted = true;
     for (const { user } of items) {
       if (!user) continue;
       if (user.showcase?.length) user.badges = publicBadges(user.showcase);
@@ -68,8 +88,8 @@ router.post('/', requireAuth, requireVerifiedMail, loadResto, async (req, res, n
     if ((req.user.restos || []).some((id) => id.equals(req.resto._id))) {
       throw httpError(403, 'You cannot review your own resto');
     }
-    const { rating, comment } = req.body || {};
-    const review = await Review.create({ resto: req.resto._id, user: req.user._id, rating, comment, date: new Date() });
+    const { rating, comment, scores } = req.body || {};
+    const review = await Review.create({ resto: req.resto._id, user: req.user._id, rating, comment, scores: readScores(scores), date: new Date() });
     await recomputeInsideRating(req.resto._id);
     const owners = await User.find({ restos: req.resto._id }).distinct('_id');
     const targets = [...owners, req.resto.added_by].filter((id) => id && !id.equals(req.user._id));
@@ -83,12 +103,33 @@ router.post('/', requireAuth, requireVerifiedMail, loadResto, async (req, res, n
 
 router.patch('/:reviewId', requireAuth, loadResto, loadReview, requireAuthorOrAdmin, async (req, res, next) => {
   try {
-    const { rating, comment } = req.body || {};
+    const { rating, comment, scores } = req.body || {};
+    if (scores !== undefined) req.review.scores = readScores(scores);
     if (rating !== undefined) req.review.rating = rating;
     if (comment !== undefined) req.review.comment = comment;
     await req.review.save();
     await recomputeInsideRating(req.resto._id);
     res.json({ review: req.review });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// « Utile » : un vote par personne, jamais sur son propre avis. Condition et écriture en une opération : pas de double compte.
+router.put('/:reviewId/helpful', requireAuth, loadResto, loadReview, async (req, res, next) => {
+  try {
+    if (req.review.user.equals(req.user._id)) throw httpError(403, 'You cannot vote for your own review');
+    await Review.updateOne({ _id: req.review._id, helpful_by: { $ne: req.user._id } }, { $push: { helpful_by: req.user._id }, $inc: { helpful: 1 } });
+    res.json({ helpful: (await Review.findById(req.review._id).lean()).helpful, voted: true });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.delete('/:reviewId/helpful', requireAuth, loadResto, loadReview, async (req, res, next) => {
+  try {
+    await Review.updateOne({ _id: req.review._id, helpful_by: req.user._id }, { $pull: { helpful_by: req.user._id }, $inc: { helpful: -1 } });
+    res.json({ helpful: (await Review.findById(req.review._id).lean()).helpful, voted: false });
   } catch (err) {
     next(err);
   }

@@ -47,6 +47,7 @@ async function deleteAccount(user) {
   await Promise.all([
     Review.deleteMany({ user: id }),
     Review.updateMany({ 'reply.user': id }, { $unset: { reply: '' } }),
+    Review.updateMany({ helpful_by: id }, { $pull: { helpful_by: id }, $inc: { helpful: -1 } }),
     Photo.deleteMany({ user: id }),
     List.deleteMany({ user: id }),
     List.updateMany({ collaborators: id }, { $pull: { collaborators: id } }),

@@ -51,6 +51,7 @@ async function restoStats(resto, now = new Date()) {
     rating: {
       average: average(reviews.map((r) => r.rating)),
       total: reviews.length,
+      criteria: resto.criteria || {},
       distribution: [5, 4, 3, 2, 1].map((stars) => ({ stars, count: reviews.filter((r) => Math.round(r.rating) === stars).length })),
     },
     months: months.map((m) => {

@@ -60,6 +60,19 @@ ensureCollection("reviews", {
   properties: {
     rating: { bsonType: NUM },
     comment: { bsonType: "string" },
+    // notes par critère, facultatives
+    scores: {
+      bsonType: "object",
+      properties: {
+        food: { bsonType: NUM },
+        service: { bsonType: NUM },
+        place: { bsonType: NUM },
+        price: { bsonType: NUM },
+        ingredients: { bsonType: NUM }
+      }
+    },
+    helpful: { bsonType: NUM },
+    helpful_by: { bsonType: "array", items: { bsonType: "objectId" } },
     resto: { bsonType: "objectId" },
     user: { bsonType: "objectId" },
     date: { bsonType: "date" },
