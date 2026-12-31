@@ -123,10 +123,10 @@ export default function Search() {
       <div className="sp__body">
         {map ? (
           <Suspense fallback={<Loader />}>
-            <SearchMap filters={filters} coords={coords} cuisineNames={cuisineNames} onStatus={onStatus} />
+            <SearchMap filters={filters} coords={coords} cuisineNames={cuisineNames} onStatus={onStatus} onLocate={geo.request} />
           </Suspense>
         ) : (
-          <SearchList filters={filters} coords={coords} cuisineNames={cuisineNames} filtered={count > 0 || !!filters.q} onStatus={onStatus} onClear={clearAll} />
+          <SearchList filters={filters} coords={coords} cuisineNames={cuisineNames} filtered={count > 0 || !!filters.q} onStatus={onStatus} onClear={clearAll} onLocate={geo.request} />
         )}
       </div>
 

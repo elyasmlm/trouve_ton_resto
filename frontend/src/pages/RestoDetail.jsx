@@ -9,6 +9,7 @@ import PlateArt from '../components/PlateArt.jsx'
 import RestoDescription from '../components/RestoDescription.jsx'
 import ReportButton from '../components/ReportButton.jsx'
 import ReviewsSection from '../components/ReviewsSection.jsx'
+import SourceNote from '../components/SourceNote.jsx'
 import { useLists } from '../lists/useLists.js'
 import { canEditResto, fmt, isVideo, mapsUrl, safeWebsite } from '../utils/resto.js'
 import NotFound from './NotFound.jsx'
@@ -105,7 +106,7 @@ export default function RestoDetail() {
             {cuisines.map((c) => (
               <span className="chip" key={c}>{c}</span>
             ))}
-            {!r.verified && <span className="chip chip--ghost">Non vérifié</span>}
+            {!r.verified && <span className="chip chip--ghost">{r.source ? 'À confirmer' : 'Non vérifié'}</span>}
             {r.price_range && <span className="price"><b>{r.price_range}</b></span>}
           </div>
         </div>
@@ -134,6 +135,8 @@ export default function RestoDetail() {
           ))}
         </div>
       )}
+
+      <SourceNote resto={r} />
 
       <div className="ratings">
         {noRating && <span className="rate rate--none">Pas encore noté</span>}

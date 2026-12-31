@@ -1,12 +1,17 @@
 const mongoose = require('mongoose');
 const Resto = require('../models/Resto');
 const Cuisine = require('../models/Cuisine');
+const OpenHours = require('../models/OpenHours');
 const Photo = require('../models/Photo');
-const { isOpenAt } = require('../utils/openHours');
+const { isOpenAt, openFilter } = require('../utils/openHours');
 const { httpError } = require('../middleware/auth');
 const { normalize } = require('./placeMapping');
+const { parseIntent, synonymsOf, closestWord } = require('./searchIntent');
+const vocabulary = require('./vocabulary');
 
-const OPEN_FILTER_CAP = 1000;
+const CLUSTER_ABOVE = 150; // carte : au-delà, les points proches sont regroupés
+const CLUSTER_PX = 64;
+const RATING_AVG = { $avg: ['$rating.google_rating', '$rating.tripadvisor_rating', '$rating.inside_rating'] };
 const SORTS = ['for_you', 'distance', 'rating', 'recent', 'name', 'price_asc', 'price_desc'];
 
 /**
@@ -14,7 +19,7 @@ const SORTS = ['for_you', 'distance', 'rating', 'recent', 'name', 'price_asc', '
  * et proximité si une position est fournie. Un resto sponsorisé n'est remonté que s'il correspond
  * à au moins un goût : les résultats sponsorisés restent pertinents.
  */
-function forYouScore(user, hasGeo) {
+function forYouScore(user, hasGeo, { text, cheap } = {}) {
   const prefs = (user && user.preferences) || {};
   const cuisines = [...(prefs.cuisines || [])];
   const prices = [...(prefs.price_ranges || [])];
@@ -33,6 +38,9 @@ function forYouScore(user, hasGeo) {
       { $cond: [{ $and: [{ $eq: ['$sponsored', true] }, { $gt: [match, 0] }] }, 1.5, 0] },
       { $cond: [{ $eq: ['$verified', true] }, 1, 0] },
       { $multiply: [{ $ifNull: ['$rating_avg', 0] }, 0.4] },
+      // le nom commence par ce qui est tapé : c'est très probablement le resto cherché
+      text ? { $cond: [{ $eq: [{ $indexOfCP: [{ $ifNull: ['$search_norm', ''] }, text] }, 0] }, 6, 0] } : 0,
+      cheap ? { $cond: [{ $in: [{ $ifNull: ['$price_range', ''] }, ['€', '€€']] }, 2, 0] } : 0,
       hasGeo ? { $multiply: [-0.12, { $min: [{ $divide: [{ $ifNull: ['$distance', 0] }, 1000] }, 25] }] } : 0,
     ],
   };
@@ -66,30 +74,64 @@ async function resolveCuisines(values) {
   return ids;
 }
 
+// Condition pour un mot : il commence un mot de la fiche, désigne une cuisine, ou a un synonyme connu (« pizzeria » / « pizza »)
+async function wordCondition(token) {
+  const synonyms = synonymsOf(token);
+  const cuisines = await vocabulary.cuisines();
+  const wanted = (synonyms?.cuisines || []).map(normalize);
+  const ids = cuisines.filter((c) => wanted.includes(c.norm) || (token.length >= 3 && c.norm.startsWith(token.replace(/s$/, '')))).map((c) => c.id);
+  const starts = [token, ...(token.length > 3 && token.endsWith('s') ? [token.slice(0, -1)] : []), ...(synonyms?.words || [])];
+  const known = ids.length > 0 || Boolean(synonyms);
+  return { known, condition: { $or: [...starts.map((w) => ({ search_words: new RegExp(`^${escapeRegex(w)}`) })), ...(ids.length ? [{ cuisines: { $in: ids } }] : [])] } };
+}
+
 /**
- * Paramètres : q, city, country, cuisine (noms ou ids, séparés par des virgules), price (1-4 ou €…),
- * meal, tags, vegan, halal, verified, sponsored, minRating (0-5),
- * lat + lng (+ radius en km) pour la proximité, open (now | date ISO), sort, page, limit.
+ * Traduit la saisie en conditions. Un mot que rien ne contient est corrigé s'il ressemble à un mot connu, sinon ignoré :
+ * mieux vaut montrer des restos proches de l'envie, en le disant, que rien du tout.
+ */
+async function readQuery(q) {
+  const intent = parseIntent(q);
+  const conditions = [];
+  const corrected = [];
+  const ignored = [];
+  for (const token of intent.tokens) {
+    let { known, condition } = await wordCondition(token);
+    if (!known && !(await Resto.exists(condition))) {
+      const better = closestWord(token, await vocabulary.words());
+      if (better) {
+        corrected.push({ from: token, to: better });
+        condition = (await wordCondition(better)).condition;
+      } else {
+        ignored.push(token);
+        condition = null;
+      }
+    }
+    if (condition) conditions.push(condition);
+  }
+  // rien de compris du tout : aucun résultat, plutôt que tout le catalogue
+  const nothing = intent.empty || (ignored.length > 0 && !conditions.length && !intent.labels.length);
+  return { intent, conditions, corrected, ignored, nothing, text: normalize(q) };
+}
+
+/**
+ * Paramètres : q (texte libre, voir searchIntent.js), city, country, cuisine (noms ou ids, séparés par des virgules),
+ * price (1-4 ou €…), meal, tags, vegan, halal, verified, sponsored, minRating (0-5),
+ * lat + lng (+ radius en km) pour la proximité, open (now | date ISO), sort, page, limit,
+ * bbox + view=map (+ zoom, pour regrouper les points proches).
  */
 async function searchRestos(query, user) {
   const filter = { status: { $ne: 'rejected' } }; // les fiches refusées par la modération n'apparaissent pas
 
-  // Texte libre : chaque mot tapé doit commencer un mot du nom, de la ville, du code postal ou d'un mot-clé
-  // (sans accents ni majuscules) ou désigner une cuisine (« italien » trouve les restos de cuisine italienne).
   const q = typeof query.q === 'string' ? query.q.trim().slice(0, 100) : '';
-  if (q) {
-    const tokens = normalize(q).split(' ').filter(Boolean).slice(0, 8);
-    if (!tokens.length) {
-      filter._id = { $in: [] }; // rien d'exploitable dans la saisie (ex. « .* ») : aucun résultat
-    } else {
-      const cuisines = (await Cuisine.find().select('cuisine_name').lean()).map((c) => ({ id: c._id, name: normalize(c.cuisine_name) }));
-      filter.$and = tokens.map((t) => {
-        const word = { search_norm: new RegExp(`(^| )${escapeRegex(t)}`) };
-        const ids = t.length >= 3 ? cuisines.filter((c) => c.name.startsWith(t)).map((c) => c.id) : [];
-        return ids.length ? { $or: [word, { cuisines: { $in: ids } }] } : word;
-      });
-    }
-  }
+  const read = q ? await readQuery(q) : null;
+  const intent = read?.intent || {};
+  const and = read ? [...read.conditions] : [];
+  if (read?.nothing) filter._id = { $in: [] };
+  if (intent.halal) filter.halal_certificate = true;
+  if (intent.vegan) filter.vegan = true;
+  // « pas cher » écarte les adresses chères sans cacher celles dont on ignore le prix (les moins chères passent devant)
+  if (intent.cheap) and.push({ price_range: { $nin: ['€€€', '€€€€'] } });
+  if (intent.prices) and.push({ price_range: { $in: intent.prices } });
   if (query.city) filter['location.city'] = new RegExp(`^${escapeRegex(String(query.city).trim())}$`, 'i');
   if (query.country) filter['location.country'] = String(query.country).trim().toUpperCase();
 
@@ -127,46 +169,48 @@ async function searchRestos(query, user) {
   if ((lat === undefined) !== (lng === undefined)) throw httpError(400, 'lat and lng must be given together');
   const hasGeo = lat !== undefined;
 
-  let openAt;
+  let openAt = intent.openAt;
   if (query.open !== undefined && query.open !== '') {
     openAt = query.open === 'now' ? new Date() : new Date(query.open);
     if (Number.isNaN(openAt.getTime())) throw httpError(400, 'open must be "now" or an ISO date');
   }
+  if (openAt) {
+    const timezones = await Resto.distinct('open_index.tz');
+    and.push(timezones.length ? openFilter(openAt, timezones) : { _id: { $in: [] } });
+  }
+  if (minRating !== undefined) and.push({ $expr: { $gte: [RATING_AVG, minRating] } });
+  if (and.length) filter.$and = and;
 
-  const sort = query.sort || (hasGeo ? 'distance' : 'recent');
+  let sort = query.sort || (hasGeo ? 'distance' : 'recent');
   if (!SORTS.includes(sort)) throw httpError(400, `sort must be one of ${SORTS.join(', ')}`);
   if (sort === 'distance' && !hasGeo) throw httpError(400, 'sort=distance requires lat and lng');
+  if (sort === 'for_you' && intent.near && hasGeo) sort = 'distance';
+  if (sort === 'for_you' && intent.best) sort = 'rating';
 
   const limit = Math.min(Math.max(parseInt(query.limit, 10) || (mapView ? 200 : 20), 1), mapView ? 200 : 50);
   const page = Math.max(parseInt(query.page, 10) || 1, 1);
 
-  const pipeline = [];
+  // Même condition sans $geoNear : pour compter et pour regrouper les points de la carte
+  const plain = { ...filter };
   if (hasGeo) {
-    pipeline.push({
-      $geoNear: {
-        near: { type: 'Point', coordinates: [lng, lat] },
-        distanceField: 'distance',
-        spherical: true,
-        query: filter,
-        ...(radius !== undefined && { maxDistance: radius * 1000 }),
-      },
-    });
-  } else {
-    pipeline.push({ $match: filter });
+    const zone = radius === undefined ? { geo: { $exists: true } } : { geo: { $geoWithin: { $centerSphere: [[lng, lat], radius / 6378.1] } } };
+    plain.$and = [...(filter.$and || []), zone];
   }
-  pipeline.push({
-    $addFields: {
-      rating_avg: { $avg: ['$rating.google_rating', '$rating.tripadvisor_rating', '$rating.inside_rating'] },
-      price_level: { $strLenCP: { $ifNull: ['$price_range', ''] } },
-    },
-  });
-  if (minRating !== undefined) pipeline.push({ $match: { rating_avg: { $gte: minRating } } });
-  if (sort === 'for_you') pipeline.push({ $addFields: { for_you_score: forYouScore(user, hasGeo) } });
-  pipeline.push(
-    { $lookup: { from: 'open_hours', localField: '_id', foreignField: 'resto', as: '_hours' } },
-    { $addFields: { _hours: { $first: '$_hours' } } }
-  );
+  const about = read && { understood: intent.labels, corrected: read.corrected, ignored: read.ignored, ...(intent.near && { near: true }) };
+  const total = await Resto.countDocuments(plain);
 
+  const zoom = num(query.zoom, 'zoom', 0, 22);
+  if (mapView && zoom !== undefined && total > CLUSTER_ABOVE) {
+    return { ...(await clusterPoints(plain, zoom)), page: 1, limit, total, pages: 1, ...about };
+  }
+
+  const pipeline = [
+    hasGeo
+      ? { $geoNear: { near: { type: 'Point', coordinates: [lng, lat] }, distanceField: 'distance', spherical: true, query: filter, ...(radius !== undefined && { maxDistance: radius * 1000 }) } }
+      : { $match: filter },
+    { $addFields: { rating_avg: RATING_AVG, price_level: { $strLenCP: { $ifNull: ['$price_range', ''] } } } },
+  ];
+  if (sort === 'for_you') pipeline.push({ $addFields: { for_you_score: forYouScore(user, hasGeo, { text: read?.text, cheap: intent.cheap }) } });
   const sortStage = {
     distance: { distance: 1 },
     rating: { rating_avg: -1 },
@@ -176,41 +220,54 @@ async function searchRestos(query, user) {
     price_desc: { price_level: -1 },
     for_you: { for_you_score: -1 },
   }[sort];
-  pipeline.push({ $sort: { ...sortStage, _id: 1 } });
+  pipeline.push(
+    { $sort: { ...sortStage, _id: 1 } },
+    { $skip: (page - 1) * limit },
+    { $limit: limit },
+    // les horaires ne sont lus que pour les restos de la page
+    { $lookup: { from: 'open_hours', localField: '_id', foreignField: 'resto', as: '_hours' } },
+    { $addFields: { _hours: { $first: '$_hours' } } },
+    { $project: { search_words: 0, open_index: 0 } }
+  );
 
-  const view = (r) => {
+  let items = (await Resto.aggregate(pipeline)).map((r) => {
     const { _hours, price_level, for_you_score, ...resto } = r;
     resto.is_open = isOpenAt(_hours, openAt || new Date());
     if (resto.rating_avg != null) resto.rating_avg = Math.round(resto.rating_avg * 10) / 10;
     return resto;
-  };
-
-  let items;
-  let total;
-  if (openAt) {
-    // L'état ouvert/fermé dépend du fuseau de chaque resto : on le calcule côté serveur, puis on pagine.
-    const all = (await Resto.aggregate([...pipeline, { $limit: OPEN_FILTER_CAP }])).map(view).filter((r) => r.is_open === true);
-    total = all.length;
-    items = all.slice((page - 1) * limit, page * limit);
-  } else {
-    const [res] = await Resto.aggregate([
-      ...pipeline,
-      { $facet: { items: [{ $skip: (page - 1) * limit }, { $limit: limit }], total: [{ $count: 'n' }] } },
-    ]);
-    items = res.items.map(view);
-    total = res.total[0] ? res.total[0].n : 0;
-  }
+  });
 
   if (mapView) {
-    items = items.map((r) => ({
-      _id: r._id, name: r.name, geo: r.geo, price_range: r.price_range, rating_avg: r.rating_avg, is_open: r.is_open, sponsored: r.sponsored,
-      verified: r.verified, vegan: r.vegan, halal_certificate: r.halal_certificate, cuisines: r.cuisines, distance: r.distance,
-      location: r.location && { street: r.location.street, city: r.location.city, zip: r.location.zip },
-    }));
+    items = items.map(mapPoint);
   } else {
     await attachPhotos(items);
   }
-  return { items, page, limit, total, pages: Math.ceil(total / limit) };
+  return { items, page, limit, total, pages: Math.ceil(total / limit), ...about };
+}
+
+const mapPoint = (r) => ({
+  _id: r._id, name: r.name, geo: r.geo, price_range: r.price_range, rating_avg: r.rating_avg, is_open: r.is_open, sponsored: r.sponsored,
+  verified: r.verified, vegan: r.vegan, halal_certificate: r.halal_certificate, cuisines: r.cuisines, distance: r.distance,
+  location: r.location && { street: r.location.street, city: r.location.city, zip: r.location.zip },
+});
+
+// Regroupe les restos par case d'une grille dont la taille suit le zoom ; un resto seul dans sa case reste un vrai point
+async function clusterPoints(filter, zoom) {
+  const cell = (360 / 2 ** zoom / 256) * CLUSTER_PX;
+  const axis = (i) => ({ $floor: { $divide: [{ $arrayElemAt: ['$geo.coordinates', i] }, i ? cell * 0.7 : cell] } }); // 0,7 : les degrés de latitude sont plus « hauts » à nos latitudes
+  const groups = await Resto.aggregate([
+    { $match: { ...filter, $and: [...(filter.$and || []), { geo: { $exists: true } }] } },
+    { $group: { _id: { x: axis(0), y: axis(1) }, count: { $sum: 1 }, lng: { $avg: { $arrayElemAt: ['$geo.coordinates', 0] } }, lat: { $avg: { $arrayElemAt: ['$geo.coordinates', 1] } }, first: { $first: '$_id' } } },
+    { $sort: { count: -1 } },
+    { $limit: 600 },
+  ]);
+  const alone = groups.filter((g) => g.count === 1).map((g) => g.first);
+  const restos = alone.length ? await Resto.find({ _id: { $in: alone } }).lean() : [];
+  const hours = new Map((alone.length ? await OpenHours.find({ resto: { $in: alone } }).lean() : []).map((h) => [String(h.resto), h]));
+  return {
+    items: restos.map((r) => mapPoint({ ...r, is_open: isOpenAt(hours.get(String(r._id))) })),
+    clusters: groups.filter((g) => g.count > 1).map((g) => ({ lng: g.lng, lat: g.lat, count: g.count })),
+  };
 }
 
 // Joint à chaque resto de la page ses 5 photos les plus récentes (une seule requête pour toute la page)

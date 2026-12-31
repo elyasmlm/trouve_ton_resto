@@ -100,7 +100,7 @@ export default function RestoCard({ resto: r, cuisineNames = [], index = 0, extr
               {c}
             </span>
           ))}
-          {!r.verified && <span className="chip chip--ghost">Non vérifié</span>}
+          {!r.verified && <span className="chip chip--ghost">{r.source ? 'À confirmer' : 'Non vérifié'}</span>}
           <Price range={r.price_range} />
         </div>
 

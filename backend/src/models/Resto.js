@@ -1,5 +1,5 @@
 const mongoose = require('mongoose');
-const { normalize } = require('../services/placeMapping');
+const { normalize, searchWords } = require('../services/placeMapping');
 
 const MEAL_TYPES = ['breakfast', 'brunch', 'lunch', 'dinner', 'snack', 'late_night'];
 
@@ -56,6 +56,10 @@ const restoSchema = new mongoose.Schema(
     siret: { type: String, match: /^\d{14}$/ }, // posé quand un admin valide le rattachement d'un restaurateur (un SIRET = un resto)
     tags: [{ type: String, trim: true, maxlength: 30 }],
     search_norm: String, // nom, ville, code postal et mots-clés sans accents ni majuscules (voir plus bas)
+    search_words: { type: [String], select: false }, // les mêmes mots, séparés : c'est cette liste que la recherche parcourt
+    open_index: { type: mongoose.Schema.Types.Mixed, select: false }, // horaires filtrables (voir utils/openHours.js)
+    // Fiche venue de données ouvertes (scripts/import-restos.js) : ses infos restent « à confirmer » tant qu'elle n'est pas vérifiée
+    source: { _id: false, name: { type: String, enum: ['osm', 'overture'] }, id: String, imported_at: Date },
   },
   {
     collection: 'restos',
@@ -65,9 +69,15 @@ const restoSchema = new mongoose.Schema(
 restoSchema.index({ geo: '2dsphere' });
 restoSchema.index({ siret: 1 }, { unique: true, partialFilterExpression: { siret: { $type: 'string' } } }); // un SIRET = un resto
 
+restoSchema.index({ search_words: 1 });
+restoSchema.index({ cuisines: 1 });
+restoSchema.index({ created_at: -1 });
+restoSchema.index({ 'source.id': 1 }, { unique: true, partialFilterExpression: { 'source.id': { $type: 'string' } } });
+
 // Texte utilisé par la recherche : « Café de l'Été, Paris 75001, terrasse » -> « cafe de l ete paris 75001 terrasse »
 restoSchema.pre('validate', function buildSearchText() {
   this.search_norm = normalize([this.name, this.location && this.location.city, this.location && this.location.zip, ...(this.tags || [])].join(' '));
+  this.search_words = searchWords(this);
 });
 
 module.exports = mongoose.model('Resto', restoSchema);

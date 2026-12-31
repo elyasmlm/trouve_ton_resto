@@ -6,7 +6,7 @@ const PAGE_SIZE = 12
 
 // Résultats en liste : se recharge à chaque changement de filtre (réponses périmées ignorées), « voir plus » pour la suite
 export function useSearchResults(filters, coords) {
-  const [state, setState] = useState({ status: 'loading', items: [], total: 0, page: 1, pages: 1 })
+  const [state, setState] = useState({ status: 'loading', items: [], total: 0, page: 1, pages: 1, meta: null })
   const [loadingMore, setLoadingMore] = useState(false)
   const request = useRef(0)
 
@@ -16,7 +16,7 @@ export function useSearchResults(filters, coords) {
     const id = ++request.current
     setState((s) => ({ ...s, status: 'loading' }))
     fetchPage(1)
-      .then((res) => id === request.current && setState({ status: 'ok', items: res.items, total: res.total, page: 1, pages: res.pages }))
+      .then((res) => id === request.current && setState({ status: 'ok', items: res.items, total: res.total, page: 1, pages: res.pages, meta: res }))
       .catch(() => id === request.current && setState((s) => ({ ...s, status: 'error' })))
   }, [fetchPage])
 

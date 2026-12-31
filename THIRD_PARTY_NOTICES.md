@@ -7,11 +7,16 @@ Les mêmes mentions sont affichées dans l'appli, sur la page « Ajouter un rest
 
 ## OpenStreetMap
 
-- **Ce qu'on en tire :** adresses, coordonnées, et pour certains lieux téléphone, site web, horaires, type de cuisine, régimes, accessibilité (via l'API Nominatim).
+- **Ce qu'on en tire :** adresses, coordonnées, et pour certains lieux téléphone, site web, horaires, type de cuisine, régimes, accessibilité (via l'API Nominatim). Depuis `npm run import:restos`, des fiches complètes de restos français halal ou avec option végétarienne (via Overpass), marquées `source.name = "osm"` et créditées sur leur page.
 - **Licence :** Open Database License (ODbL) 1.0 — <https://opendatacommons.org/licenses/odbl/1-0/>
 - **Obligation :** afficher « © les contributeurs d'OpenStreetMap » (<https://www.openstreetmap.org/copyright>).
-- **Point d'attention :** l'ODbL impose, pour une base de données *dérivée* qu'on rend publique, de la partager sous la même licence. Les informations d'OpenStreetMap recopiées dans la base de l'appli doivent être suivies (le champ `sources` des lieux le permet).
+- **Point d'attention :** l'ODbL impose, pour une base de données *dérivée* qu'on rend publique, de la partager sous la même licence. Les informations d'OpenStreetMap recopiées dans la base de l'appli doivent être suivies (le champ `sources` des lieux et `source` des restos le permettent). **Avec l'import du catalogue, ce point devient important : à faire confirmer avant la mise en ligne.**
 - **Politique d'usage de Nominatim** (<https://operations.osmfoundation.org/policies/nominatim/>) : 1 requête par seconde maximum, `User-Agent` qui identifie l'appli, pas d'autocomplétion intensive. Respecté (file d'attente, cache de 24 h, plafond par utilisateur). Pour un fort trafic, héberger sa propre instance.
+
+## Base Adresse Nationale (service Géoplateforme, data.geopf.fr)
+
+- **Ce qu'on en tire :** l'adresse la plus proche d'un resto dont OpenStreetMap ne donne que la position.
+- **Licence :** Licence Ouverte 2.0 (Etalab) — citer la source : « Base Adresse Nationale ».
 
 ## Overture Maps Foundation — thème « places »
 

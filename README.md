@@ -39,6 +39,22 @@ docker exec mongo mongosh -u <user> -p <mot_de_passe> --authenticationDatabase a
 docker exec mongo mongosh -u <user> -p <mot_de_passe> --authenticationDatabase admin --file /docker-entrypoint-initdb.d/seed.js
 ```
 
+## Remplir le catalogue
+
+```
+cd backend
+npm run import:restos -- --dry   # compte sans rien enregistrer
+npm run import:restos            # ajoute les nouveaux restos (relançable : ne modifie jamais une fiche existante)
+```
+
+Parti pris de l'appli : seuls les restos **halal** ou proposant une **option végétarienne** sont publiés. Ils viennent d'OpenStreetMap (France) et de la base de lieux ci-dessous ; les adresses manquantes sont retrouvées par le service d'adresses de l'État. Ces fiches restent « à confirmer » tant que personne ne les a vérifiées.
+
+Après une mise à jour du code de recherche : `npm run backfill:search`.
+
+## Recherche
+
+`services/searchIntent.js` transforme une phrase (« pizza pas chère ouverte ce soir à Lyon ») en filtres, `services/vocabulary.js` connaît les mots du catalogue et sert à corriger les fautes de frappe. L'API renvoie ce qu'elle a compris (`understood`, `corrected`, `ignored`) et le site l'affiche.
+
 ## Base de lieux (préremplissage de « Ajouter un resto »)
 
 La recherche d'un lieu interroge **deux sources en même temps**, puis fusionne les doublons :

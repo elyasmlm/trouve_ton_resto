@@ -1,8 +1,8 @@
 const mongoose = require('mongoose');
 
 // Index local de lieux (restaurants, cafés, bars) importé depuis Overture Maps — qui inclut Foursquare Open Source
-// Places — par `npm run import:places`. Ce n'est PAS la collection des restos de l'appli : il sert uniquement à
-// préremplir le formulaire d'ajout. Voir THIRD_PARTY_NOTICES.md pour les licences.
+// Places — par `npm run import:places`. Ce n'est PAS la collection des restos de l'appli : il sert à préremplir
+// le formulaire d'ajout et, pour les lieux halal ou végé, à remplir le catalogue (scripts/import-restos.js). Voir THIRD_PARTY_NOTICES.md pour les licences.
 const placeSchema = new mongoose.Schema(
   {
     _id: { type: String, required: true }, // identifiant Overture

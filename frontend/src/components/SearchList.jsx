@@ -1,10 +1,11 @@
 import { useEffect } from 'react'
 import Loader from './Loader.jsx'
 import RestoCard from './RestoCard.jsx'
+import SearchHints from './SearchHints.jsx'
 import { useSearchResults } from '../hooks/useSearchResults.js'
 
 // Résultats en liste (défile à l'intérieur de la page de recherche)
-export default function SearchList({ filters, coords, cuisineNames, filtered, onStatus, onClear }) {
+export default function SearchList({ filters, coords, cuisineNames, filtered, onStatus, onClear, onLocate }) {
   const results = useSearchResults(filters, coords)
   const { status, total } = results
 
@@ -14,6 +15,7 @@ export default function SearchList({ filters, coords, cuisineNames, filtered, on
 
   return (
     <div className="sp__list">
+      {status === 'ok' && <SearchHints meta={results.meta} hasPosition={!!coords} onLocate={onLocate} />}
       {status === 'loading' && !results.items.length && <Loader />}
       {status === 'error' && (
         <div className="state">

@@ -10,6 +10,14 @@ const timezoneFor = (country) => COUNTRY_TZ[String(country || '').toUpperCase()]
 const strip = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '');
 // « Café de l'Été » -> « cafe de l ete » : sert à comparer et à chercher sans tenir compte des accents ni de la casse
 const normalize = (s) => strip(s).toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+// Mots cherchables d'une fiche. À Paris, Lyon et Marseille, l'arrondissement compte aussi (« 11e », « 11eme »).
+function searchWords(resto) {
+  const { city, zip } = resto.location || {};
+  const words = normalize([resto.name, city, zip, ...(resto.tags || [])].join(' ')).split(' ');
+  const district = String(zip || '').match(/^(?:75[01]|6900|130)(\d{1,2})$/);
+  if (district) words.push(`${Number(district[1])}e`, `${Number(district[1])}eme`);
+  return [...new Set(words.filter(Boolean))];
+}
 const escapeRegex = (s) => String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 // ---------- cuisines et mots-clés ----------
@@ -200,9 +208,9 @@ function parseOpeningHours(text) {
   for (const rule of raw.split(';').map((r) => r.trim()).filter(Boolean)) {
     const m = rule.match(/^([A-Za-z,\- ]+?)?\s*(off|closed|\d{1,2}:\d{2}\s*-\s*\d{1,2}:\d{2}(?:\s*,\s*\d{1,2}:\d{2}\s*-\s*\d{1,2}:\d{2})*)$/i);
     if (!m) return null;
-    const selector = (m[1] || '').replace(/\s+/g, '').trim();
+    // « Sa,Su,PH » : les jours fériés mêlés aux jours de la semaine sont ignorés
+    const selector = (m[1] || '').replace(/\s+/g, '').replace(/,(ph|sh)\b/gi, '').replace(/^(ph|sh),(?!(ph|sh)\b)/i, '');
     if (/^(ph|sh)(,(ph|sh))*$/i.test(selector)) continue; // jours fériés / vacances scolaires : ignorés
-    if (/(ph|sh)/i.test(selector)) return null;
     const days = selector ? parseDays(selector) : [0, 1, 2, 3, 4, 5, 6];
     if (!days) return null;
     const closed = /^(off|closed)$/i.test(m[2]);
@@ -249,4 +257,4 @@ function fromOsmTags(tags, country) {
   };
 }
 
-module.exports = { normalize, escapeRegex, timezoneFor, fromCategories, socialLinks, cleanWebsites, cleanPhones, parseOpeningHours, fromOsmTags };
+module.exports = { normalize, searchWords, escapeRegex, timezoneFor, fromCategories, socialLinks, cleanWebsites, cleanPhones, parseOpeningHours, fromOsmTags };
