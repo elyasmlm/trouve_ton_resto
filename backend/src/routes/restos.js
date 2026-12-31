@@ -8,7 +8,7 @@ const Rating = require('../models/Rating');
 const Review = require('../models/Review');
 const Photo = require('../models/Photo');
 const { removeImageFiles } = require('../services/images');
-const { requireAuth, requireRole, httpError } = require('../middleware/auth');
+const { requireAuth, requireRole, requireVerifiedMail, httpError } = require('../middleware/auth');
 const { searchRestos } = require('../services/restoSearch');
 const loadResto = require('../middleware/loadResto');
 const reviewRoutes = require('./reviews');
@@ -127,7 +127,7 @@ router.get('/:id/stats', requireAuth, loadResto, async (req, res, next) => {
   }
 });
 
-router.post('/', requireAuth, async (req, res, next) => {
+router.post('/', requireAuth, requireVerifiedMail, async (req, res, next) => {
   try {
     if (req.user.role !== 'admin') {
       const since = new Date(Date.now() - 24 * 3600 * 1000);

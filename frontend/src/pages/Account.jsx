@@ -8,7 +8,7 @@ import Showcase from '../components/Showcase.jsx'
 const ROLES = { user: 'Membre', premium: 'Membre premium', restaurateur: 'Restaurateur', admin: 'Admin' }
 
 export default function Account() {
-  const { user, logout, logoutEverywhere, updateUser } = useAuth()
+  const { user, logout, updateUser } = useAuth()
   const navigate = useNavigate()
 
   const [error, setError] = useState('')
@@ -20,17 +20,6 @@ export default function Account() {
       .then((res) => setProgress(res.data))
       .catch(() => {}) // le profil reste utilisable sans : on garde les valeurs connues
   }, [])
-
-  const leaveEverywhere = async () => {
-    if (!window.confirm('Te déconnecter de tous tes appareils ? Il faudra te reconnecter partout.')) return
-    setError('')
-    try {
-      await logoutEverywhere()
-      navigate('/')
-    } catch (err) {
-      setError(errorMessage(err))
-    }
-  }
 
   const becomeRestaurateur = async () => {
     if (!window.confirm('Passer ton compte en restaurateur ? Tes listes, avis et préférences sont conservés. Tu ne pourras pas revenir en arrière toi-même.')) return
@@ -59,6 +48,11 @@ export default function Account() {
           <Showcase size={44} badges={(user.showcase || []).map((code) => progress?.badges.find((b) => b.code === code && b.unlocked_at)).filter(Boolean)} />
         </h1>
         <p className="profile__mail">{user.mail}</p>
+        {!user.mail_verified && (
+          <p className="notice">
+            <Link to="/compte/securite">Confirme ton adresse mail</Link> pour pouvoir publier et récupérer ton compte.
+          </p>
+        )}
         <span className="tag">{ROLES[user.role] || 'Membre'}</span>
       </div>
       <div className="stats">
@@ -86,6 +80,9 @@ export default function Account() {
       <Link to="/preferences" className="btn btn--secondary btn--block" style={{ marginBottom: 12 }}>
         Modifier mes préférences
       </Link>
+      <Link to="/compte/securite" className="btn btn--secondary btn--block" style={{ marginBottom: 12 }}>
+        Connexion et sécurité
+      </Link>
       {user.role === 'admin' && (
         <Link to="/admin" className="btn btn--secondary btn--block" style={{ marginBottom: 12 }}>
           Espace admin
@@ -99,15 +96,7 @@ export default function Account() {
       <button type="button" className="btn btn--secondary btn--block" onClick={leave}>
         Me déconnecter
       </button>
-      <p className="side__hint" style={{ marginTop: 16, textAlign: 'center' }}>
-        Tu restes connecté longtemps sur cet appareil. Un téléphone perdu ou un appareil partagé ?
-      </p>
-      <button type="button" className="btn btn--link btn--block" onClick={leaveEverywhere}>
-        Me déconnecter de tous mes appareils
-      </button>
-      <Link to="/compte/supprimer" className="btn btn--link btn--block">
-        Mes données et suppression du compte
-      </Link>
+
       {error && (
         <p className="alert" role="alert" style={{ marginTop: 12 }}>
           {error}

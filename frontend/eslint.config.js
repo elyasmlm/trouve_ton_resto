@@ -27,6 +27,10 @@ export default defineConfig([
     },
   },
   {
+    files: ['tests/**'],
+    rules: { 'react-refresh/only-export-components': 'off' },
+  },
+  {
     files: ['vite.config.js'],
     languageOptions: { globals: globals.node },
   },

@@ -1,7 +1,8 @@
-import { useEffect, useState } from 'react'
+import { Suspense, useEffect, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { useAuth } from '../auth/useAuth.js'
 import { ListIcon, LogoMark, PlusIcon, SearchIcon } from './Icons.jsx'
+import Loader from './Loader.jsx'
 import NotificationBell from './NotificationBell.jsx'
 import { NAV_ITEMS } from './navItems.js'
 
@@ -148,7 +149,9 @@ export default function Layout() {
       <ScrollToTop />
       <Header />
       <main id="contenu" className="main">
-        <Outlet />
+        <Suspense fallback={<Loader />}>
+          <Outlet />
+        </Suspense>
       </main>
       <Footer />
       {!landing && <TabBar />}

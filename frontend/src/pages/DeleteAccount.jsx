@@ -76,7 +76,7 @@ export default function DeleteAccount() {
         </p>
       )}
       <p style={{ marginTop: 20 }}>
-        <Link to="/compte">Retour à mon compte</Link>
+        <Link to="/compte/securite">Retour</Link>
       </p>
     </section>
   )

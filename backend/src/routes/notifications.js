@@ -44,7 +44,7 @@ router.post('/read-all', async (req, res, next) => {
 router.post('/:id/read', async (req, res, next) => {
   try {
     if (!mongoose.isValidObjectId(req.params.id)) throw httpError(404, 'Notification not found');
-    const notification = await Notification.findOneAndUpdate({ _id: req.params.id, user: req.user._id }, { $set: { read: true } }, { new: true });
+    const notification = await Notification.findOneAndUpdate({ _id: req.params.id, user: req.user._id }, { $set: { read: true } }, { returnDocument: 'after' });
     if (!notification) throw httpError(404, 'Notification not found');
     res.json({ notification });
   } catch (err) {

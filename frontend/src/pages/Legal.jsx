@@ -82,8 +82,8 @@ export function Confidentialite() {
 
       <h2>Stockage sur ton appareil</h2>
       <p>
-        Pas de cookies publicitaires ni de mesure d’audience. Le stockage du navigateur garde seulement ta session, ton choix de continuer en invité et le fait que tu as activé la
-        position.
+        Pas de cookies publicitaires ni de mesure d’audience. Un seul cookie, nécessaire, garde ta session. Le stockage du navigateur retient seulement que tu es connecté, ton choix de
+        continuer en invité et le fait que tu as activé la position.
       </p>
 
       <h2>Durées</h2>

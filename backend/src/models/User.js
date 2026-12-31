@@ -20,6 +20,7 @@ const userSchema = new mongoose.Schema(
   {
     username: { type: String, required: true, unique: true, trim: true, minlength: 3, maxlength: 30 },
     mail: { type: String, required: true, unique: true, trim: true, lowercase: true },
+    mail_verified: { type: Boolean, default: false }, // l'adresse a été confirmée par un code
     phone_number: String,
     address: {
       street: String,

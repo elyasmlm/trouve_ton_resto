@@ -5,7 +5,7 @@ const User = require('../models/User');
 const { publicBadges } = require('../services/badges');
 const { notify } = require('../services/notifications');
 const loadResto = require('../middleware/loadResto');
-const { requireAuth, httpError } = require('../middleware/auth');
+const { requireAuth, requireVerifiedMail, httpError } = require('../middleware/auth');
 const { recomputeInsideRating } = require('../services/ratings');
 const { pageParams, pageResult } = require('../utils/pagination');
 
@@ -63,7 +63,7 @@ router.get('/mine', requireAuth, loadResto, async (req, res, next) => {
   }
 });
 
-router.post('/', requireAuth, loadResto, async (req, res, next) => {
+router.post('/', requireAuth, requireVerifiedMail, loadResto, async (req, res, next) => {
   try {
     if ((req.user.restos || []).some((id) => id.equals(req.resto._id))) {
       throw httpError(403, 'You cannot review your own resto');
