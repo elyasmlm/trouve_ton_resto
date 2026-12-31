@@ -13,6 +13,7 @@ import SourceNote from '../components/SourceNote.jsx'
 import { useLists } from '../lists/useLists.js'
 import { memberPath } from '../utils/members.js'
 import { canEditResto, fmt, isVideo, mapsUrl, safeWebsite } from '../utils/resto.js'
+import { track } from '../utils/track.js'
 import { usePageTitle } from '../hooks/usePageTitle.js'
 import LogSheet from '../components/LogSheet.jsx'
 import ProposeSheet from '../components/ProposeSheet.jsx'
@@ -91,8 +92,6 @@ export default function RestoDetail() {
     const mine = await api.get(`/restos/${r._id}/reviews/mine`).catch(() => null)
     setLog({ canReview: Boolean(mine) && !mine.data.review && !(user.restos || []).includes(r._id) })
   }
-
-  const track = (type) => () => api.post(`/restos/${r._id}/events`, { type }).catch(() => {})
 
   return (
     <article className="wrap fade-in detail">
@@ -187,9 +186,9 @@ export default function RestoDetail() {
           </span>
         </p>
         <div className="actions">
-          <a href={mapsUrl(r)} onClick={track('directions')} target="_blank" rel="noopener noreferrer"><MapIcon /> Itinéraire</a>
-          {phone && <a href={`tel:${phone.replace(/[^\d+]/g, '')}`} onClick={track('phone')}><PhoneIcon /> {phone}</a>}
-          {website && <a href={website} onClick={track('website')} target="_blank" rel="noopener noreferrer"><GlobeIcon /> Site web</a>}
+          <a href={mapsUrl(r)} onClick={track(r._id, 'directions')} target="_blank" rel="noopener noreferrer"><MapIcon /> Itinéraire</a>
+          {phone && <a href={`tel:${phone.replace(/[^\d+]/g, '')}`} onClick={track(r._id, 'phone')}><PhoneIcon /> {phone}</a>}
+          {website && <a href={website} onClick={track(r._id, 'website')} target="_blank" rel="noopener noreferrer"><GlobeIcon /> Site web</a>}
           <ReportButton resto={r} photo={photos[0]} />
           {!canEdit && <Link to={`/restos/${r._id}/corriger`} className="report-link">Corriger ou compléter</Link>}
           {user?.role === 'restaurateur' && r.has_owner && !(user.restos || []).includes(r._id) && (

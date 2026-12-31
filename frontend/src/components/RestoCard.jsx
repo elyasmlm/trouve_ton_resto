@@ -1,6 +1,10 @@
+import { useRef } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { useAuth } from '../auth/useAuth.js'
+import { useWatched } from '../hooks/useSeen.js'
 import { useLists } from '../lists/useLists.js'
+import { track } from '../utils/track.js'
+import { whyText } from '../utils/why.js'
 import { BadgeCheckIcon, ListPlusIcon, MapPinIcon, MapIcon } from './Icons.jsx'
 import PlateArt from './PlateArt.jsx'
 import ReportButton from './ReportButton.jsx'
@@ -35,10 +39,12 @@ function Price({ range }) {
 }
 
 
-export default function RestoCard({ resto: r, cuisineNames = [], index = 0, extra = null }) {
+export default function RestoCard({ resto: r, cuisineNames = [], index = 0, extra = null, onHide, onSeen }) {
   const { user } = useAuth()
   const { isSaved, openSheet } = useLists()
   const location = useLocation()
+  const root = useRef(null)
+  useWatched(root, r, onSeen)
   const saved = isSaved(r._id)
   const premium = r.sponsored
   const rating = r.rating || {}
@@ -51,7 +57,7 @@ export default function RestoCard({ resto: r, cuisineNames = [], index = 0, extr
   const traits = [r.vegan && 'Végé', r.halal_certificate && 'Halal'].filter(Boolean)
 
   return (
-    <article className={`resto ${premium ? 'resto--premium' : ''}`} style={{ '--i': index }}>
+    <article ref={root} className={`resto ${premium ? 'resto--premium' : ''}`} style={{ '--i': index }}>
       <div className="resto__photo">
         {cover ? (
           isVideo(cover.url) ? (
@@ -78,6 +84,7 @@ export default function RestoCard({ resto: r, cuisineNames = [], index = 0, extr
       </div>
 
       <div className="resto__body">
+        {r.why && <p className="resto__why">{whyText(r.why)}</p>}
         <div className="resto__title">
           <h2>
             <Link to={`/restos/${r._id}`} className="resto__link">{r.name}</Link>
@@ -130,15 +137,16 @@ export default function RestoCard({ resto: r, cuisineNames = [], index = 0, extr
         </div>
 
         <div className="actions">
-          <a href={mapsUrl(r)} target="_blank" rel="noopener noreferrer">
+          <a href={mapsUrl(r)} onClick={track(r._id, 'directions')} target="_blank" rel="noopener noreferrer">
             <MapIcon /> Itinéraire
           </a>
-          {phone && <a href={`tel:${phone.replace(/[^\d+]/g, '')}`}>Appeler</a>}
+          {phone && <a href={`tel:${phone.replace(/[^\d+]/g, '')}`} onClick={track(r._id, 'phone')}>Appeler</a>}
           {website && (
-            <a href={website} target="_blank" rel="noopener noreferrer">
+            <a href={website} onClick={track(r._id, 'website')} target="_blank" rel="noopener noreferrer">
               Site web
             </a>
           )}
+          {onHide && <button type="button" className="report-link" onClick={() => onHide(r)}>Pas pour moi</button>}
           <ReportButton resto={r} photo={cover?._id ? cover : undefined} />
         </div>
         {extra}

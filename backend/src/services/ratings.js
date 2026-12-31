@@ -11,7 +11,7 @@ async function setSourceRating(restoId, source, value, totalReviews) {
   const doc = { value, date: new Date() };
   if (totalReviews !== undefined) doc.total_reviews = totalReviews;
   await Rating.findOneAndUpdate({ resto: restoId, source }, { $set: doc }, { upsert: true, runValidators: true });
-  await Resto.updateOne({ _id: restoId }, { $set: { [`rating.${FIELD[source]}`]: value } });
+  await Resto.updateOne({ _id: restoId }, { $set: { [`rating.${FIELD[source]}`]: value, ...(source === 'inside' && { 'rating.inside_count': totalReviews }) } });
 }
 
 // Recalcule la note « site » et les moyennes par critère à partir des avis
@@ -29,7 +29,7 @@ async function recomputeInsideRating(restoId) {
   ]);
   if (!agg) {
     await Rating.deleteOne({ resto: restoId, source: 'inside' });
-    await Resto.updateOne({ _id: restoId }, { $unset: { 'rating.inside_rating': '', criteria: '' } });
+    await Resto.updateOne({ _id: restoId }, { $unset: { 'rating.inside_rating': '', 'rating.inside_count': '', criteria: '' } });
     return null;
   }
   const value = round1(agg.avg);

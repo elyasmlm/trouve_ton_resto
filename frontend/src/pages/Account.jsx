@@ -92,6 +92,9 @@ export default function Account() {
       <Link to="/preferences" className="btn btn--secondary btn--block" style={{ marginBottom: 12 }}>
         Modifier mes préférences
       </Link>
+      <Link to="/compte/algorithme" className="btn btn--secondary btn--block" style={{ marginBottom: 12 }}>
+        Mon algorithme
+      </Link>
       <Link to="/compte/securite" className="btn btn--secondary btn--block" style={{ marginBottom: 12 }}>
         Connexion et sécurité
       </Link>

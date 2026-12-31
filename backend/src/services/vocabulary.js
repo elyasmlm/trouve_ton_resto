@@ -1,7 +1,7 @@
 const Cuisine = require('../models/Cuisine');
 const Resto = require('../models/Resto');
 const { normalize } = require('./placeMapping');
-const { SYNONYMS } = require('./searchIntent');
+const { SYNONYMS, synonymsOf } = require('./searchIntent');
 
 // Listes calculées sur tout le catalogue, gardées quelques minutes : les recalculer à chaque frappe serait trop lent.
 const TTL_MS = 5 * 60 * 1000;
@@ -45,6 +45,12 @@ const words = cached(async () => {
   return map;
 });
 
+/** Cuisines désignées par un mot : son début (« itali »), ou un plat connu (« ramen »). `known` : la liste renvoyée par cuisines(). */
+function cuisinesFor(token, known) {
+  const wanted = (synonymsOf(token)?.cuisines || []).map(normalize);
+  return known.filter((c) => wanted.includes(c.norm) || (token.length >= 3 && c.norm.startsWith(token.replace(/s$/, '')))).map((c) => c.id);
+}
+
 const clearVocabulary = () => [cuisines, tagCounts, cuisineCounts, words].forEach((f) => f.clear());
 
-module.exports = { cuisines, tagCounts, cuisineCounts, words, clearVocabulary };
+module.exports = { cuisines, cuisinesFor, tagCounts, cuisineCounts, words, clearVocabulary };

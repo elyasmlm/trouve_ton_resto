@@ -39,7 +39,7 @@ const restoSchema = new mongoose.Schema(
     price_range: str, // '€' à '€€€€'
     add_date: { type: Date, default: Date.now, required: true },
     // Résumé dénormalisé de la collection ratings
-    rating: { google_rating: score, tripadvisor_rating: score, inside_rating: score },
+    rating: { google_rating: score, tripadvisor_rating: score, inside_rating: score, inside_count: Number },
     criteria: mongoose.Schema.Types.Mixed, // moyennes par critère des avis du site : { food: { average, count }, ... }
     status: { type: String, default: 'active' }, // 'active', ou 'rejected' (fiche refusée par la modération : masquée du public)
     rejection_reason: { type: String, trim: true, maxlength: 300 },

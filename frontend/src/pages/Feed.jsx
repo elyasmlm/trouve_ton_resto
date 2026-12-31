@@ -2,6 +2,7 @@ import { useEffect } from 'react'
 import { Link } from 'react-router-dom'
 import { useFeed } from '../hooks/useFeed.js'
 import { useMediaQuery } from '../hooks/useMediaQuery.js'
+import FeedToast from '../components/FeedToast.jsx'
 import ListsPanel from '../components/ListsPanel.jsx'
 import Loader from '../components/Loader.jsx'
 import { MapPinIcon } from '../components/Icons.jsx'
@@ -32,7 +33,7 @@ function FeedDesktop({ f }) {
             <h1 id="feed-title">{user ? `Salut ${user.username} !` : 'Les restos du moment'}</h1>
             <p>
               {user
-                ? 'Une sélection faite pour toi, selon tes goûts.'
+                ? <>Une sélection faite pour toi, qui s’affine à chaque resto. <Link to="/compte/algorithme">Voir mon algorithme</Link></>
                 : 'Tu explores en invité : crée un compte pour avoir un fil à ton goût.'}
             </p>
           </div>
@@ -47,6 +48,11 @@ function FeedDesktop({ f }) {
                 <MapPinIcon /> {geo.status === 'asking' ? 'Localisation…' : 'Autour de moi'}
               </button>
             )}
+            {[['halal', 'Halal'], ['vegan', 'Végé']].map(([key, label]) => (
+              <button key={key} type="button" className="pill" aria-pressed={f.diet === key} onClick={() => f.setDiet(key)}>
+                {label}
+              </button>
+            ))}
             {user && !user.preferences?.cuisines?.length && !user.preferences?.tags?.length && (
               <Link to="/preferences" className="pill">
                 Régler mes goûts
@@ -61,7 +67,7 @@ function FeedDesktop({ f }) {
           {GEO_TEXT[geo.status] && geo.status !== 'asking' && <p className="notice notice--soft">{GEO_TEXT[geo.status]}</p>}
 
           <div className="trends trends--strip" aria-label="Mots-clés tendance">
-            <TrendChips trends={trends} tag={tag} cuisine={cuisine} onTag={(v) => setFilter('tag', v)} onCuisine={(v) => setFilter('cuisine', v)} />
+            <TrendChips trends={trends} tag={tag} cuisine={cuisine} trending={f.trending} setFilter={setFilter} />
           </div>
 
           {feed.widened && <p className="notice notice--soft">Rien à moins de {NEARBY_RADIUS_KM} km : voici les restos les plus proches.</p>}
@@ -95,7 +101,7 @@ function FeedDesktop({ f }) {
             <>
               <div className="feed">
                 {feed.items.map((r, i) => (
-                  <RestoCard key={r._id} index={i % 8} resto={r} cuisineNames={(r.cuisines || []).map((id) => cuisineNames[id]).filter(Boolean)} />
+                  <RestoCard key={r._id} index={i % 8} resto={r} cuisineNames={(r.cuisines || []).map((id) => cuisineNames[id]).filter(Boolean)} onHide={user ? f.hide : undefined} onSeen={f.onSeen} />
                 ))}
               </div>
               {feed.page < feed.pages && (
@@ -109,13 +115,21 @@ function FeedDesktop({ f }) {
 
         <aside className="side side--trends" aria-labelledby="trends-title">
           <h2 id="trends-title" className="side__title">
-            Ça cartonne
+            En ce moment
           </h2>
+          {trends.restos.length > 0 && (
+            <ol className="side__hot">
+              {trends.restos.map((r) => (
+                <li key={r._id}><Link to={`/restos/${r._id}`}>{r.name}</Link><small>{r.city}</small></li>
+              ))}
+            </ol>
+          )}
           <div className="trends trends--panel">
-            <TrendChips trends={trends} tag={tag} cuisine={cuisine} onTag={(v) => setFilter('tag', v)} onCuisine={(v) => setFilter('cuisine', v)} />
+            <TrendChips trends={trends} tag={tag} cuisine={cuisine} trending={f.trending} setFilter={setFilter} />
           </div>
         </aside>
       </div>
+      <FeedToast hidden={f.hidden} cuisineNames={cuisineNames} onUndo={f.undoHide} onMute={f.muteCuisine} onClose={f.closeHidden} />
     </div>
   )
 }

@@ -11,6 +11,7 @@ const { queueFilter } = require('../services/suggestions');
 const { clearProfile } = require('../services/profile');
 const Message = require('../models/Message');
 const live = require('../services/live');
+const Signal = require('../models/Signal');
 const User = require('../models/User');
 const { startChallenge, publicView } = require('../services/challenges');
 const { requireAuth, requireRole, httpError } = require('../middleware/auth');
@@ -37,6 +38,20 @@ router.get('/stats', async (req, res, next) => {
       queueFilter(req.user, true).then((filter) => Suggestion.countDocuments(filter)),
     ]);
     res.json({ pending, reports: reports[0] ? reports[0].n : 0, claims, disputes, suggestions });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// Le fil propose-t-il de bons restos ? Pour chaque raison affichée : combien de restos montrés, combien ouverts ensuite. Des totaux, sans noms.
+router.get('/feed', async (req, res, next) => {
+  try {
+    const rows = await Signal.aggregate([
+      { $match: { kind: 'resto', seen: { $gte: 1 }, seen_at: { $gte: new Date(Date.now() - 30 * 86_400_000) } } },
+      { $group: { _id: { $ifNull: ['$why', 'none'] }, shown: { $sum: 1 }, opened: { $sum: { $cond: [{ $gt: ['$opens', 0] }, 1, 0] } } } },
+      { $sort: { shown: -1 } },
+    ]);
+    res.json({ items: rows.map(({ _id, shown, opened }) => ({ why: _id, shown, opened })) });
   } catch (err) {
     next(err);
   }

@@ -17,6 +17,7 @@ const ratingRoutes = require('./ratings');
 const { isOpenAt } = require('../utils/openHours');
 const { createLimiter } = require('../middleware/rateLimit');
 const { recordEvent, restoStats } = require('../services/stats');
+const { trackContact, trackOpen } = require('../services/signals');
 const Suggestion = require('../models/Suggestion');
 const Visit = require('../models/Visit');
 const { propose } = require('../services/suggestions');
@@ -104,7 +105,7 @@ router.get('/:id', loadResto, async (req, res, next) => {
 // Un utilisateur ne peut pas ajouter plus de 10 restos par jour (les admins n'ont pas de limite)
 const MAX_NEW_RESTOS_PER_DAY = 10;
 
-// Fréquentation de la fiche. Anonyme : l'adresse IP ne sert qu'à ignorer les répétitions, en mémoire.
+// Fréquentation de la fiche. Totaux anonymes : l'adresse IP ne sert qu'à ignorer les répétitions, en mémoire.
 const EVENT_NAMES = { view: 'views', phone: 'phone', website: 'website', directions: 'directions' };
 const sameVisit = createLimiter({ max: 1, windowMs: 30 * 60 * 1000 });
 const eventsByIp = createLimiter({ max: 200, windowMs: 60 * 60 * 1000 });
@@ -114,7 +115,14 @@ router.post('/:id/events', loadResto, async (req, res, next) => {
     const event = EVENT_NAMES[req.body?.type];
     if (!event) throw httpError(400, 'unknown event type');
     const own = (req.user?.restos || []).some((id) => id.equals(req.resto._id)); // le restaurateur ne compte pas chez lui
-    if (!own && !eventsByIp.take(req.ip) && !sameVisit.take(`${req.ip} ${req.resto._id} ${event}`)) await recordEvent(req.resto._id, event);
+    if (!own && !eventsByIp.take(req.ip)) {
+      const once = (who) => !sameVisit.take(`${who} ${req.resto._id} ${event}`);
+      await Promise.all([
+        once(req.ip) && recordEvent(req.resto._id, event),
+        // pour le fil de la personne : compté à part, plusieurs membres peuvent partager une même adresse IP
+        req.user && once(req.user._id) && (event === 'views' ? trackOpen : trackContact)(req.user, req.resto._id),
+      ]);
+    }
     res.status(204).end();
   } catch (err) {
     next(err);
@@ -216,6 +224,7 @@ router.delete('/:id', requireAuth, requireRole('admin'), loadResto, async (req, 
       Rating.deleteMany({ resto: id }),
       Suggestion.deleteMany({ resto: id }),
       Visit.deleteMany({ resto: id }),
+      db.collection('signals').deleteMany({ kind: { $in: ['resto', 'hidden'] }, ref: id }),
       db.collection('outings').updateMany({ 'choices.resto': id }, { $pull: { choices: { resto: id } } }),
       User.updateMany({ 'profile.favorites': id }, { $pull: { 'profile.favorites': id } }),
       Review.deleteMany({ resto: id }),

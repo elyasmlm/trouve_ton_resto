@@ -68,6 +68,12 @@ export const PhoneIcon = (p) => (
 export const GlobeIcon = (p) => (
   <svg {...base} {...p}><circle cx="12" cy="12" r="8.5" /><path d="M3.5 12h17M12 3.5c2.4 2.4 3.4 5.3 3.4 8.5s-1 6.1-3.4 8.5c-2.4-2.4-3.4-5.3-3.4-8.5s1-6.1 3.4-8.5z" /></svg>
 )
+export const TrendIcon = (p) => (
+  <svg {...base} {...p}><path d="M4 16.5 9.5 11l3.5 3.5 7-7.5" /><path d="M14.5 6.5H20V12" /></svg>
+)
+export const NotForMeIcon = (p) => (
+  <svg {...base} {...p}><circle cx="12" cy="12" r="8.5" /><path d="m6.2 6.2 11.6 11.6" /></svg>
+)
 export const ShareIcon = (p) => (
   <svg {...base} {...p}><path d="M12 15V4M8 8l4-4 4 4" /><path d="M5 12v6.5A1.5 1.5 0 0 0 6.5 20h11a1.5 1.5 0 0 0 1.5-1.5V12" /></svg>
 )

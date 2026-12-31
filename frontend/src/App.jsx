@@ -31,6 +31,7 @@ const NotFound = lazy(() => import('./pages/NotFound.jsx'))
 const Search = lazy(() => import('./pages/Search.jsx'))
 
 const Member = lazy(() => import('./pages/Member.jsx'))
+const Tastes = lazy(() => import('./pages/Tastes.jsx'))
 const Groups = lazy(() => import('./pages/Groups.jsx'))
 const Group = lazy(() => import('./pages/Group.jsx'))
 const JoinGroup = lazy(() => import('./pages/JoinGroup.jsx'))
@@ -90,6 +91,14 @@ export default function App() {
           element={
             <RequireAuth>
               <MesRestos />
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="compte/algorithme"
+          element={
+            <RequireAuth>
+              <Tastes />
             </RequireAuth>
           }
         />

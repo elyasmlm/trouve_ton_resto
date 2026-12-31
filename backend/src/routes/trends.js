@@ -1,15 +1,16 @@
 const express = require('express');
-const vocabulary = require('../services/vocabulary');
+const { trends, hotRestos } = require('../services/trends');
 
 const router = express.Router();
 
-// Mots-clés tendance (v1) : tags et cuisines les plus présents dans le catalogue.
-// Un vrai classement par recherches / vues viendra avec les statistiques.
+// GET ?lat&lng : cuisines et mots-clés du moment (`rising` : en nette hausse cette semaine), et restos en vogue, autour de la personne si possible
 router.get('/', async (req, res, next) => {
   try {
-    const [tags, cuisines] = await Promise.all([vocabulary.tagCounts(), vocabulary.cuisineCounts()]);
+    const [lat, lng] = [req.query.lat, req.query.lng].map((v) => (v === undefined || v === '' ? NaN : Number(v)));
+    const near = Math.abs(lat) <= 90 && Math.abs(lng) <= 180 ? { lat, lng } : {};
+    const [{ tags, cuisines }, restos] = await Promise.all([trends(), hotRestos(near)]);
     res.set('Cache-Control', 'public, max-age=300');
-    res.json({ tags: tags.slice(0, 10).map(({ tag, count }) => ({ tag, count })), cuisines: cuisines.slice(0, 6) });
+    res.json({ tags, cuisines, restos });
   } catch (err) {
     next(err);
   }

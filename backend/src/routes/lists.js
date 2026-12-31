@@ -11,6 +11,8 @@ const Photo = require('../models/Photo');
 const { saveCropped } = require('../services/images');
 const { dropFiles } = require('../services/profile');
 const { isPremium } = require('../utils/style');
+const { createLimiter } = require('../middleware/rateLimit');
+const { recordEvent } = require('../services/stats');
 
 const router = express.Router();
 
@@ -161,6 +163,9 @@ router.delete('/:id', requireAuth, loadList, requireOwner, requireCustom, async 
   }
 });
 
+// Pour les tendances, une même personne compte une fois par jour et par resto, quoi qu'elle ajoute ou retire
+const savedToday = createLimiter({ max: 1, windowMs: 24 * 60 * 60 * 1000 });
+
 // Ajouter un resto (sans doublon)
 router.post('/:id/restos', requireAuth, loadList, requireWrite, async (req, res, next) => {
   try {
@@ -170,7 +175,9 @@ router.post('/:id/restos', requireAuth, loadList, requireWrite, async (req, res,
     if (req.list.restos.length >= MAX_RESTOS && !req.list.restos.some((r) => sameId(r, id))) {
       throw httpError(400, `A list can hold up to ${MAX_RESTOS} restos`);
     }
-    await List.updateOne({ _id: req.list._id }, { $addToSet: { restos: id } });
+    const { modifiedCount } = await List.updateOne({ _id: req.list._id }, { $addToSet: { restos: id } });
+    const own = (req.user.restos || []).some((r) => sameId(r, id));
+    if (modifiedCount && !own && !savedToday.take(`${req.user._id} ${id}`)) await recordEvent(id, 'saves');
     res.json({ list: await reload(req.list._id, req.user._id) });
   } catch (err) {
     next(err);

@@ -7,6 +7,7 @@ import { useAuth } from '../auth/useAuth.js'
 import Loader from '../components/Loader.jsx'
 import { REASON_LABEL, TYPE_LABEL } from '../utils/reports.js'
 import { formatSiret } from '../utils/siret.js'
+import { WHY_LABELS } from '../utils/why.js'
 
 const REFUSAL_PRESETS = ['Adresse introuvable', 'Doublon d’un resto déjà présent', 'Ce n’est pas un restaurant', 'Informations insuffisantes', 'Contenu inapproprié']
 const date = (d) => new Date(d).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' })
@@ -594,6 +595,27 @@ function DisputeQueue({ onChange }) {
   )
 }
 
+// Le fil propose-t-il de bons restos ? Sur 30 jours, la part des restos montrés qui ont été ouverts, par raison affichée
+function FeedQuality() {
+  const [items, setItems] = useState(null)
+  useEffect(() => {
+    api.get('/admin/feed').then((res) => setItems(res.data.items)).catch(() => setItems([]))
+  }, [])
+  if (!items) return <Loader />
+  if (!items.length) return <Empty>Pas encore de chiffres : ils arrivent quand des membres font défiler leur fil.</Empty>
+  return (
+    <table className="feedstats">
+      <caption>Restos montrés dans le fil, 30 derniers jours</caption>
+      <thead><tr><th scope="col">Pourquoi</th><th scope="col">Montrés</th><th scope="col">Ouverts</th><th scope="col">Part</th></tr></thead>
+      <tbody>
+        {items.map((r) => (
+          <tr key={r.why}><th scope="row">{WHY_LABELS[r.why] || r.why}</th><td>{r.shown}</td><td>{r.opened}</td><td>{Math.round((r.opened / r.shown) * 100)} %</td></tr>
+        ))}
+      </tbody>
+    </table>
+  )
+}
+
 export default function Admin() {
   const { user } = useAuth()
   const [tab, setTab] = useState('pending')
@@ -628,6 +650,7 @@ export default function Admin() {
     ['suggestions', 'Corrections', stats.suggestions],
     ['reports', 'Signalements', stats.reports],
     ['rejected', 'Refusées', null],
+    ['feed', 'Fil', null],
   ]
   return (
     <section className="wrap admin fade-in">
@@ -641,7 +664,9 @@ export default function Admin() {
           </button>
         ))}
       </div>
-      {tab === 'suggestions' ? (
+      {tab === 'feed' ? (
+        <FeedQuality />
+      ) : tab === 'suggestions' ? (
         <SuggestionQueue key="suggestions" all onChange={refreshStats} empty={<Empty>Aucune correction à vérifier.</Empty>} />
       ) : tab === 'reports' ? (
         <ReportQueue key="reports" onChange={refreshStats} />
