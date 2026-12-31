@@ -12,6 +12,8 @@ import ReviewsSection from '../components/ReviewsSection.jsx'
 import SourceNote from '../components/SourceNote.jsx'
 import { useLists } from '../lists/useLists.js'
 import { canEditResto, fmt, isVideo, mapsUrl, safeWebsite } from '../utils/resto.js'
+import { usePageTitle } from '../hooks/usePageTitle.js'
+import ShareButton from '../components/ShareButton.jsx'
 import NotFound from './NotFound.jsx'
 
 function Rate({ value, label, total }) {
@@ -62,6 +64,7 @@ export default function RestoDetail() {
   }, [loaded])
 
   const { status, resto: r } = state
+  usePageTitle(r ? `${r.name}, ${r.location.city}` : status === 'missing' ? 'Page introuvable' : undefined)
   if (status === 'loading') return <Loader />
   if (status === 'missing') return <NotFound />
   if (status === 'error') return <p className="alert wrap">Impossible de charger ce resto. Réessaie dans un instant.</p>
@@ -111,6 +114,7 @@ export default function RestoDetail() {
           </div>
         </div>
         <div className="detail__tools">
+        <ShareButton path={`/restos/${r._id}`} title={r.name} text={`${r.name}, ${r.location.city}`} />
         {canEdit && (
           <Link to={`/restos/${r._id}/modifier`} className="btn btn--secondary btn--small">
             Modifier la fiche
