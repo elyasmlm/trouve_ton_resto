@@ -46,7 +46,7 @@ router.post('/', requireRole('restaurateur'), async (req, res, next) => {
     });
     const admins = await User.find({ role: 'admin' }).distinct('_id');
     await notify(admins, 'dispute_report', `${req.user.username} signale une usurpation sur « ${resto.name} ».`, { dispute: dispute._id, resto: resto._id });
-    await notify(owners, 'dispute_opened', `Un autre restaurateur conteste ton rattachement à « ${resto.name} ». Un admin va vérifier, tu seras prévenu.`, { dispute: dispute._id, resto: resto._id });
+    await notify(owners, 'dispute_opened', `Un autre restaurateur conteste ton rattachement à « ${resto.name} ». Notre équipe va vérifier, tu seras prévenu.`, { dispute: dispute._id, resto: resto._id });
     res.status(201).json({ dispute: { _id: dispute._id, status: dispute.status } });
   } catch (err) {
     next(err);

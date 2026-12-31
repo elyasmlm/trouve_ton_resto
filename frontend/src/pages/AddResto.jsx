@@ -213,8 +213,8 @@ export default function AddResto() {
           {target?.added_existing
             ? 'a bien reçu tes photos.'
             : target?.mine
-              ? 'est ajouté. Ta demande de rattachement est en attente : un admin vérifie ton SIRET, tu seras prévenu dans tes notifications.'
-              : 'est ajouté. Il apparaîtra comme « non vérifié » jusqu’à ce qu’un admin le contrôle.'}
+              ? 'est ajouté. Ta demande de rattachement est en attente : notre équipe vérifie ton SIRET, tu seras prévenu dans tes notifications.'
+              : 'est ajouté. Il apparaîtra comme « non vérifié » jusqu’à ce que notre équipe le contrôle.'}
         </p>
         {note && <p className="notice notice--soft">{note}</p>}
         <div className="prefs__actions" style={{ justifyItems: 'center' }}>
@@ -341,7 +341,7 @@ export default function AddResto() {
                 <input type="checkbox" checked={mine} onChange={(e) => setMine(e.target.checked)} />
                 <span>C’est mon resto</span>
               </label>
-              <p className="field__hint">Pour prouver que c’est bien ton restaurant, renseigne son SIRET. Il est comparé à la base officielle Sirene, puis un admin valide : tu pourras ensuite modifier la fiche et répondre aux avis.</p>
+              <p className="field__hint">Pour prouver que c’est bien ton restaurant, renseigne son SIRET. Il est comparé à la base officielle Sirene, puis notre équipe valide : tu pourras ensuite modifier la fiche et répondre aux avis.</p>
               {mine && <CompanyFields siret={proof.siret} companyName={proof.companyName} onChange={(patch) => setProof((p) => ({ ...p, ...patch }))} />}
             </fieldset>
           )}

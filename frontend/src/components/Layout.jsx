@@ -41,7 +41,7 @@ function SearchBar() {
         aria-label="Chercher un resto"
         value={q}
         onChange={(e) => setQ(e.target.value)}
-        onFocus={() => navigate(q.trim() ? `/recherche?q=${encodeURIComponent(q.trim())}` : '/recherche', { state: { focus: true } })}
+        onClick={() => navigate(q.trim() ? `/recherche?q=${encodeURIComponent(q.trim())}` : '/recherche', { state: { focus: true } })}
       />
     </form>
   )
@@ -110,7 +110,7 @@ function Footer() {
     <footer className="footer">
       <div className="footer__inner">
         <div>
-          <Link to="/" className="logo">
+          <Link to="/" className="logo" aria-label="Trouve Ton Resto, accueil">
             <LogoMark className="logo__mark" />
             <span>Trouve Ton Resto</span>
           </Link>

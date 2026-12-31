@@ -19,7 +19,7 @@ const MAX_PENDING_CLAIMS = 20;
 router.get('/mine', async (req, res, next) => {
   try {
     const [restos, claims] = await Promise.all([
-      Resto.find({ _id: { $in: req.user.restos || [] } }).select('name location.city location.street verified status').sort({ name: 1 }).lean(),
+      Resto.find({ _id: { $in: req.user.restos || [] } }).select('name location.city location.street verified status rejection_reason').sort({ name: 1 }).lean(),
       Claim.find({ user: req.user._id, status: { $ne: 'approved' } }).sort({ created_at: -1 }).populate('resto', 'name location.city location.street').lean(),
     ]);
     const waiting = await waitingQuestions(restos.map((r) => r._id));

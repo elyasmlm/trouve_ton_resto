@@ -34,6 +34,7 @@ export default function FeedReels({ f }) {
   const status = feed.status
   return (
     <>
+      <h1 className="sr-only">{user ? 'Ton fil' : 'Les restos du moment'}</h1>
       <header className="reels__top">
         <div className="reels__bar">
           <Link to="/" aria-label="Trouve Ton Resto" className="reels__logo">

@@ -114,9 +114,12 @@ async function moderate(req, res, next, update) {
     if (!validId(req.params.id)) throw httpError(404, 'Resto not found');
     const resto = await Resto.findByIdAndUpdate(req.params.id, update, { returnDocument: 'after' });
     if (!resto) throw httpError(404, 'Resto not found');
-    if (resto.added_by && !resto.added_by.equals(req.user._id)) {
-      if (resto.verified) await notify(resto.added_by, 'resto_verified', `Ta fiche « ${resto.name} » a été validée, elle est visible par tous.`, { resto: resto._id });
-      else if (resto.status === 'rejected') await notify(resto.added_by, 'resto_rejected', `Ta fiche « ${resto.name} » a été refusée : ${resto.rejection_reason}`, { resto: resto._id });
+    // un refus concerne aussi le restaurateur rattaché, pas seulement la personne qui a ajouté la fiche
+    const owners = resto.status === 'rejected' ? await User.distinct('_id', { restos: resto._id }) : [];
+    const told = [resto.added_by, ...owners].filter((id) => id && !id.equals(req.user._id));
+    if (told.length) {
+      if (resto.verified) await notify(told, 'resto_verified', `Ta fiche « ${resto.name} » a été validée, elle est visible par tous.`, { resto: resto._id });
+      else if (resto.status === 'rejected') await notify(told, 'resto_rejected', `La fiche « ${resto.name} » a été refusée : ${resto.rejection_reason}`, { resto: resto._id });
     }
     res.locals.progressFor = [resto.added_by];
     res.json({ resto });
@@ -383,7 +386,7 @@ router.post('/reports/:id/resolve', async (req, res, next) => {
         author = await clearProfile(report.target);
       } else {
         const resto = await Resto.findByIdAndUpdate(report.target, { $set: { verified: false, status: 'rejected', rejection_reason: `Signalement : ${report.reason}` } });
-        author = resto?.added_by;
+        author = resto && [resto.added_by, ...(await User.distinct('_id', { restos: resto._id }))].filter(Boolean);
       }
       const what = { photo: 'Ta photo', review: 'Ton avis', resto: 'Ta fiche', user: 'Le contenu de ton profil', message: 'Ton message', post: 'Ta publication', question: 'Ta question', answer: 'Ta réponse' }[report.type];
       if (author) await notify(author, 'content_removed', `${what} a été retiré(e) suite à un signalement.`, { resto: report.resto });

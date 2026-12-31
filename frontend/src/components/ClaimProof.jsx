@@ -19,7 +19,7 @@ export default function ClaimProof({ claim, onChanged }) {
   if (claim.proof?.verified_at) {
     return (
       <p className="proof proof--ok">
-        ✓ Contact vérifié par code ({CHANNEL[claim.proof.channel]} {claim.proof.masked}). Un admin va examiner ta demande.
+        ✓ Contact vérifié par code ({CHANNEL[claim.proof.channel]} {claim.proof.masked}). Notre équipe va examiner ta demande.
       </p>
     )
   }

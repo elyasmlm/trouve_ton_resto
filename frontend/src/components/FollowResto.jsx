@@ -12,7 +12,7 @@ export default function FollowResto({ restoId, community, onChange }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   if (!user) {
-    return <Link to="/connexion" state={{ from: location.pathname, notice: 'Connecte-toi pour suivre un resto.' }} className="btn btn--secondary btn--small">Suivre</Link>
+    return <Link to="/connexion" state={{ from: location.pathname + location.search, notice: 'Connecte-toi pour suivre un resto.' }} className="btn btn--secondary btn--small">Suivre</Link>
   }
   const run = async (call) => {
     setBusy(true)

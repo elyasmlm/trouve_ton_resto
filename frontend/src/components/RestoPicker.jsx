@@ -10,13 +10,17 @@ export default function RestoPicker({ label, onPick, exclude = [] }) {
   useEffect(() => {
     const term = q.trim()
     if (term.length < 2) return setResults(null)
+    let cancelled = false
     const timer = setTimeout(() => {
       api
         .get('/restos', { params: { q: term, sort: 'for_you', limit: 6 } })
-        .then((res) => setResults(res.data.items))
-        .catch(() => setResults([]))
+        .then((res) => !cancelled && setResults(res.data.items))
+        .catch(() => !cancelled && setResults([]))
     }, 250)
-    return () => clearTimeout(timer)
+    return () => {
+      cancelled = true
+      clearTimeout(timer)
+    }
   }, [q])
 
   return (

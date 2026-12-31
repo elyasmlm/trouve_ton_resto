@@ -28,7 +28,7 @@ export default function OpeningHours({ hours }) {
         {DAYS.map(([key, label]) => (
           <div key={key} className={key === today ? 'is-today' : ''}>
             <dt>{label}</dt>
-            <dd>{weekly[key]?.length ? weekly[key].map((s) => `${s.open} – ${s.close}`).join(' · ') : 'Fermé'}</dd>
+            <dd>{weekly[key]?.length ? weekly[key].map((s) => (s.open === s.close ? '24 h/24' : `${s.open} – ${s.close}`)).join(' · ') : 'Fermé'}</dd>
           </div>
         ))}
       </dl>

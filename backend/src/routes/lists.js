@@ -43,7 +43,16 @@ function serialize(list, userId) {
   };
 }
 
-const reload = async (id, userId) => serialize(await populateList(List.findById(id)), userId);
+// Les fiches refusées restent enregistrées (elles reviennent si la fiche est rétablie), mais ne sont ni comptées ni montrées
+async function present(lists, userId) {
+  const hidden = new Set((await Resto.distinct('_id', { _id: { $in: lists.flatMap((l) => l.restos) }, status: 'rejected' })).map(String));
+  return lists.map((l) => {
+    const list = serialize(l, userId);
+    const restos = list.restos.filter((id) => !hidden.has(id));
+    return { ...list, restos, count: restos.length };
+  });
+}
+const reload = async (id, userId) => (await present([await populateList(List.findById(id))], userId))[0];
 
 // Charge la liste et calcule les droits. Une liste privée inaccessible répond 404 (on ne révèle pas son existence).
 async function loadList(req, res, next) {
@@ -71,8 +80,7 @@ router.get('/', requireAuth, async (req, res, next) => {
   try {
     await ensureDefaultLists(req.user._id);
     const lists = await populateList(List.find({ $or: [{ user: req.user._id }, { collaborators: req.user._id }] }));
-    const items = lists
-      .map((l) => serialize(l, req.user._id))
+    const items = (await present(lists, req.user._id))
       .sort((a, b) => ORDER[a.type] - ORDER[b.type] || new Date(b.updated_at) - new Date(a.updated_at));
     // couverture automatique : une photo de chacun des premiers restos de la liste
     const firsts = items.map((l) => l.restos.slice(0, 6));
@@ -104,10 +112,10 @@ router.post('/', requireAuth, async (req, res, next) => {
 router.get('/:id', loadList, async (req, res, next) => {
   try {
     const uid = req.user && req.user._id;
-    const docs = await Resto.find({ _id: { $in: req.list.restos } }).lean();
+    const docs = await Resto.find({ _id: { $in: req.list.restos }, status: { $ne: 'rejected' } }).lean();
     const byId = new Map(docs.map((r) => [String(r._id), r]));
     const restos = req.list.restos.map((id) => byId.get(String(id))).filter(Boolean);
-    res.json({ list: serialize(req.list, uid), restos, can_write: req.canWrite });
+    res.json({ list: (await present([req.list], uid))[0], restos, can_write: req.canWrite });
   } catch (err) {
     next(err);
   }
@@ -171,7 +179,7 @@ router.post('/:id/restos', requireAuth, loadList, requireWrite, async (req, res,
   try {
     const id = req.body?.resto;
     if (!mongoose.isValidObjectId(id)) throw httpError(400, 'resto must be a valid id');
-    if (!(await Resto.exists({ _id: id }))) throw httpError(404, 'Resto not found');
+    if (!(await Resto.exists({ _id: id, status: { $ne: 'rejected' } }))) throw httpError(404, 'Resto not found');
     if (req.list.restos.length >= MAX_RESTOS && !req.list.restos.some((r) => sameId(r, id))) {
       throw httpError(400, `A list can hold up to ${MAX_RESTOS} restos`);
     }

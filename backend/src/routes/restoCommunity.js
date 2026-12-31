@@ -147,7 +147,7 @@ router.post('/questions', requireAuth, requireVerifiedMail, wrap(async (req, res
   }
   if ((await Question.countDocuments({ user: req.user._id, created_at: { $gte: today() } })) >= MAX_QUESTIONS_PER_DAY) throw httpError(429, `You can ask up to ${MAX_QUESTIONS_PER_DAY} questions per day`);
   const question = await Question.create({ resto: req.resto._id, user: req.user._id, text });
-  await notify(await User.distinct('_id', { restos: req.resto._id }), 'question_new', `Question sur « ${req.resto.name} » : ${text}`, { resto: req.resto._id, question: question._id });
+  await notify(await User.distinct('_id', { restos: req.resto._id }), 'question_new', `Question sur « ${req.resto.name} » : ${text}`, { resto: req.resto._id, question: question._id, by: req.user._id });
   return res.status(201).json({ question: await present(question, req.user) });
 }));
 
@@ -174,7 +174,7 @@ router.put('/questions/:questionId/answer', requireAuth, requireVerifiedMail, wr
     const full = official ? {} : { [`answers.${MAX_ANSWERS - 1}`]: { $exists: false } };
     const { modifiedCount } = await Question.updateOne({ _id: question._id, 'answers.user': { $ne: req.user._id }, ...full }, { $push: { answers: { user: req.user._id, text, official } } });
     if (!modifiedCount) throw httpError(409, 'This question already has enough answers');
-    if (!question.user.equals(req.user._id)) await notify(question.user, 'question_answered', `${official ? `« ${req.resto.name} »` : req.user.username} a répondu à ta question : ${text}`, { resto: req.resto._id, question: question._id });
+    if (!question.user.equals(req.user._id)) await notify(question.user, 'question_answered', `${official ? `« ${req.resto.name} »` : req.user.username} a répondu à ta question : ${text}`, { resto: req.resto._id, question: question._id, by: req.user._id });
   }
   res.json({ question: await present(await Question.findById(question._id), req.user) });
 }));

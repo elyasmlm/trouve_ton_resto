@@ -9,6 +9,7 @@ const MIN_PEERS = 5; // en dessous, une moyenne de voisins ne veut rien dire (et
 
 const parisDay = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris', year: 'numeric', month: '2-digit', day: '2-digit' });
 const dayKey = (date) => parisDay.format(date);
+const thisYear = () => Number(dayKey(new Date()).slice(0, 4));
 const round = (n) => Math.round(n * 10) / 10;
 const average = (list) => (list.length ? round(list.reduce((a, b) => a + b, 0) / list.length) : null);
 
@@ -69,4 +70,4 @@ async function restoStats(resto, now = new Date()) {
   };
 }
 
-module.exports = { MIN_PEERS, recordEvent, restoStats, neighbours, dayKey };
+module.exports = { MIN_PEERS, recordEvent, restoStats, neighbours, dayKey, thisYear };

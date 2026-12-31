@@ -52,12 +52,14 @@ export default function SearchBar({ value, onCommit, onPickCuisine, onPickTag, a
   // le texte change de l'extérieur (lien, retour arrière, « réinitialiser »)
   useEffect(() => setText(value), [value])
 
-  // validation différée pendant la frappe
+  // validation différée pendant la frappe. `latest` : un filtre choisi entre-temps ne doit pas être perdu.
+  const latest = useRef(onCommit)
+  latest.current = onCommit
   useEffect(() => {
     if (text.trim() === value.trim()) return undefined
-    const t = setTimeout(() => onCommit(text.trim()), 350)
+    const t = setTimeout(() => latest.current(text.trim()), 350)
     return () => clearTimeout(t)
-  }, [text]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [text, value])
 
   useEffect(() => {
     const q = text.trim()

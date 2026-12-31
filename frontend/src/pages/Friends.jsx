@@ -32,8 +32,13 @@ export default function Friends() {
 
   useEffect(() => {
     if (q.trim().length < 2) return setFound(null)
-    const timer = setTimeout(() => api.get('/members', { params: { q: q.trim() } }).then((res) => setFound(res.data.items)).catch(() => setFound([])), 250)
-    return () => clearTimeout(timer)
+    let cancelled = false
+    const show = (list) => !cancelled && setFound(list)
+    const timer = setTimeout(() => api.get('/members', { params: { q: q.trim() } }).then((res) => show(res.data.items)).catch(() => show([])), 250)
+    return () => {
+      cancelled = true
+      clearTimeout(timer)
+    }
   }, [q])
 
   return (

@@ -8,6 +8,7 @@ import { useAuth } from '../auth/useAuth.js'
 import { useLists } from '../lists/useLists.js'
 import { apiParams } from '../utils/searchParams.js'
 import { distance, fmt, mapsUrl } from '../utils/resto.js'
+import { track } from '../utils/track.js'
 import { ListPlusIcon, MapIcon } from './Icons.jsx'
 import SearchHints from './SearchHints.jsx'
 
@@ -17,6 +18,17 @@ const FRANCE = [46.6, 2.4]
 
 // cadrage de départ : l'outre-mer ne doit pas faire dézoomer sur le monde entier
 const inFrance = ([lat, lng]) => lat > 41 && lat < 52 && lng > -6 && lng < 11
+// Cadre qui contient l'essentiel des points : quelques restos éloignés ne doivent pas faire dézoomer sur tout le pays
+const middle = (values) => {
+  const sorted = [...values].sort((a, b) => a - b)
+  const cut = Math.floor(sorted.length * 0.05)
+  return [sorted[cut], sorted[sorted.length - 1 - cut]]
+}
+const frame = (points) => {
+  const [[south, north], [west, east]] = [middle(points.map((p) => p[0])), middle(points.map((p) => p[1]))]
+  return [[south, west], [north, east]]
+}
+
 const pin = (cls) => L.divIcon({ className: 'pin-wrap', html: `<span class="pin ${cls}"></span>`, iconSize: [30, 36], iconAnchor: [15, 34] })
 const ICONS = { normal: pin(''), selected: pin('pin--on') }
 
@@ -44,9 +56,13 @@ function Loader({ filters, coords, onData, onState }) {
   const map = useMap()
   const request = useRef(0)
   const first = useRef(true)
+  const query = useRef(filters.q)
 
   const load = useCallback(() => {
     const id = ++request.current
+    // un autre texte peut viser une autre ville : la carte suit les nouveaux résultats
+    if (query.current !== filters.q) first.current = Boolean(filters.q)
+    query.current = filters.q
     const b = map.getBounds()
     const clamp = (n, max) => Math.max(-max, Math.min(max, n))
     // à la première ouverture sans position, on cherche partout pour cadrer les résultats
@@ -61,7 +77,7 @@ function Loader({ filters, coords, onData, onState }) {
         // première ouverture sans position : on cadre les résultats
         if (first.current && !coords && data.total) {
           const pts = [...data.items.filter((r) => r.geo).map((r) => [r.geo.coordinates[1], r.geo.coordinates[0]]), ...(data.clusters || []).map((c) => [c.lat, c.lng])].filter(inFrance)
-          if (pts.length) map.fitBounds(pts, { padding: [40, 40], maxZoom: 14 })
+          if (pts.length) map.fitBounds(frame(pts), { padding: [40, 40], maxZoom: 14 })
         }
         first.current = false
       })
@@ -106,7 +122,9 @@ function Preview({ resto: r, cuisineNames, onClose }) {
       <button type="button" className="mapcard__close" onClick={onClose} aria-label="Fermer l’aperçu">
         ✕
       </button>
-      <h3>{r.name}</h3>
+      <h3>
+        <Link to={`/restos/${r._id}`} className="resto__link">{r.name}</Link>
+      </h3>
       <p className="mapcard__meta">
         {[cuisines.join(', '), r.price_range, r.rating_avg != null && `★ ${fmt(r.rating_avg)}`, dist].filter(Boolean).join(' · ')}
       </p>
@@ -121,7 +139,7 @@ function Preview({ resto: r, cuisineNames, onClose }) {
         </div>
       )}
       <div className="actions">
-        <a href={mapsUrl(r)} target="_blank" rel="noopener noreferrer">
+        <a href={mapsUrl(r)} onClick={track(r._id, 'directions')} target="_blank" rel="noopener noreferrer">
           <MapIcon /> Itinéraire
         </a>
         {user ? (

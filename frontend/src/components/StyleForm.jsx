@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import api from '../api/client.js'
 import { errorMessage } from '../api/errors.js'
@@ -45,6 +45,15 @@ export default function StyleForm() {
     }
   }
 
+  // le nuancier envoie chaque couleur traversée : on n'enregistre que celle où l'on s'arrête
+  const [color, setColor] = useState(style.color || '#c98a08')
+  const pause = useRef(null)
+  const pickColor = (value) => {
+    setColor(value)
+    clearTimeout(pause.current)
+    pause.current = setTimeout(() => save({ theme: 'perso', color: value }), 600)
+  }
+
   const accent = accentOf(style)
   return (
     <div className="form">
@@ -87,7 +96,7 @@ export default function StyleForm() {
             <button key={key} type="button" className="swatch" style={{ background: color }} disabled={paid && !premium} aria-pressed={(style.theme || 'bistrot') === key} onClick={() => save({ theme: key })}><span>{label}{paid && !premium && <Lock />}</span></button>
           ))}
           <label className="swatch swatch--pick" style={{ background: style.color || '#ffffff' }} data-on={style.theme === 'perso' || undefined}>
-            <input type="color" value={style.color || '#c98a08'} disabled={!premium} onChange={(e) => save({ theme: 'perso', color: e.target.value })} />
+            <input type="color" value={color} disabled={!premium} onChange={(e) => pickColor(e.target.value)} />
             <span>Ma couleur{!premium && <Lock />}</span>
           </label>
         </div>

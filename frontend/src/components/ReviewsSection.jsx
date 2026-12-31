@@ -299,7 +299,7 @@ export default function ReviewsSection({ resto, onChange }) {
 
       {!user && (
         <p>
-          <Link to="/connexion" state={{ from: location.pathname, notice: 'Connecte-toi pour donner ton avis.' }}>
+          <Link to="/connexion" state={{ from: location.pathname + location.search, notice: 'Connecte-toi pour donner ton avis.' }}>
             Connecte-toi
           </Link>{' '}
           pour donner ton avis.

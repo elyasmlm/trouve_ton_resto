@@ -32,3 +32,22 @@ it('ajoute un repas au journal, et publie un avis seulement si on le demande', a
   expect(reload).toHaveBeenCalled()
   expect(onSaved).toHaveBeenCalledWith({ _id: 'v' }, { reviewed: true })
 })
+
+
+it('ne note pas le repas deux fois quand l’avis n’a pas pu partir', async () => {
+  const post = vi.spyOn(api, 'post').mockResolvedValueOnce({ data: { visit: { _id: 'v' } } }).mockRejectedValueOnce({ response: { status: 403, data: { error: 'Confirm your mail address first' } } })
+  const patch = vi.spyOn(api, 'patch').mockResolvedValue({ data: { visit: { _id: 'v' } } })
+  render(
+    <ListsContext.Provider value={{ reload: vi.fn() }}>
+      <LogSheet resto={{ _id: 'r', name: 'Chez Sam' }} canReview onClose={vi.fn()} />
+    </ListsContext.Provider>,
+  )
+  await userEvent.click(screen.getByRole('radio', { name: '4,0 sur 5' }))
+  await userEvent.click(screen.getByLabelText(/Publier aussi/))
+  await userEvent.click(screen.getByRole('button', { name: 'Ajouter à mon journal' }))
+  expect(await screen.findByText(/Confirme d’abord/)).toBeTruthy()
+  await userEvent.click(screen.getByLabelText(/Publier aussi/))
+  await userEvent.click(screen.getByRole('button', { name: 'Ajouter à mon journal' }))
+  expect(post.mock.calls.filter(([url]) => url === '/journal')).toHaveLength(1)
+  expect(patch.mock.calls[0][0]).toBe('/journal/v')
+})

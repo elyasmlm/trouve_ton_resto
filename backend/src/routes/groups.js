@@ -158,7 +158,7 @@ router.post('/:id/members', loadGroup, wrap(async (req, res) => {
     await checkRoom(other._id, req.group);
     if (await addMember(req.group, other._id)) {
       await postMessage(req.group, null, `${req.user.username} a ajouté ${other.username}.`);
-      await notify(other._id, 'group_added', `${req.user.username} t’a ajouté au groupe « ${req.group.name} ».`, { group: req.group._id });
+      await notify(other._id, 'group_added', `${req.user.username} t’a ajouté au groupe « ${req.group.name} ».`, { group: req.group._id, by: req.user._id });
       live.send(req.group._id, 'update');
     }
   }
@@ -222,7 +222,7 @@ router.post('/:id/outings', loadGroup, wrap(async (req, res) => {
   if ((await Outing.countDocuments({ group: req.group._id, status: 'open' })) >= MAX_OPEN_OUTINGS) throw httpError(400, `A group can have up to ${MAX_OPEN_OUTINGS} open outings`);
   const outing = await Outing.create({ group: req.group._id, by: req.user._id, title, when: date });
   await postMessage(req.group, null, `${req.user.username} lance une sortie${outing.title ? ` : ${outing.title}` : ''}. À vous de proposer !`);
-  await notify(req.group.members.map((m) => m.user).filter((id) => !id.equals(req.user._id)), 'outing_started', `« ${req.group.name} » : ${req.user.username} demande où on mange.`, { group: req.group._id });
+  await notify(req.group.members.map((m) => m.user).filter((id) => !id.equals(req.user._id)), 'outing_started', `« ${req.group.name} » : ${req.user.username} demande où on mange.`, { group: req.group._id, by: req.user._id });
   live.send(req.group._id, 'update');
   res.status(201).json({ outing: (await presentOutings([outing], req.user._id))[0] });
 }));

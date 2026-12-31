@@ -4,7 +4,7 @@ import api from '../api/client.js'
 import { errorMessage } from '../api/errors.js'
 import CodeEntry from './CodeEntry.jsx'
 
-const STATUS = { open: 'En attente d’un admin', verifying: 'Code envoyé au restaurant', verified: 'Code validé, décision de l’admin à venir', resolved: 'Terminé' }
+const STATUS = { open: 'En attente de notre équipe', verifying: 'Code envoyé au restaurant', verified: 'Code validé, décision à venir', resolved: 'Terminé' }
 const where = (r) => [r.location?.street, r.location?.city].filter(Boolean).join(', ')
 
 // Les litiges d'usurpation où l'on est impliqué (comme signalant ou comme compte contesté)
@@ -35,7 +35,7 @@ export default function DisputesSection() {
             {d.status === 'verifying' && d.challenge && (
               <div className="mine__proof">
                 <p>
-                  Un admin a envoyé un code au contact du restaurant. Si c’est bien le tien, saisis-le ici : seul celui qui contrôle ce contact peut le connaître.
+                  Notre équipe a envoyé un code au contact du restaurant. Si c’est bien le tien, saisis-le ici : seul celui qui contrôle ce contact peut le connaître.
                 </p>
                 <CodeEntry
                   masked={d.challenge.masked}
@@ -52,7 +52,7 @@ export default function DisputesSection() {
               </div>
             )}
             {d.status === 'verified' && (
-              <p className="mine__proof">{d.verified_role === d.role ? 'Tu as saisi le bon code.' : 'L’autre partie a saisi le bon code.'} Un admin va trancher.</p>
+              <p className="mine__proof">{d.verified_role === d.role ? 'Tu as saisi le bon code.' : 'L’autre partie a saisi le bon code.'} Notre équipe va trancher.</p>
             )}
             {d.status === 'resolved' && d.note && <p className="mine__proof">Décision : {d.note}</p>}
             {d.status === 'resolved' && d.outcome === 'transfer' && d.role === 'challenger' && (
