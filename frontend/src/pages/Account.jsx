@@ -105,6 +105,9 @@ export default function Account() {
       <button type="button" className="btn btn--link btn--block" onClick={leaveEverywhere}>
         Me déconnecter de tous mes appareils
       </button>
+      <Link to="/compte/supprimer" className="btn btn--link btn--block">
+        Mes données et suppression du compte
+      </Link>
       {error && (
         <p className="alert" role="alert" style={{ marginTop: 12 }}>
           {error}

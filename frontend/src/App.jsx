@@ -3,6 +3,8 @@ import Layout from './components/Layout.jsx'
 import RequireAuth from './auth/RequireAuth.jsx'
 import Home from './pages/Home.jsx'
 import Login from './pages/Login.jsx'
+import DeleteAccount from './pages/DeleteAccount.jsx'
+import { Conditions, Confidentialite, MentionsLegales } from './pages/Legal.jsx'
 import RestoStats from './pages/RestoStats.jsx'
 import Badges from './pages/Badges.jsx'
 import ForgotPassword from './pages/ForgotPassword.jsx'
@@ -126,6 +128,17 @@ export default function App() {
             </RequireAuth>
           }
         />
+        <Route
+          path="compte/supprimer"
+          element={
+            <RequireAuth>
+              <DeleteAccount />
+            </RequireAuth>
+          }
+        />
+        <Route path="mentions-legales" element={<MentionsLegales />} />
+        <Route path="confidentialite" element={<Confidentialite />} />
+        <Route path="conditions" element={<Conditions />} />
         <Route path="connexion" element={<Login />} />
         <Route path="mot-de-passe-oublie" element={<ForgotPassword />} />
         <Route path="inscription" element={<Register />} />

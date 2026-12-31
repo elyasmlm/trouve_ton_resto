@@ -1,0 +1,70 @@
+// Droits RGPD : remettre à une personne ses données, et les effacer
+const Challenge = require('../models/Challenge');
+const Claim = require('../models/Claim');
+const Dispute = require('../models/Dispute');
+const List = require('../models/List');
+const Notification = require('../models/Notification');
+const PasswordReset = require('../models/PasswordReset');
+const Photo = require('../models/Photo');
+const Report = require('../models/Report');
+const Resto = require('../models/Resto');
+const Review = require('../models/Review');
+const User = require('../models/User');
+const { removeImageFiles } = require('./images');
+const { recomputeInsideRating } = require('./ratings');
+
+async function exportData(user) {
+  const id = user._id;
+  const [reviews, replies, photos, lists, claims, disputes, reports, notifications, restos] = await Promise.all([
+    Review.find({ user: id }).select('-__v -reply.user').lean(),
+    Review.find({ 'reply.user': id }).select('resto reply.text reply.date').lean(),
+    Photo.find({ user: id }).select('-__v').lean(),
+    List.find({ user: id }).select('name type restos is_public created_at').lean(),
+    Claim.find({ user: id }).select('resto siret company_name status created_at').lean(),
+    Dispute.find({ challenger: id }).select('resto siret company_name message status created_at').lean(),
+    Report.find({ reporter: id }).select('type target reason details status created_at').lean(),
+    Notification.find({ user: id }).select('message read created_at').lean(),
+    Resto.find({ added_by: id }).select('name location created_at').lean(),
+  ]);
+  return { exported_at: new Date(), account: user.toJSON(), reviews, replies, photos, lists, claims, disputes, reports, notifications, restos_added: restos };
+}
+
+// Efface le compte et ce que la personne a publié. Les fiches de restos qu'elle a ajoutées restent, sans son nom.
+// Le compte est supprimé en dernier : si une étape échoue, la personne peut recommencer.
+async function deleteAccount(user) {
+  const id = user._id;
+  const [reviews, photos, lists, claims, disputes] = await Promise.all([
+    Review.find({ user: id }).select('resto').lean(),
+    Photo.find({ user: id }).lean(),
+    List.find({ user: id }).distinct('_id'),
+    Claim.find({ user: id }).distinct('_id'),
+    Dispute.find({ challenger: id }).distinct('_id'),
+  ]);
+  const reviewIds = reviews.map((r) => r._id);
+
+  await Promise.all(photos.map((p) => removeImageFiles(p).catch((err) => console.warn('Photo file not removed:', err.message))));
+  await Promise.all([
+    Review.deleteMany({ user: id }),
+    Review.updateMany({ 'reply.user': id }, { $unset: { reply: '' } }),
+    Photo.deleteMany({ user: id }),
+    List.deleteMany({ user: id }),
+    List.updateMany({ collaborators: id }, { $pull: { collaborators: id } }),
+    Claim.deleteMany({ user: id }),
+    Dispute.deleteMany({ challenger: id }),
+    Dispute.updateMany({ against: id }, { $pull: { against: id } }),
+    Challenge.deleteMany({ $or: [{ ref: { $in: [...claims, ...disputes] } }, { created_by: id }] }),
+    Report.deleteMany({ $or: [{ reporter: id }, { target: { $in: [...reviewIds, ...photos.map((p) => p._id)] } }] }),
+    PasswordReset.deleteMany({ user: id }),
+    Resto.updateMany({ added_by: id }, { $unset: { added_by: '' } }),
+    // ses notifications, et celles d'autres comptes qui la citent (avis, invitation, demande, litige)
+    Notification.deleteMany({
+      $or: [{ user: id }, { 'data.review': { $in: reviewIds } }, { 'data.list': { $in: lists } }, { 'data.claim': { $in: claims } }, { 'data.dispute': { $in: disputes } }],
+    }),
+  ]);
+  for (const resto of new Set(reviews.map((r) => String(r.resto)))) {
+    await recomputeInsideRating(reviews.find((r) => String(r.resto) === resto).resto);
+  }
+  await User.deleteOne({ _id: id });
+}
+
+module.exports = { exportData, deleteAccount };

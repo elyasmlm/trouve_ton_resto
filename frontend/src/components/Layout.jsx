@@ -115,6 +115,11 @@ function Footer() {
             <Link to="/recherche">Recherche</Link>
             <Link to="/ajouter">Ajouter un resto</Link>
           </nav>
+          <nav className="footer__legal" aria-label="Informations légales">
+            <Link to="/mentions-legales">Mentions légales</Link>
+            <Link to="/confidentialite">Confidentialité</Link>
+            <Link to="/conditions">Conditions d’utilisation</Link>
+          </nav>
           <small>© {new Date().getFullYear()} Trouve Ton Resto</small>
         </div>
       </div>

@@ -96,6 +96,10 @@ export default function Register() {
               {error}
             </p>
           )}
+          <p className="field__hint">
+            En créant un compte, tu acceptes les <Link to="/conditions">conditions d’utilisation</Link>. Ce que nous faisons de tes données :{' '}
+            <Link to="/confidentialite">confidentialité</Link>.
+          </p>
           <button className="btn btn--primary btn--block" disabled={busy}>
             {busy ? 'Création…' : pro ? 'Créer mon compte restaurateur' : 'Créer mon compte'}
           </button>
