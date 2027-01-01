@@ -30,11 +30,12 @@ const Visit = require('../models/Visit');
 const { propose } = require('../services/suggestions');
 
 const { checkSizes } = require('../utils/restoLimits');
+const { DIET, DIET_RULE, hasDiet, answered } = require('../utils/diet');
 
 const router = express.Router();
 
 const EDITABLE = [
-  'name', 'price_range', 'cuisines', 'meal_types', 'halal_certificate', 'vegan',
+  'name', 'price_range', 'cuisines', 'meal_types', 'halal_certificate', 'vegan', 'pescetarian',
   'social_networks', 'phone_numbers', 'website', 'tags', 'description',
 ];
 const ADMIN_ONLY = ['verified', 'status'];
@@ -46,11 +47,8 @@ function toGeo(input) {
   return { type: 'Point', coordinates: coordinates.map(Number) };
 }
 
-// Règle de l'appli : chaque resto est halal, ou à défaut propose au moins une option végétarienne.
-// (`vegan` = « options végé / vegan », `halal_certificate` = « halal ».)
-const DIET_RULE = 'A resto must be halal or offer a vegetarian option';
 function checkDiet(resto) {
-  if (!resto.halal_certificate && !resto.vegan) throw httpError(400, DIET_RULE);
+  if (!hasDiet(resto)) throw httpError(400, DIET_RULE);
 }
 // modifier la fiche (hors champs de modération réservés aux admins) oblige à respecter la règle
 const touchesContent = (body) => EDITABLE.some((key) => body[key] !== undefined) || body.location !== undefined || body.geo !== undefined;
@@ -61,7 +59,7 @@ function applyBody(resto, body, isAdmin) {
     // une chaîne vide retire la valeur (vider le site web, le budget ou la description depuis « Modifier la fiche »)
     if (body[key] !== undefined) resto.set(key, body[key] === '' ? undefined : body[key]);
   }
-  if (body.vegan !== undefined) resto.set('vegan_likely', undefined); // quelqu'un a répondu : ce n'est plus une supposition
+  for (const field of DIET) if (body[field] !== undefined) answered(resto, field);
   if (body.location && typeof body.location === 'object') {
     for (const key of LOCATION_FIELDS) {
       if (body.location[key] !== undefined) resto.set(`location.${key}`, body.location[key]);

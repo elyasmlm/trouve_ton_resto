@@ -4,6 +4,7 @@ import AdNote from './AdNote.jsx'
 import { FlagIcon, NotForMeIcon, SlidersIcon } from './Icons.jsx'
 import ReportButton from './ReportButton.jsx'
 import Sheet from './Sheet.jsx'
+import { DIETS } from '../utils/resto.js'
 
 // « Plus » : ce qu'on fait rarement depuis le fil. Ce resto, puis le réglage du fil entier.
 export default function ReelMenu({ resto: r, photo, f, onClose }) {
@@ -21,7 +22,7 @@ export default function ReelMenu({ resto: r, photo, f, onClose }) {
       {r.ad && <AdNote resto={r} onHidden={(ad) => { onClose(); f.removeAd(ad) }} />}
       <h3>Régler mon fil</h3>
       <div className="chips-wrap" role="group" aria-label="Ne montrer que">
-        {[['halal', 'Halal'], ['vegan', 'Option végé']].map(([key, label]) => (
+        {DIETS.map(([key, label]) => (
           <button key={key} type="button" className="chip-btn" aria-pressed={f.diet === key} onClick={then(() => f.setDiet(key))}>{label}</button>
         ))}
         <button type="button" className="chip-btn" aria-pressed={Boolean(f.trending)} onClick={then(() => f.setFilter('trending', f.trending ? null : '1'))}>Ça cartonne</button>

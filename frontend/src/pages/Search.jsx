@@ -13,7 +13,7 @@ import { useMediaQuery } from '../hooks/useMediaQuery.js'
 import { useSearchResults } from '../hooks/useSearchResults.js'
 import { useRootClass, useScreen } from '../screens/ScreenContext.js'
 import { activeCount, EMPTY_FILTERS, MEALS, PRICES, readFilters, writeFilters } from '../utils/searchParams.js'
-import { number } from '../utils/resto.js'
+import { DIETS, number } from '../utils/resto.js'
 
 const SearchMap = lazy(() => import('../components/SearchMap.jsx'))
 const without = (arr, v) => arr.filter((x) => x !== v)
@@ -117,8 +117,7 @@ export default function Search() {
           <SlidersIcon />{count > 0 && <b>{count}</b>}
         </button>
         <Chip on={filters.open} onClick={() => set({ open: !filters.open })}>Ouvert maintenant</Chip>
-        <Chip on={filters.halal} onClick={() => set({ halal: !filters.halal })}>Halal</Chip>
-        <Chip on={filters.vegan} onClick={() => set({ vegan: !filters.vegan })}>Option végé</Chip>
+        {DIETS.map(([key, label]) => <Chip key={key} on={filters[key]} onClick={() => set({ [key]: !filters[key] })}>{label}</Chip>)}
         <Chip on={cheap} onClick={() => set({ price: cheap ? [] : ['1'] })}>Petit prix</Chip>
         {filters.verified && <Chip on removable onClick={() => set({ verified: false })}>Vérifiés</Chip>}
         {!cheap && filters.price.map((p) => (

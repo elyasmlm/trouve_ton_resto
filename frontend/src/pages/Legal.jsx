@@ -143,7 +143,7 @@ export function Conditions() {
         les notes, ni les avis, ni l’ordre des autres résultats. Les restos sont classés selon tes goûts, leur note, la distance et ce que tu cherches.
       </p>
       <h2>Restaurateurs</h2>
-      <p>Ce que tu publies au nom de ton resto doit être vrai : prix, dates et régime (halal, végétarien) engagent ton établissement.</p>
+      <p>Ce que tu publies au nom de ton resto doit être vrai : prix, dates et régime (halal, végétarien, pescétarien) engagent ton établissement.</p>
       <p>Ne rattache à ton compte que des restaurants que tu exploites ou représentes. Une fausse demande peut entraîner la fermeture du compte.</p>
     </Page>
   )

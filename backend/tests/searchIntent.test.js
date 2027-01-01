@@ -23,6 +23,8 @@ describe('parseIntent', () => {
   it('understands diet, distance, price and rating', () => {
     expect(read('burger halal près de moi')).toMatchObject({ tokens: ['burger'], halal: true, near: true });
     expect(read('resto végétarien')).toMatchObject({ tokens: [], vegan: true });
+    for (const q of ['resto pescétarien', 'pesco-végétarien', 'pescetarienne']) expect(read(q)).toMatchObject({ tokens: [], pescetarian: true, labels: ['pescétarien'] });
+    expect(read('pesco-végétarien').vegan).toBeUndefined();
     expect(read('un resto gastronomique').prices).toEqual(['€€€', '€€€€']);
     expect(read('le meilleur ramen')).toMatchObject({ tokens: ['ramen'], best: true });
   });

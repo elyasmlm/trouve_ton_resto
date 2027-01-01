@@ -8,9 +8,14 @@ export const distance = (m) =>
   m == null ? null : m < 1000 ? `${Math.round(m / 10) * 10} m` : m < 10_000 ? `${(m / 1000).toFixed(1).replace('.', ',')} km` : `${Math.round(m / 1000)} km`
 
 /** Régime du resto : ['Halal', 'Option végé probable']. « Probable » = déduit de sa cuisine, personne ne l'a encore confirmé. */
-export const diet = (r) => [r.halal_certificate && 'Halal', r.vegan && (r.vegan_likely && !r.verified ? 'Option végé probable' : 'Option végé')].filter(Boolean)
+const option = (r, key, label) => r[key] && (r[`${key}_likely`] && !r.verified ? `${label} probable` : label)
+export const diet = (r) => [r.halal_certificate && 'Halal', option(r, 'vegan', 'Option végé'), option(r, 'pescetarian', 'Option pescétarienne')].filter(Boolean)
+/** Rien n'est affirmé sur cette fiche : son régime est seulement déduit de sa cuisine. */
+export const onlyGuessed = (r) => !r.halal_certificate && !(r.vegan && !r.vegan_likely) && !(r.pescetarian && !r.pescetarian_likely)
+/** Filtres de régime, dans l'ordre où on les montre partout. */
+export const DIETS = [['halal', 'Halal'], ['vegan', 'Option végé'], ['pescetarian', 'Option pescétarienne']]
 /** Le même, avec « à confirmer » quand la fiche n'est pas vérifiée. */
-export const dietText = (r) => [...diet(r), !r.verified && !(r.vegan_likely && !r.halal_certificate) && 'à confirmer'].filter(Boolean).join(', ')
+export const dietText = (r) => [...diet(r), !r.verified && !onlyGuessed(r) && 'à confirmer'].filter(Boolean).join(', ')
 
 export function mapsUrl(r) {
   const dest = r.geo ? `${r.geo.coordinates[1]},${r.geo.coordinates[0]}` : `${r.name} ${r.location.street} ${r.location.city}`

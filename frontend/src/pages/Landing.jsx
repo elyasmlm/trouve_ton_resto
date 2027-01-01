@@ -155,7 +155,7 @@ export default function Landing() {
             <ul>{items.map(([Icon, text]) => <li key={text}><Icon /> {text}</li>)}</ul>
           </div>
         ))}
-        <p>Chaque resto est halal ou propose une option végé. Quand l’info n’est pas confirmée, on te le dit sur sa fiche.</p>
+        <p>Chaque resto est halal, ou propose une option végé ou pescétarienne. Quand l’info n’est pas confirmée, on te le dit sur sa fiche.</p>
       </section>
 
       <section className="shelf" aria-labelledby="badges">

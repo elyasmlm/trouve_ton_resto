@@ -12,8 +12,9 @@ import PlaceSearch from '../components/PlaceSearch.jsx'
 import { Field } from '../components/FormField.jsx'
 import RestoFields from '../components/RestoFields.jsx'
 import { WEEK, asUrl, locate, tagList } from '../utils/restoForm.js'
+import { DIETS } from '../utils/resto.js'
 
-const EMPTY = { name: '', street: '', zip: '', city: '', state: '', country: 'FR', cuisines: [], price: '', meals: [], vegan: false, halal: false, phone: '', website: '', description: '', instagram: '', facebook: '', tags: '' }
+const EMPTY = { name: '', street: '', zip: '', city: '', state: '', country: 'FR', cuisines: [], price: '', meals: [], vegan: false, pescetarian: false, halal: false, phone: '', website: '', description: '', instagram: '', facebook: '', tags: '' }
 
 const showSlots = (slots = []) =>
   !slots.length ? 'Fermé' : slots.map((s) => (s.open === s.close ? '24 h/24' : `${s.open}–${s.close}`)).join(' · ')
@@ -47,7 +48,7 @@ export default function AddResto() {
 
   const set = (key) => (e) => {
     setForm((f) => ({ ...f, [key]: e.target.type === 'checkbox' ? e.target.checked : e.target.value }))
-    if (key === 'vegan' || key === 'halal') setDietError(false)
+    if (DIETS.some(([k]) => k === key)) setDietError(false)
   }
 
   useEffect(() => {
@@ -108,6 +109,7 @@ export default function AddResto() {
       tags: (place.tags || []).join(', '),
       vegan: Boolean(place.vegan),
       halal: Boolean(place.halal),
+      pescetarian: false,
     })
     setPendingCuisines(place.cuisines || [])
     setPosition({ lat: place.lat, lng: place.lng })
@@ -127,8 +129,8 @@ export default function AddResto() {
 
   const submit = async (e) => {
     e.preventDefault()
-    // règle de l'appli : un resto est halal, ou propose au moins une option végé
-    if (!target && !form.halal && !form.vegan) {
+    // règle de l'appli : un resto est halal, ou propose au moins une option végé ou pescétarienne
+    if (!target && !DIETS.some(([k]) => form[k])) {
       setDietError(true)
       document.getElementById('diet')?.scrollIntoView({ behavior: 'smooth', block: 'center' })
       return
@@ -155,6 +157,7 @@ export default function AddResto() {
           meal_types: form.meals,
           vegan: form.vegan,
           halal_certificate: form.halal,
+          ...(form.pescetarian && { pescetarian: true }),
           ...(form.description.trim() && { description: form.description.trim() }),
           ...(form.price && { price_range: form.price }),
           ...(form.phone.trim() && { phone_numbers: [form.phone.trim()] }),

@@ -10,6 +10,7 @@ import { NEARBY_RADIUS_KM, useFeed } from '../hooks/useFeed.js'
 import { GEO_TEXT } from '../hooks/useGeolocation.js'
 import { useMediaQuery } from '../hooks/useMediaQuery.js'
 import FeedReels from './FeedReels.jsx'
+import { DIETS } from '../utils/resto.js'
 
 // Sur ordinateur, les nouvelles des restos suivis
 function News({ user }) {
@@ -52,7 +53,7 @@ function FeedDesktop({ f }) {
           <button type="button" className="pill" aria-pressed={geo.status === 'granted'} onClick={geo.status === 'granted' ? geo.clear : geo.request} disabled={geo.status === 'asking'}>
             <MapPinIcon /> {geo.status === 'asking' ? 'Localisation…' : 'Autour de moi'}
           </button>
-          {[['halal', 'Halal'], ['vegan', 'Option végé']].map(([key, label]) => (
+          {DIETS.map(([key, label]) => (
             <button key={key} type="button" className="pill" aria-pressed={f.diet === key} onClick={() => f.setDiet(key)}>{label}</button>
           ))}
           <TrendChips trends={trends} tag={tag} cuisine={cuisine} trending={f.trending} setFilter={setFilter} />

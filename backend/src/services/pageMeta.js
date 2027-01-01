@@ -9,7 +9,7 @@ const User = require('../models/User');
 // Titre, description et image d'une page, pour les moteurs de recherche et les aperçus de liens (WhatsApp, Instagram, Discord...).
 // Ces robots n'exécutent pas le site : tout doit être dans la première réponse (voir routes/pages.js).
 const SITE = 'Trouve Ton Resto';
-const DEFAULT = { title: `${SITE} : des restos halal ou avec option végé, près de toi`, description: 'Dis ton envie, trouve ton resto : halal ou avec option végé, ouvert maintenant, à ton budget, autour de toi.' };
+const DEFAULT = { title: `${SITE} : des restos halal, végé ou pescétariens, près de toi`, description: 'Dis ton envie, trouve ton resto : halal, avec option végé ou pescétarienne, ouvert maintenant, à ton budget, autour de toi.' };
 
 const PUBLIC = {
   '/': {},
@@ -35,7 +35,7 @@ async function restoMeta(id) {
   ]);
   const { street, zip, city, state, country } = resto.location;
   const unsure = resto.source?.name && !resto.verified ? ' (à confirmer)' : '';
-  const diet = resto.halal_certificate ? `Halal${unsure}` : `Option végé${unsure}`;
+  const diet = resto.halal_certificate ? `Halal${unsure}` : `Option ${resto.vegan ? 'végé' : 'pescétarienne'}${unsure}`;
   const facts = [cuisines.join(', '), resto.price_range, diet, inside && `★ ${fmt(inside.value)}/5 (${inside.total_reviews} avis)`, `${street}, ${zip} ${city}`].filter(Boolean).join(' · ');
   return {
     title: `${resto.name}, ${city}`,

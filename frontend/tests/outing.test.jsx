@@ -11,7 +11,7 @@ const me = { _id: 'u1', username: 'lea' }
 const group = { _id: 'g', is_owner: false, members: [{ _id: 'u1', username: 'lea' }, { _id: 'u2', username: 'tom' }] }
 const outing = {
   _id: 'o', status: 'open', by: 'u2',
-  choices: [{ _id: 'c', by: 'u2', mine: null, votes: { yes: ['u2'], maybe: [], no: [] }, resto: { _id: 'r', name: 'Chez Sam', city: 'Paris', cuisines: ['Burger'], halal: true, unsure: true, open: false } }],
+  choices: [{ _id: 'c', by: 'u2', mine: null, votes: { yes: ['u2'], maybe: [], no: [] }, resto: { _id: 'r', name: 'Chez Sam', city: 'Paris', cuisines: ['Burger'], halal_certificate: true, unsure: true, open: false } }],
 }
 
 it('vote, et laisse trancher seulement la personne qui a lancé la sortie', async () => {

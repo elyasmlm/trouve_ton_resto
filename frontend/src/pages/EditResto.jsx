@@ -7,7 +7,7 @@ import { Field } from '../components/FormField.jsx'
 import HoursEditor from '../components/HoursEditor.jsx'
 import Loader from '../components/Loader.jsx'
 import RestoFields from '../components/RestoFields.jsx'
-import { canEditResto } from '../utils/resto.js'
+import { canEditResto, DIETS } from '../utils/resto.js'
 import { WEEK, asUrl, locate, tagList } from '../utils/restoForm.js'
 import NotFound from './NotFound.jsx'
 
@@ -28,6 +28,7 @@ function toForm(r) {
     meals: r.meal_types || [],
     vegan: Boolean(r.vegan),
     halal: Boolean(r.halal_certificate),
+    pescetarian: Boolean(r.pescetarian),
     phone: r.phone_numbers?.[0] || '',
     website: r.website || '',
     description: r.description || '',
@@ -75,7 +76,7 @@ export default function EditResto() {
 
   const set = (key) => (e) => {
     setForm((f) => ({ ...f, [key]: e.target.type === 'checkbox' ? e.target.checked : e.target.value }))
-    if (key === 'vegan' || key === 'halal') setDietError(false)
+    if (DIETS.some(([k]) => k === key)) setDietError(false)
   }
 
   const { status, resto: r } = state
@@ -83,7 +84,7 @@ export default function EditResto() {
   if (status === 'missing') return <NotFound />
   if (status === 'error') return <p className="alert wrap">Impossible de charger ce resto. Réessaie dans un instant.</p>
   const suggest = !canEditResto(user, r)
-  const dietChanged = form.vegan !== Boolean(r.vegan) || form.halal !== Boolean(r.halal_certificate)
+  const dietChanged = form.vegan !== Boolean(r.vegan) || form.halal !== Boolean(r.halal_certificate) || form.pescetarian !== Boolean(r.pescetarian)
 
   const withdraw = async () => {
     setError('')
@@ -114,7 +115,7 @@ export default function EditResto() {
 
   const submit = async (e) => {
     e.preventDefault()
-    if (!suggest && !form.halal && !form.vegan) {
+    if (!suggest && !DIETS.some(([k]) => form[k])) {
       setDietError(true)
       document.getElementById('diet')?.scrollIntoView({ block: 'center' })
       return
@@ -133,6 +134,7 @@ export default function EditResto() {
         price_range: form.price,
         vegan: form.vegan,
         halal_certificate: form.halal,
+        pescetarian: form.pescetarian,
         phone_numbers: [form.phone.trim(), ...(r.phone_numbers || []).slice(1)].filter(Boolean),
         website: form.website.trim() && (/^https?:\/\//i.test(form.website.trim()) ? form.website.trim() : `https://${form.website.trim()}`),
         social_networks: social,

@@ -48,6 +48,8 @@ const restoSchema = new mongoose.Schema(
     halal_certificate: { type: Boolean, default: false },
     vegan: { type: Boolean, default: false },
     vegan_likely: Boolean, // option végé déduite de la cuisine (pizzeria, indien...) : affichée « probable » tant que personne ne l'a confirmée
+    pescetarian: Boolean, // option pescétarienne : du poisson, sans viande. Absent = personne n'a répondu
+    pescetarian_likely: Boolean, // déduite elle aussi (resto de poisson, sushi) : « probable »
     added_by: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
     social_networks: { facebook: link, instagram: link, twitter: link, tiktok: link, youtube: link, google_maps: link, tripadvisor: link },
     phone_numbers: [{ type: String, trim: true, maxlength: 30 }],

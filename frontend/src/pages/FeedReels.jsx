@@ -8,6 +8,7 @@ import NewsReels from '../components/NewsReels.jsx'
 import ReelCard from '../components/ReelCard.jsx'
 import { GEO_TEXT } from '../hooks/useGeolocation.js'
 import { useRootClass } from '../screens/ScreenContext.js'
+import { DIETS } from '../utils/resto.js'
 
 const NO_GEO = 'ttr_no_geo' // la personne a dit non à « près de moi » : on ne lui redemande pas
 
@@ -45,7 +46,7 @@ export default function FeedReels({ f }) {
     setNewsOpened(true)
     setParams((p) => { if (next) p.set('fil', 'abonnements'); else p.delete('fil'); return p }, { replace: true })
   }
-  const filters = [f.diet && { label: { halal: 'Halal', vegan: 'Option végé' }[f.diet], off: () => f.setDiet(f.diet) }, filterLabel && { label: filterLabel, off: () => setFilter('tag', null) }].filter(Boolean)
+  const filters = [f.diet && { label: Object.fromEntries(DIETS)[f.diet], off: () => f.setDiet(f.diet) }, filterLabel && { label: filterLabel, off: () => setFilter('tag', null) }].filter(Boolean)
   const askGeo = note && geo.status === 'idle'
   const geoNote = note && ['denied', 'error'].includes(geo.status)
 

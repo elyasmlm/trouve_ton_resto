@@ -24,6 +24,7 @@ export function readFilters(params) {
     price: list(params.get('price')),
     meals: list(params.get('meal')),
     vegan: params.get('vegan') === '1',
+    pescetarian: params.get('pescetarian') === '1',
     halal: params.get('halal') === '1',
     verified: params.get('verified') === '1',
     open: params.get('open') === 'now',
@@ -41,6 +42,7 @@ export function writeFilters(f) {
   if (f.price.length) p.set('price', f.price.join(','))
   if (f.meals.length) p.set('meal', f.meals.join(','))
   if (f.vegan) p.set('vegan', '1')
+  if (f.pescetarian) p.set('pescetarian', '1')
   if (f.halal) p.set('halal', '1')
   if (f.verified) p.set('verified', '1')
   if (f.open) p.set('open', 'now')
@@ -59,6 +61,7 @@ export function apiParams(f, coords) {
   if (f.price.length) p.price = f.price.join(',')
   if (f.meals.length) p.meal = f.meals.join(',')
   if (f.vegan) p.vegan = 'true'
+  if (f.pescetarian) p.pescetarian = 'true'
   if (f.halal) p.halal = 'true'
   if (f.verified) p.verified = 'true'
   if (f.open) p.open = 'now'
@@ -74,6 +77,6 @@ export function apiParams(f, coords) {
 
 // nombre de filtres actifs (hors texte, tri et vue)
 export const activeCount = (f) =>
-  f.cuisines.length + f.tags.length + f.price.length + f.meals.length + [f.vegan, f.halal, f.verified, f.open].filter(Boolean).length + (f.minRating ? 1 : 0) + (f.radius ? 1 : 0)
+  f.cuisines.length + f.tags.length + f.price.length + f.meals.length + [f.vegan, f.pescetarian, f.halal, f.verified, f.open].filter(Boolean).length + (f.minRating ? 1 : 0) + (f.radius ? 1 : 0)
 
 export const EMPTY_FILTERS = readFilters(new URLSearchParams())

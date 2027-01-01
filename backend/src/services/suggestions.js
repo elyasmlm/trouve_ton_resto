@@ -4,14 +4,14 @@ const Resto = require('../models/Resto');
 const Suggestion = require('../models/Suggestion');
 const User = require('../models/User');
 const { checkSizes } = require('../utils/restoLimits');
+const { DIET, DIET_RULE, hasDiet, answered } = require('../utils/diet');
 const { httpError } = require('../middleware/auth');
 const { notify } = require('./notifications');
 
 // Ce qu'un membre peut proposer de corriger. La description reste au restaurateur.
-const FIELDS = ['name', 'location', 'cuisines', 'price_range', 'meal_types', 'halal_certificate', 'vegan', 'phone_numbers', 'website', 'tags'];
-const DIET = ['halal_certificate', 'vegan'];
+const FIELDS = ['name', 'location', 'cuisines', 'price_range', 'meal_types', ...DIET, 'phone_numbers', 'website', 'tags'];
 const OWNER_DELAY_MS = 14 * 24 * 3600 * 1000; // sans réponse du restaurateur, la modération prend le relais
-const NO_DIET = 'Ni halal ni option végétarienne';
+const NO_DIET = 'Ni halal, ni option végétarienne ou pescétarienne';
 
 const LOCATION = ['street', 'zip', 'city', 'state', 'country'];
 const WEEK = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
@@ -31,7 +31,7 @@ const same = (a, b) => JSON.stringify(Array.isArray(a) ? [...a].sort() : a) === 
 function apply(resto, field, value) {
   if (field === 'location') for (const k of LOCATION) resto.set(`location.${k}`, value[k] || undefined);
   else resto.set(field, value === '' ? undefined : value);
-  if (field === 'vegan') resto.set('vegan_likely', undefined); // quelqu'un a répondu : ce n'est plus une supposition
+  answered(resto, field);
 }
 
 /** Compare ce qui est proposé à la fiche actuelle et ne garde que les vraies différences, une fois vérifiées. */
@@ -72,7 +72,7 @@ async function propose(user, resto, { changes: input, note, geo }) {
   const suggestion = await Suggestion.create({ resto: resto._id, user: user._id, changes, note, diet, ...(moved && { geo: { lat: geo.lat, lng: geo.lng } }) });
   const owners = await ownersOf(resto._id);
   // le régime est décidé par la modération ; le restaurateur en est quand même prévenu
-  if (owners.length) await notify(owners, diet ? 'suggestion_info' : 'suggestion_new', diet ? `Un membre propose de corriger le régime (halal / végé) de « ${resto.name} ». Notre équipe va vérifier.` : `Un membre propose une correction pour « ${resto.name} ».`, { suggestion: suggestion._id, resto: resto._id });
+  if (owners.length) await notify(owners, diet ? 'suggestion_info' : 'suggestion_new', diet ? `Un membre propose de corriger le régime (halal, végé, pescétarien) de « ${resto.name} ». Notre équipe va vérifier.` : `Un membre propose une correction pour « ${resto.name} ».`, { suggestion: suggestion._id, resto: resto._id });
   if (diet || !owners.length) await notify(await User.find({ role: 'admin' }).distinct('_id'), 'suggestion_review', `Correction à vérifier pour « ${resto.name} ».`, { suggestion: suggestion._id, resto: resto._id });
   return suggestion;
 }
@@ -104,9 +104,9 @@ async function accept(suggestion, user, fields) {
     if (!resto) throw httpError(404, 'Resto not found');
     for (const f of chosen) if (f !== 'weekly') apply(resto, f, suggestion.changes[f].to);
     if (chosen.includes('location')) resto.set('geo', suggestion.geo?.lat === undefined ? resto.geo : { type: 'Point', coordinates: [suggestion.geo.lng, suggestion.geo.lat] });
-    // règle de l'appli : une fiche ni halal ni végé n'est plus affichée
-    if (!resto.halal_certificate && !resto.vegan) {
-      if (user.role !== 'admin') throw httpError(400, 'A resto must be halal or offer a vegetarian option');
+    // règle de l'appli : une fiche ni halal, ni végé, ni pescétarienne n'est plus affichée
+    if (!hasDiet(resto)) {
+      if (user.role !== 'admin') throw httpError(400, DIET_RULE);
       resto.set({ status: 'rejected', verified: false, rejection_reason: NO_DIET });
     }
     if (chosen.includes('weekly')) {

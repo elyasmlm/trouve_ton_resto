@@ -53,12 +53,12 @@ docker exec mongo mongosh -u <user> -p <mot_de_passe> --authenticationDatabase a
 ```
 cd backend
 npm run import:restos -- --dry   # compte sans rien enregistrer
-npm run import:restos            # ajoute les nouveaux restos (relançable : ne modifie jamais une fiche existante)
+npm run import:restos            # ajoute les nouveaux restos (relançable : d'une fiche existante, seule l'option pescétarienne peut être complétée)
 ```
 
-Parti pris de l'appli : seuls les restos **halal** ou proposant une **option végétarienne** sont publiés. Ils viennent d'OpenStreetMap (France) et de la base de lieux ci-dessous ; les adresses manquantes sont retrouvées par le service d'adresses de l'État. Ces fiches restent « à confirmer » tant que personne ne les a vérifiées.
+Parti pris de l'appli : seuls les restos **halal** ou proposant une **option végétarienne** ou **pescétarienne** (du poisson, sans viande) sont publiés. Ils viennent d'OpenStreetMap (France) et de la base de lieux ci-dessous ; les adresses manquantes sont retrouvées par le service d'adresses de l'État. Ces fiches restent « à confirmer » tant que personne ne les a vérifiées.
 
-Les pizzerias, italiens, indiens, libanais, marocains, crêperies, poke et bars à salades entrent même quand leur régime n'est pas renseigné, avec la mention « Option végé **probable** » (`vegan_likely`) : dans OpenStreetMap, 94 à 99 % de ceux qui ont une réponse disent oui. La mention disparaît dès que quelqu'un répond. Le **halal n'est jamais supposé**.
+Les pizzerias, italiens, indiens, libanais, marocains, crêperies, poke et bars à salades entrent même quand leur régime n'est pas renseigné, avec la mention « Option végé **probable** » (`vegan_likely`) : dans OpenStreetMap, 94 à 99 % de ceux qui ont une réponse disent oui. Les restos de poisson et de sushi entrent de la même façon, avec « Option pescétarienne **probable** » (`pescetarian_likely`). La mention disparaît dès que quelqu'un répond. Le **halal n'est jamais supposé**.
 
 Pour rafraîchir le catalogue : `npm run import:places`, puis `npm run import:restos -- --fresh`.
 

@@ -10,7 +10,7 @@ const suggestionSchema = new mongoose.Schema(
     changes: { type: mongoose.Schema.Types.Mixed, required: true }, // { price_range: { from: '€', to: '€€' }, ... }
     geo: { lat: Number, lng: Number }, // position de la nouvelle adresse, si elle a été retrouvée
     note: { type: String, trim: true, maxlength: 500 }, // comment la personne le sait
-    diet: { type: Boolean, default: false }, // touche au régime (halal / végé) : jamais décidé par le restaurateur lui-même
+    diet: { type: Boolean, default: false }, // touche au régime (halal / végé / pescétarien) : jamais décidé par le restaurateur lui-même
     status: { type: String, enum: ['pending', 'accepted', 'rejected'], default: 'pending' },
     applied: [String], // champs réellement acceptés
     reason: { type: String, trim: true, maxlength: 300 },

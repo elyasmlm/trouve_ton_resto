@@ -1,14 +1,16 @@
 /*
- * Remplit le catalogue avec les restos halal ou proposant une option végétarienne, à partir de données ouvertes :
+ * Remplit le catalogue avec les restos halal ou proposant une option végétarienne ou pescétarienne, à partir de données ouvertes :
  *  - OpenStreetMap (France), via Overpass ; l'adresse manquante est retrouvée par le service d'adresses de l'État (data.geopf.fr) ;
  *  - la base locale de lieux (`npm run import:places`).
- * Les pizzerias, italiens, indiens, libanais, crêperies... entrent avec une option végé « probable » (voir services/restoImport.js).
+ * Les pizzerias, italiens, indiens, libanais, crêperies... entrent avec une option végé « probable »,
+ * les restos de poisson et de sushi avec une option pescétarienne « probable » (voir services/restoImport.js).
  *
  *   npm run import:restos              # ajoute les nouveaux restos
  *   npm run import:restos -- --dry     # compte sans rien enregistrer
  *   npm run import:restos -- --fresh   # retélécharge OpenStreetMap (sinon la copie de backend/.cache sert 30 jours)
  *
  * Relançable : un resto déjà importé, ou déjà présent sous le même nom au même endroit, n'est jamais modifié.
+ * Seule exception : l'option pescétarienne est ajoutée aux fiches importées où personne n'a encore répondu.
  */
 require('dotenv').config();
 const fs = require('fs');
@@ -19,7 +21,7 @@ const OpenHours = require('../src/models/OpenHours');
 const Place = require('../src/models/Place');
 const Resto = require('../src/models/Resto');
 const { openIndex } = require('../src/utils/openHours');
-const { fromOsm, fromPlace, mergeDuplicates, createFinder, deniedByOsm, LIKELY_OSM, LIKELY_PLACE, LIKELY_NAME } = require('../src/services/restoImport');
+const { fromOsm, fromPlace, mergeDuplicates, createFinder, deniedByOsm, withoutGuess, LIKELY_OSM, LIKELY_PLACE, LIKELY_NAME, FISH_OSM, FISH_PLACE } = require('../src/services/restoImport');
 
 const CACHE = path.join(__dirname, '../.cache');
 const AGENT = { 'User-Agent': 'trouve-ton-resto-import/1.0' };
@@ -32,6 +34,7 @@ const query = (lines) => `[out:json][timeout:180];area["ISO3166-1"="FR"][admin_l
 const QUERIES = {
   'osm-restos-FR.json': query(['["diet:halal"~"^(yes|only)$"]', '["diet:vegetarian"]', '["diet:vegan"~"^(yes|only)$"]']),
   'osm-cuisines-FR.json': query([`["cuisine"~"(^|[;,]) ?(${LIKELY_OSM.join('|')})( ?[;,]|$)",i][!"diet:vegetarian"]`]),
+  'osm-poisson-FR.json': query(['["diet:pescetarian"~"^(yes|only)$"]', `["cuisine"~"(^|[;,]) ?(${FISH_OSM.join('|')})( ?[;,]|$)",i][!"diet:vegetarian"]`]),
 };
 
 async function osmElements() {
@@ -87,21 +90,34 @@ async function main() {
   const elements = await osmElements();
   const addressOf = await addresses(elements);
   const osm = elements.map((e) => fromOsm(e, addressOf(e)));
-  const denied = createFinder(deniedByOsm(elements));
-  const places = (await Place.find({ $or: [{ halal: true }, { vegan: true }, { name_norm: /(^| )halal( |$)/ }, { category: { $in: [...LIKELY_PLACE] } }, { name_norm: LIKELY_NAME }] }).lean())
+  const noVeg = createFinder(deniedByOsm(elements));
+  const noFish = createFinder(deniedByOsm(elements, 'pescetarian'));
+  const places = (await Place.find({ $or: [{ halal: true }, { vegan: true }, { name_norm: /(^| )halal( |$)/ }, { category: { $in: [...LIKELY_PLACE, ...FISH_PLACE] } }, { name_norm: LIKELY_NAME }] }).lean())
     .map(fromPlace)
-    .filter((r) => r && !(r.vegan_likely && !r.halal_certificate && denied.find(r)));
+    .map((r) => (r?.vegan_likely && noVeg.find(r) ? withoutGuess(r, 'vegan') : r))
+    .map((r) => (r?.pescetarian_likely && noFish.find(r) ? withoutGuess(r, 'pescetarian') : r));
   // OpenStreetMap d'abord : ses fiches ont les horaires, et le régime y est indiqué par des gens du coin
   const all = [...osm, ...places].filter(Boolean);
-  const found = mergeDuplicates([...all.filter((r) => !r.vegan_likely), ...all.filter((r) => r.vegan_likely)]);
+  const guessed = (r) => Boolean(r.vegan_likely || (r.pescetarian_likely && !r.vegan && !r.halal_certificate));
+  const found = mergeDuplicates([...all.filter((r) => !guessed(r)), ...all.filter(guessed)]);
 
-  const existing = await Resto.find({ geo: { $exists: true } }).select('name geo phone_numbers location.zip source.id').lean();
-  const ids = new Set(existing.map((r) => r.source?.id).filter(Boolean));
+  const existing = await Resto.find({ geo: { $exists: true } }).select('name geo phone_numbers location.zip source pescetarian verified').lean();
+  const ids = new Map(existing.filter((r) => r.source?.id).map((r) => [r.source.id, r]));
   const here = createFinder(existing);
-  const fresh = found.filter((r) => !ids.has(r.source.id) && !here.find(r));
+  const fresh = [];
+  const completed = new Map(); // fiches déjà là, à qui il ne manque que l'option pescétarienne
+  for (const r of found) {
+    const known = ids.get(r.source.id) || here.find(r);
+    if (!known) fresh.push(r);
+    else if (r.pescetarian && known.source?.name && !known.verified && known.pescetarian === undefined) completed.set(String(known._id), { known, likely: r.pescetarian_likely });
+  }
   console.log(`OpenStreetMap : ${osm.filter(Boolean).length} fiches complètes sur ${elements.length}. Base locale : ${places.filter(Boolean).length}.`);
-  console.log(`Sans doublons : ${found.length}, dont ${found.filter((r) => r.halal_certificate).length} halal, ${found.filter((r) => r.vegan_likely).length} avec une option végé probable et ${found.filter((r) => r.hours).length} avec horaires. Nouvelles : ${fresh.length}.`);
+  console.log(`Sans doublons : ${found.length}, dont ${found.filter((r) => r.halal_certificate).length} halal, ${found.filter((r) => r.vegan_likely).length} avec une option végé probable, ${found.filter((r) => r.pescetarian).length} avec une option pescétarienne et ${found.filter((r) => r.hours).length} avec horaires. Nouvelles : ${fresh.length}. Option pescétarienne ajoutée à ${completed.size} fiches déjà là.`);
   if (dry) return;
+
+  for (const { known, likely } of completed.values()) {
+    await Resto.collection.updateOne({ _id: known._id, pescetarian: { $exists: false } }, { $set: { pescetarian: true, ...(likely && { pescetarian_likely: true }) } });
+  }
 
   const cuisines = new Map((await Cuisine.find().lean()).map((c) => [c.cuisine_name, c._id]));
   const now = new Date();

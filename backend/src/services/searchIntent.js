@@ -31,6 +31,7 @@ const RULES = [
   [/\b(?:ouverte?s? )?(?:tard(?: le soir)?|apres minuit|toute la nuit)\b/, (m, now) => ({ openAt: parisTime(now, 0, 23, 30), label: 'ouvert tard' })],
   [/\b(?:ouverte?s?(?: (?:maintenant|en ce moment))?|maintenant|en ce moment|tout de suite)\b/, (m, now) => ({ openAt: now, label: 'ouvert maintenant' })],
   [/\bhalal\b/, () => ({ halal: true, label: 'halal' })],
+  [/\b(pesc[eo] ?(?:vege)?tari(?:en|enne|an)s?)\b/, () => ({ pescetarian: true, label: 'pescétarien' })],
   [/\b(vegetarien(?:ne)?s?|vege|veggie|vegan(?:e)?s?|sans viande)\b/, () => ({ vegan: true, label: 'végé' })],
   [/\b((?:pres|proches?|autour|a cote) de (?:moi|chez moi|ici)|a proximite|dans le coin|a cote|les? plus proches?)\b/, () => ({ near: true, label: 'près de toi' })],
   [/\b((?:les? |la )?(?:meilleure?s?|mieux notee?s?|bien notee?s?)|top)\b/, () => ({ best: true, label: 'les mieux notés' })],
@@ -61,7 +62,7 @@ const singular = (w) => (w.length > 3 && w.endsWith('s') && !SYNONYMS[w] ? w.sli
 const synonymsOf = (word) => SYNONYMS[word] || SYNONYMS[singular(word)] || null;
 
 /**
- * @returns {{ tokens: string[], empty: boolean, labels: string[], cheap?, prices?, openAt?, halal?, vegan?, near?, best? }}
+ * @returns {{ tokens: string[], empty: boolean, labels: string[], cheap?, prices?, openAt?, halal?, vegan?, pescetarian?, near?, best? }}
  * `empty` : la saisie ne contient aucun mot exploitable (par exemple « .* »)
  */
 function parseIntent(q, now = new Date()) {

@@ -1,3 +1,4 @@
+import { DIETS } from '../utils/resto.js'
 import { MEALS, PRICES, RADII, RATINGS, SORTS } from '../utils/searchParams.js'
 
 function Group({ title, children }) {
@@ -32,8 +33,7 @@ export default function FilterPanel({ filters: f, set, cuisines, tags, hasPositi
         ))}
       </Group>
       <Group title="Régime">
-        <Pill on={f.halal} onClick={() => set({ halal: !f.halal })}>Halal</Pill>
-        <Pill on={f.vegan} onClick={() => set({ vegan: !f.vegan })}>Option végé</Pill>
+        {DIETS.map(([key, label]) => <Pill key={key} on={f[key]} onClick={() => set({ [key]: !f[key] })}>{label}</Pill>)}
       </Group>
       <Group title="Cuisine">
         {cuisines.map((c) => (
