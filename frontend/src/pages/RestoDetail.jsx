@@ -115,7 +115,7 @@ function ReviewsPeek({ resto: r, onOpen }) {
 export default function RestoDetail() {
   const { id } = useParams()
   const { user } = useAuth()
-  const { close, inside } = useScreen()
+  const { close, inside, covered } = useScreen()
   const { coords } = useGeolocation()
   const location = useLocation()
   const navigate = useNavigate()
@@ -158,7 +158,7 @@ export default function RestoDetail() {
   const shown = useRef(view)
   useLayoutEffect(() => {
     if (shown.current === view) return
-    const scroller = root.current?.closest('.snap__body') || document.scrollingElement || document.documentElement
+    const scroller = root.current?.closest('.over__body') || document.scrollingElement || document.documentElement
     if (view) place.current = scroller.scrollTop
     scroller.scrollTo({ top: view ? 0 : place.current, behavior: 'instant' })
     shown.current = view
@@ -212,8 +212,8 @@ export default function RestoDetail() {
     setLog({ canReview: Boolean(mine) && !mine.data.review && !isOwner })
   }
 
-  // la photo de couverture est déjà derrière la feuille : on commence par les autres
-  const shots = close && photos.length > 1 ? [...photos.slice(1), photos[0]] : photos
+  // depuis le fil, la première photo est déjà visible au-dessus de la feuille : on ne montre que les autres
+  const shots = covered ? photos.slice(1) : photos
 
   return (
     <article className={page} ref={root}>
@@ -252,20 +252,22 @@ export default function RestoDetail() {
           </p>
         )}
 
-        <div className={photos.length ? 'shots' : 'shots shots--none'} tabIndex={photos.length ? 0 : undefined} aria-label="Photos">
+        {(shots.length > 0 || user || !covered) && (
+        <div className={shots.length ? 'shots' : 'shots shots--none'} tabIndex={shots.length ? 0 : undefined} aria-label="Photos">
           {shots.map((p) => (
             <figure key={p._id}>
               {isVideo(p.url) ? <video src={p.url} muted loop playsInline controls preload="metadata" /> : <img src={p.url} alt={p.caption || r.name} loading="lazy" draggable="false" />}
               {p.caption && <figcaption>{p.caption}</figcaption>}
             </figure>
           ))}
-          {!photos.length && <DishArt kind={dishOf(r, cuisines)} />}
+          {!photos.length && !covered && <DishArt kind={dishOf(r, cuisines)} />}
           {user && (
             <button type="button" className="shots__add" onClick={() => showPhotos(true)}>
-              <CameraIcon /> {photos.length ? 'Ajouter' : 'Ajouter la première photo'}
+              <CameraIcon /> {shots.length ? 'Ajouter' : photos.length ? 'Ajouter une photo' : 'Ajouter la première photo'}
             </button>
           )}
         </div>
+        )}
 
         {r.friend_review && (
           <blockquote className="fiche__friend">
@@ -295,7 +297,7 @@ export default function RestoDetail() {
 
         <ReviewsPeek key={logged} resto={r} onOpen={() => open('avis')} />
 
-        <section className="fiche__block" aria-labelledby="infos">
+        <section className="fiche__block fiche__infos" aria-labelledby="infos">
           <h2 id="infos">Bon à savoir</h2>
           <div className="inforows">
             {traits.length > 0 && <Row icon={CheckCircleIcon}>{traits.join(', ')}</Row>}

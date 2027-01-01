@@ -662,7 +662,6 @@ export default function Admin() {
   ]
   return (
     <section className="wrap admin fade-in">
-      <span className="eyebrow">Modération</span>
       <h1>Espace admin</h1>
       <div className="admin__tabs" role="tablist">
         {tabs.map(([key, label, count]) => (

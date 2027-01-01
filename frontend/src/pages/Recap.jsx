@@ -37,7 +37,8 @@ function Details({ recap }) {
 export default function Recap() {
   const { user } = useAuth()
   const [params, setParams] = useSearchParams()
-  const year = Number(params.get('annee')) || new Date().getFullYear()
+  const now = new Date()
+  const year = Number(params.get('annee')) || now.getFullYear() - (now.getMonth() === 0 ? 1 : 0) // en janvier, on regarde l'année qui vient de finir
   const [state, setState] = useState({ recap: null, error: '' })
 
   useEffect(() => {
@@ -66,7 +67,6 @@ export default function Recap() {
   return (
     <section className="wrap fade-in" style={{ maxWidth: 720 }}>
       <div className="feed-head">
-        <span className="eyebrow">Mon journal</span>
         <h1>Mon année {recap.year}</h1>
       </div>
       {recap.years.length > 1 && (

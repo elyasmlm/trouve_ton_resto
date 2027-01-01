@@ -88,7 +88,6 @@ export default function RestoStats() {
   return (
     <section className="wrap fade-in" style={{ maxWidth: 720 }}>
       <div className="feed-head">
-        <span className="eyebrow">Statistiques et conseils</span>
         <h1>{data.resto.name}</h1>
       </div>
 

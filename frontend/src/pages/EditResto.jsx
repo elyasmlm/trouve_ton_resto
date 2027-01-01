@@ -165,7 +165,6 @@ export default function EditResto() {
   return (
     <section className="wrap fade-in">
       <div className="feed-head">
-        <span className="eyebrow">Fiche resto</span>
         <h1>{suggest ? `Corriger ${r.name}` : `Modifier ${r.name}`}</h1>
         {suggest && <p>Change ce qui est faux ou complète ce qui manque. Tout est vérifié avant d’être publié.</p>}
         {!suggest && r.verified && <p>Cette fiche est vérifiée : tes modifications sont publiées tout de suite.</p>}

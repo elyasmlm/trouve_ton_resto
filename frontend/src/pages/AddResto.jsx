@@ -237,7 +237,6 @@ export default function AddResto() {
 
   return (
     <section className="wrap addresto fade-in">
-      <span className="eyebrow">Partage une adresse</span>
       <h1>Ajouter un resto</h1>
 
       {phase === 'search' && (

@@ -103,7 +103,7 @@ export default function SnapSheet({ snaps, at, onSnap, onMove, bottom = NONE, cl
     <section ref={root} className={`snap ${at === 'full' ? 'is-full' : ''} ${className}`} aria-label={label} style={{ '--snap-grab': `${GRAB_PX}px` }}>
       <button type="button" className="snap__grab" aria-label={at === 'full' ? 'Réduire' : 'Agrandir'} onClick={() => onSnap(at === 'full' ? 'half' : 'full')} />
       {header}
-      <div className="snap__body" ref={body}>{children}</div>
+      <div className="snap__body over__body" ref={body}>{children}</div>
     </section>
   )
 }

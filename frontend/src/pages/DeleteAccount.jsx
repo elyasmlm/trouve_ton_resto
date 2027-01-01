@@ -45,7 +45,6 @@ export default function DeleteAccount() {
   return (
     <section className="wrap fade-in legal" style={{ maxWidth: 560 }}>
       <div className="feed-head">
-        <span className="eyebrow">Mon compte</span>
         <h1>Mes données</h1>
       </div>
 

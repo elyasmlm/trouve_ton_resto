@@ -69,7 +69,6 @@ export default function Sponsor() {
   return (
     <section className="wrap fade-in" style={{ maxWidth: 640 }}>
       <div className="feed-head">
-        <span className="eyebrow">Mise en avant</span>
         <h1>{resto.name}</h1>
         <p>Montre ton resto à des gens qui cherchent vraiment ce que tu proposes, près de chez toi.</p>
       </div>

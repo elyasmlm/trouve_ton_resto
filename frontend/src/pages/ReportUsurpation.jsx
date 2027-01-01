@@ -60,7 +60,6 @@ export default function ReportUsurpation() {
   return (
     <section className="wrap fade-in" style={{ maxWidth: 640 }}>
       <div className="feed-head">
-        <span className="eyebrow">Usurpation</span>
         <h1>« {r.name} » est mon restaurant</h1>
         <p>
           Ce restaurant est rattaché à un autre compte. Si c’est une erreur ou une usurpation, explique-nous pourquoi : notre équipe vérifiera en envoyant un code au contact du restaurant, que seul le vrai responsable peut recevoir.

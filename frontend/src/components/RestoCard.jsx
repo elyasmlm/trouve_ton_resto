@@ -1,160 +1,61 @@
-import { useRef } from 'react'
-import { Link, useLocation } from 'react-router-dom'
-import { useAuth } from '../auth/useAuth.js'
+import { useRef, useState } from 'react'
+import { Link } from 'react-router-dom'
+import { useGeolocation } from '../hooks/useGeolocation.js'
 import { useAd, useWatched } from '../hooks/useSeen.js'
-import { useLists } from '../lists/useLists.js'
-import { track } from '../utils/track.js'
-import { whyText } from '../utils/why.js'
-import { BadgeCheckIcon, ListPlusIcon, MapPinIcon, MapIcon } from './Icons.jsx'
-import AdNote from './AdNote.jsx'
 import { dishOf } from '../utils/dish.js'
+import { openText } from '../utils/hours.js'
+import { distance, fmt, isVideo, mapsUrl } from '../utils/resto.js'
+import { track } from '../utils/track.js'
+import { wayTo } from '../utils/way.js'
+import { whyText } from '../utils/why.js'
+import AdNote from './AdNote.jsx'
+import Dial from './Dial.jsx'
 import DishArt from './DishArt.jsx'
-import ReportButton from './ReportButton.jsx'
-import { distance, fmt, isVideo, mapsUrl, safeWebsite } from '../utils/resto.js'
+import { BadgeCheckIcon, DotsIcon, StarIcon } from './Icons.jsx'
+import KeepButton from './KeepButton.jsx'
+import ReelMenu from './ReelMenu.jsx'
 
-
-function Rate({ value, label }) {
-  if (value == null) return null
-  return (
-    <span className="rate" role="img" aria-label={`${label} : ${fmt(value)} sur 5`}>
-      <span className="rate__src">{label}</span>
-      <span className="rate__line" aria-hidden="true">
-        <span className="stars" style={{ '--pct': `${(value / 5) * 100}%` }}>
-          ★★★★★
-        </span>
-        <b>{fmt(value)}</b>
-      </span>
-    </span>
-  )
-}
-
-// € plein pour le niveau de prix, € estompés pour le reste
-function Price({ range }) {
-  if (!range) return null
-  if (!/^€{1,4}$/.test(range)) return <span className="price">{range}</span>
-  return (
-    <span className="price" aria-label={`Prix : ${range.length} sur 4`}>
-      <b>{range}</b>
-      <i>{'€'.repeat(4 - range.length)}</i>
-    </span>
-  )
-}
-
-
-export default function RestoCard({ resto: r, cuisineNames = [], index = 0, extra = null, onHide, onSeen, onAdHidden }) {
-  const { user } = useAuth()
-  const { isSaved, openSheet } = useLists()
-  const location = useLocation()
+// Un resto en carte photo (fil sur ordinateur, listes). Toute la carte ouvre la fiche. `f` : le fil, pour le menu « Plus ».
+export default function RestoCard({ resto: r, cuisineNames = [], f, extra = null, onSeen, onAdHidden }) {
   const root = useRef(null)
+  const { coords } = useGeolocation()
+  const [menu, setMenu] = useState(false)
   const { onView, onClick } = useAd(r.ad)
   useWatched(root, r, onView || onSeen)
-  const saved = isSaved(r._id)
-  const premium = Boolean(r.ad)
-  const rating = r.rating || {}
-  const noRating = rating.inside_rating == null && rating.google_rating == null && rating.tripadvisor_rating == null
-  const website = safeWebsite(r.website)
   const cover = r.photos?.[0]
-  const coverSrc = cover && (cover.thumb || cover.url)
-  const phone = r.phone_numbers?.[0]
-  const dist = distance(r.distance)
-  const traits = [r.vegan && 'Végé', r.halal_certificate && 'Halal'].filter(Boolean)
-
+  const way = wayTo(coords, r)
+  const status = openText(r)
+  const why = whyText(r.why)
   return (
-    <article ref={root} onClickCapture={onClick} className={`resto ${premium ? 'resto--premium' : ''}`} style={{ '--i': index }}>
-      <div className="resto__photo">
-        {cover ? (
-          isVideo(cover.url) ? (
-            <video src={cover.url} muted loop playsInline autoPlay preload="metadata" aria-label={cover.caption || r.name} />
-          ) : (
-            <img src={coverSrc} alt={cover.caption || r.name} loading="lazy" />
-          )
-        ) : (
+    <article ref={root} onClickCapture={onClick} className="rcard">
+      <div className="rcard__photo">
+        {!cover ? (
           <DishArt kind={dishOf(r, cuisineNames)} />
-        )}
-        <div className="resto__flags">
-          {premium && <span className="flag flag--sponso">Sponsorisé</span>}
-          {r.is_open === true && (
-            <span className="flag flag--open">
-              <i /> Ouvert
-            </span>
-          )}
-          {r.is_open === false && (
-            <span className="flag flag--closed">
-              <i /> Fermé
-            </span>
-          )}
-        </div>
-      </div>
-
-      <div className="resto__body">
-        {r.why && <p className="resto__why">{whyText(r.why)}</p>}
-        <div className="resto__title">
-          <h2>
-            <Link to={`/restos/${r._id}`} className="resto__link">{r.name}</Link>
-          </h2>
-          {r.verified && <BadgeCheckIcon className="badge" role="img" aria-label="Resto vérifié" />}
-        </div>
-        {user ? (
-          <button type="button" className={`resto__list ${saved ? 'is-saved' : ''}`} onClick={() => openSheet(r)} aria-label={saved ? `${r.name} est dans tes listes, modifier` : `Ajouter ${r.name} à une liste`}>
-            <ListPlusIcon />
-          </button>
+        ) : isVideo(cover.url) ? (
+          <video src={cover.url} muted loop playsInline autoPlay preload="metadata" aria-label={cover.caption || r.name} />
         ) : (
-          <Link to="/connexion" state={{ from: location.pathname + location.search, notice: 'Connecte-toi pour utiliser tes listes.' }} className="resto__list" aria-label={`Ajouter ${r.name} à une liste`}>
-            <ListPlusIcon />
-          </Link>
+          <img src={cover.thumb || cover.url} alt={cover.caption || r.name} loading="lazy" />
         )}
-
-        <div className="meta">
-          {cuisineNames.map((c) => (
-            <span className="chip" key={c}>
-              {c}
-            </span>
-          ))}
-          {!r.verified && <span className="chip chip--ghost">{r.source ? 'À confirmer' : 'Non vérifié'}</span>}
-          <Price range={r.price_range} />
-        </div>
-
-        <p className="resto__address">
-          <MapPinIcon />
-          <span>
-            {r.location.street}, {r.location.zip} {r.location.city}
-            {dist && <span className="resto__dist"> · {dist}</span>}
-          </span>
-        </p>
-
-        {traits.length > 0 && (
-          <div className="traits">
-            {traits.map((t) => (
-              <span className="trait" key={t}>
-                {t}
-              </span>
-            ))}
-          </div>
-        )}
-
-        <div className="ratings">
-          {noRating && <span className="rate rate--none">Pas encore noté</span>}
-          <Rate value={rating.inside_rating} label="Le site" />
-          <Rate value={rating.google_rating} label="Google" />
-          <Rate value={rating.tripadvisor_rating} label="Tripadvisor" />
-        </div>
-
-        <div className="actions">
-          <a href={mapsUrl(r)} onClick={track(r._id, 'directions')} target="_blank" rel="noopener noreferrer">
-            <MapIcon /> Itinéraire
-          </a>
-          {phone && <a href={`tel:${phone.replace(/[^\d+]/g, '')}`} onClick={track(r._id, 'phone')}>Appeler</a>}
-          {website && (
-            <a href={website} onClick={track(r._id, 'website')} target="_blank" rel="noopener noreferrer">
-              Site web
-            </a>
-          )}
-          {onHide && !r.ad && <button type="button" className="report-link" onClick={() => onHide(r)}>Pas pour moi</button>}
-          <ReportButton resto={r} photo={cover?._id ? cover : undefined} />
-        </div>
-        {r.ad && onAdHidden && <AdNote resto={r} onHidden={onAdHidden} />}
-        {extra}
+        {(r.ad || why) && <span className="rcard__why">{r.ad ? 'Sponsorisé' : why}</span>}
       </div>
+      <div className="rcard__body">
+        <h2>
+          <Link to={`/restos/${r._id}`}>{r.name}</Link>
+          {r.verified && <BadgeCheckIcon className="badge" role="img" aria-label="Resto vérifié" />}
+          {r.rating_avg != null && <span className="rcard__rate"><StarIcon /> {fmt(r.rating_avg)}</span>}
+        </h2>
+        {status && <p className={r.is_open ? 'fiche__open' : 'fiche__open is-closed'}>{status}</p>}
+        <p className="rcard__sub">{[cuisineNames.slice(0, 2).join(', '), r.price_range, way ? distance(way.meters) : r.location.city].filter(Boolean).join(' · ')}</p>
+        <p className="rcard__sub">{[r.halal_certificate && 'Halal', r.vegan && 'Option végé', !r.verified && 'à confirmer'].filter(Boolean).join(', ')}</p>
+      </div>
+      <div className="rcard__acts">
+        <a href={mapsUrl(r)} onClick={track(r._id, 'directions')} target="_blank" rel="noopener noreferrer"><Dial bearing={way?.bearing} /> Y aller</a>
+        <KeepButton resto={r} className="rcard__act" />
+        {f && !r.ad && <button type="button" className="rcard__act" onClick={() => setMenu(true)} aria-label={`Plus d’options pour ${r.name}`}><DotsIcon /></button>}
+      </div>
+      {r.ad && onAdHidden && <AdNote resto={r} onHidden={onAdHidden} />}
+      {extra}
+      {menu && <ReelMenu resto={r} photo={cover} f={f} onClose={() => setMenu(false)} />}
     </article>
   )
 }

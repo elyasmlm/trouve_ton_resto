@@ -77,7 +77,6 @@ export default function Notifications() {
   return (
     <section className="wrap fade-in">
       <div className="feed-head">
-        <span className="eyebrow">Ce qui bouge</span>
         <h1>Notifications</h1>
         {hasUnread && (
           <button type="button" className="btn btn--secondary btn--small" onClick={markAll}>

@@ -62,7 +62,6 @@ export default function Preferences() {
 
   return (
     <section className="wrap prefs fade-in">
-      <span className="eyebrow">Tes goûts</span>
       <h1>Dis-nous ce que tu aimes</h1>
       <p className="auth__sub">On s’en sert pour te montrer d’abord les restos qui te ressemblent. Tu peux tout changer plus tard.</p>
 
