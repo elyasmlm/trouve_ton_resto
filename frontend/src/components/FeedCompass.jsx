@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import { createWorld, rain, step, stir, toss } from '../utils/toss.js'
 import Compass from './Compass.jsx'
 import DishArt from './DishArt.jsx'
@@ -39,7 +39,8 @@ export default function FeedCompass({ dishes, copies, onPick, onEat, children })
   say.current = { onPick, onEat }
   const list = Array.from({ length: copies }, (_, i) => ({ dish: dishes[i % dishes.length], twin: i >= dishes.length }))
 
-  useEffect(() => {
+  // avant l'affichage : une scène remplacée s'arrête en même temps que ses plats disparaissent
+  useLayoutEffect(() => {
     const el = stage.current
     const still = calm()
     const box = () => [el.clientWidth, el.clientHeight]
