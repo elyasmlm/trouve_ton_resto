@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link, NavLink, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { useAuth } from '../auth/useAuth.js'
-import { ChevronLeftIcon, ListIcon, LogoMark, MegaphoneIcon, PlusIcon, SearchIcon } from './Icons.jsx'
+import { ChevronLeftIcon, GearIcon, ListIcon, LogoMark, MegaphoneIcon, PlusIcon, SearchIcon } from './Icons.jsx'
 import Avatar from './Avatar.jsx'
 import { usePageTitle } from '../hooks/usePageTitle.js'
 import { titleFor } from '../utils/titles.js'
@@ -123,7 +123,12 @@ function PhoneBar({ location, canGoBack }) {
         </button>
       )}
       <span className="phonebar__title" aria-hidden="true">{title}</span>
-      {user && pathname === '/compte' && <NotificationBell className="icon-btn" />}
+      {user && pathname === '/compte' && (
+        <span className="phonebar__tools">
+          <NotificationBell className="icon-btn" />
+          <Link to="/reglages" className="icon-btn" aria-label="Réglages"><GearIcon /></Link>
+        </span>
+      )}
       {!user && !signing && (
         <Link to="/connexion" state={{ from: pathname + search }} className="btn btn--primary btn--small">
           Connexion

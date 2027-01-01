@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import api from '../api/client.js'
 import { errorMessage } from '../api/errors.js'
 import { useAuth } from '../auth/useAuth.js'
@@ -13,8 +13,8 @@ import { usePageTitle } from '../hooks/usePageTitle.js'
 import { useActive } from '../screens/ScreenContext.js'
 import NotFound from './NotFound.jsx'
 
-function NewOuting({ groupId, onCreated }) {
-  const [open, setOpen] = useState(false)
+function NewOuting({ groupId, onCreated, start }) {
+  const [open, setOpen] = useState(start)
   const [title, setTitle] = useState('')
   const [when, setWhen] = useState('')
   const [error, setError] = useState('')
@@ -45,6 +45,7 @@ export default function Group() {
   const { id } = useParams()
   const { user } = useAuth()
   const navigate = useNavigate()
+  const [params] = useSearchParams()
   const wide = useMediaQuery('(min-width: 900px)')
   const active = useActive()
   const [tab, setTab] = useState('sorties')
@@ -87,7 +88,7 @@ export default function Group() {
       <div className="group__body">
         {(wide || tab === 'sorties') && (
           <div className="outings">
-            <NewOuting groupId={group._id} onCreated={setOuting} />
+            <NewOuting start={params.has('sortie')} groupId={group._id} onCreated={setOuting} />
             {outings.length === 0 && <p className="detail__muted">{group.members.length === 1 ? 'Invite tes amis, puis lancez votre première sortie.' : 'Pas encore de sortie.'}</p>}
             {open.map((o) => <Outing key={o._id} group={group} outing={o} me={user} onChange={setOuting} onDeleted={reload} />)}
             {past.length > 0 && <h2>Déjà décidées</h2>}

@@ -162,6 +162,15 @@ describe('outing', () => {
     expect((await choiceOf(o, restos[0])).score).toBe(0);
   });
 
+  it('lists my open outings with everyone’s votes, to vote without opening the group', async () => {
+    const o = await start({ title: 'Midi' });
+    await propose('tom', o, restos[0]);
+    const { items } = (await call('tom', 'get', '/outings/votes')).body;
+    expect(items).toEqual([expect.objectContaining({ _id: o, title: 'Midi', group: { _id: id, name: 'Les affamés' } })]);
+    expect(items[0].choices[0]).toMatchObject({ resto: { _id: restos[0].id }, votes: { no: [] } });
+    expect((await call('max', 'get', '/outings/votes')).body.items).toEqual([]);
+  });
+
   it('lists my open outings, to propose from a resto page', async () => {
     const o = await start({ title: 'Midi' });
     await propose('tom', o, restos[0]);

@@ -13,6 +13,7 @@ const { dropFiles } = require('../services/profile');
 const { isPremium } = require('../utils/style');
 const { createLimiter } = require('../middleware/rateLimit');
 const { recordEvent } = require('../services/stats');
+const { restosByIds } = require('../services/restoSearch');
 
 const router = express.Router();
 
@@ -112,8 +113,7 @@ router.post('/', requireAuth, async (req, res, next) => {
 router.get('/:id', loadList, async (req, res, next) => {
   try {
     const uid = req.user && req.user._id;
-    const docs = await Resto.find({ _id: { $in: req.list.restos }, status: { $ne: 'rejected' } }).select('-siret -added_by -search_norm -__v').lean();
-    const byId = new Map(docs.map((r) => [String(r._id), r]));
+    const byId = await restosByIds(req.list.restos); // avec photos et horaires, comme dans le fil
     const restos = req.list.restos.map((id) => byId.get(String(id))).filter(Boolean);
     const [list] = await present([req.list], uid);
     if (!req.canWrite) list.collaborators = []; // une liste publique ne dit pas avec qui elle est partagée

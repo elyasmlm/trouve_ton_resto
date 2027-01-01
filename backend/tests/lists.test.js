@@ -134,6 +134,7 @@ describe('restos in a list', () => {
     const res = await request(app).get(url).set(as(alice));
     expect(res.status).toBe(200);
     expect(res.body.restos.map((r) => r.name)).toEqual(['Resto B']);
+    expect(res.body.restos[0]).toMatchObject({ photos: [], is_open: null });
     expect(res.body.can_write).toBe(true);
     expect((await request(app).get(url).set(as(bob))).status).toBe(404);
     expect((await request(app).get(url)).status).toBe(404);

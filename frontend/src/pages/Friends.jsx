@@ -1,21 +1,26 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import api from '../api/client.js'
-import { useAuth } from '../auth/useAuth.js'
+import Avatar from '../components/Avatar.jsx'
+import { ChevronRightIcon, FriendsIcon, PlusIcon, SearchIcon } from '../components/Icons.jsx'
 import Loader from '../components/Loader.jsx'
 import MemberLink from '../components/MemberLink.jsx'
-import MiniResto from '../components/MiniResto.jsx'
-import Stars from '../components/Stars.jsx'
-import { dayLabel, memberPath } from '../utils/members.js'
+import { Thumb } from '../components/RestoRow.jsx'
+import VoteCard from '../components/VoteCard.jsx'
+import { dishOf } from '../utils/dish.js'
+import { memberPath } from '../utils/members.js'
+import { ago } from '../utils/posts.js'
 
 const PAGE = 20
+const did = (a) => (a.rating >= 4 ? 'a adoré' : a.type === 'visit' ? 'a testé' : 'a donné son avis sur')
 
-// Ce que font les membres suivis, et la recherche d'autres membres
+// Ce que font les amis : leurs votes en cours, les groupes, et où ils ont mangé
 export default function Friends() {
-  const { user } = useAuth()
   const [q, setQ] = useState('')
   const [found, setFound] = useState(null)
   const [feed, setFeed] = useState({ status: 'loading', items: [], more: false })
+  const [groups, setGroups] = useState([])
+  const [votes, setVotes] = useState([])
 
   const load = useCallback(async (before) => {
     try {
@@ -28,6 +33,8 @@ export default function Friends() {
 
   useEffect(() => {
     load()
+    api.get('/groups').then((res) => setGroups(res.data.items)).catch(() => {})
+    api.get('/groups/outings/votes').then((res) => setVotes(res.data.items)).catch(() => {})
   }, [load])
 
   useEffect(() => {
@@ -42,17 +49,11 @@ export default function Friends() {
   }, [q])
 
   return (
-    <section className="wrap fade-in" style={{ maxWidth: 720 }}>
-      <div className="feed-head">
-        <span className="eyebrow">La communauté</span>
-        <h1>Amis</h1>
-        <Link to="/groupes" className="btn btn--primary btn--small" style={{ justifySelf: 'start', margin: '10px 0' }}>Groupes de graille</Link>
-        <p>Suis des membres pour voir où ils mangent. Quand vous vous suivez tous les deux, vous êtes amis. <Link to={memberPath(user.username)}>Voir mon profil</Link></p>
-        <p><Link to="/communaute">La vie des restos</Link> : ce que publient les restaurateurs.</p>
-      </div>
-      <div className="field">
-        <label htmlFor="find-member">Trouver quelqu’un</label>
-        <input id="find-member" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Début de son pseudo" autoComplete="off" autoCapitalize="none" />
+    <section className="wrap fade-in social">
+      <h1>Amis</h1>
+      <div className="sbar">
+        <SearchIcon />
+        <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Trouver quelqu’un par son pseudo" aria-label="Trouver quelqu’un par son pseudo" autoComplete="off" autoCapitalize="none" />
       </div>
       {found && (
         <ul className="people">
@@ -61,23 +62,38 @@ export default function Friends() {
         </ul>
       )}
 
-      <h2 style={{ marginTop: 24 }}>Activité</h2>
+      {votes.map((o) => <VoteCard key={o._id} outing={o} />)}
+
+      <h2>Mes groupes</h2>
+      <ul className="menu-list">
+        {groups.map((g) => (
+          <li key={g._id}>
+            <Link to={`/groupes/${g._id}`}>
+              <FriendsIcon />
+              <span>{g.name}<small>{g.members} membre{g.members > 1 ? 's' : ''}{g.open > 0 && `, ${g.open} sortie${g.open > 1 ? 's' : ''} en cours`}</small></span>
+              {g.unread > 0 ? <b className="count" aria-label={`${g.unread} message${g.unread > 1 ? 's' : ''} non lu${g.unread > 1 ? 's' : ''}`}>{g.unread}</b> : <ChevronRightIcon />}
+            </Link>
+          </li>
+        ))}
+        <li><Link to="/groupes"><PlusIcon /><span>Nouveau groupe</span><ChevronRightIcon /></Link></li>
+      </ul>
+
+      <h2>Ça bouge</h2>
       {feed.status === 'loading' && <Loader kind="rows" />}
       {feed.status === 'error' && <p className="alert">Impossible de charger l’activité.</p>}
-      {feed.status === 'ok' && feed.items.length === 0 && <p className="detail__muted">Rien pour l’instant : suis quelqu’un pour remplir ce fil.</p>}
-      <ol className="journal">
+      {feed.status === 'ok' && feed.items.length === 0 && <p className="social__empty">Suis des membres pour voir où ils mangent. Quand vous vous suivez tous les deux, vous êtes amis.</p>}
+      <ol className="moves">
         {feed.items.map((a) => (
           <li key={a._id}>
-            <article className="entry">
-              <MiniResto resto={a.resto} />
-              <div>
-                <MemberLink member={a.member} size={28} />
-                <span>{a.type === 'visit' ? `y a mangé, ${dayLabel(a.day)}` : 'a donné son avis'}</span>
-                {a.rating && <Stars value={a.rating} />}
-                {a.again && <span className="trait">Y retourne</span>}
-                {a.note && <p>{a.note}</p>}
-              </div>
-            </article>
+            <Link to={memberPath(a.member.username)} aria-label={`Profil de ${a.member.username}`}><Avatar member={a.member} size={44} /></Link>
+            <Link to={`/restos/${a.resto._id}`}>
+              <span>
+                <span><b>{a.member.username}</b> {did(a)} {a.resto.name}</span>
+                {a.note && <q>{a.note}</q>}
+                <small>{[ago(a.at), a.again && 'veut y retourner'].filter(Boolean).join(', ')}</small>
+              </span>
+              <Thumb src={a.resto.thumb} kind={dishOf(a.resto)} />
+            </Link>
           </li>
         ))}
       </ol>

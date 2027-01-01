@@ -55,7 +55,7 @@ it('ne garde pas plus de six pages derrière', () => {
 })
 
 it('sait où mène « Retour » sur une page ouverte directement', () => {
-  expect(['/restos/1/modifier', '/restos/1', '/listes/1', '/compte/profil', '/groupes/1', '/membres/lea'].map(parentOf)).toEqual(['/restos/1', '/', '/listes', '/compte', '/groupes', '/amis'])
+  expect(['/restos/1/modifier', '/restos/1', '/listes/1', '/compte/profil', '/groupes/1', '/membres/lea'].map(parentOf)).toEqual(['/restos/1', '/', '/listes', '/reglages', '/groupes', '/amis'])
 })
 
 it('la page cachée garde son texte, et une redirection cachée ne se relance pas', () => {

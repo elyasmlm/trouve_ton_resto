@@ -14,9 +14,9 @@ export default function ReelMenu({ resto: r, photo, f, onClose }) {
   }
   return (
     <Sheet title={r.name} onClose={onClose}>
-      <ul className="choices">
+      <ul className="menu-list">
         {user && !r.ad && <li><button type="button" onClick={then(() => f.hide(r))}><NotForMeIcon /><span>Pas pour moi</span></button></li>}
-        <li><ReportButton resto={r} photo={photo?._id ? photo : undefined} className="choices__item"><FlagIcon /><span>Signaler</span></ReportButton></li>
+        <li><ReportButton resto={r} photo={photo?._id ? photo : undefined} className="menu-list__item"><FlagIcon /><span>Signaler</span></ReportButton></li>
       </ul>
       {r.ad && <AdNote resto={r} onHidden={(ad) => { onClose(); f.removeAd(ad) }} />}
       <h3>Régler mon fil</h3>
@@ -26,7 +26,7 @@ export default function ReelMenu({ resto: r, photo, f, onClose }) {
         ))}
         <button type="button" className="chip-btn" aria-pressed={Boolean(f.trending)} onClick={then(() => f.setFilter('trending', f.trending ? null : '1'))}>Ça cartonne</button>
       </div>
-      {user && <ul className="choices"><li><Link to="/compte/algorithme" className="choices__item" onClick={onClose}><SlidersIcon /><span>Mon algorithme</span></Link></li></ul>}
+      {user && <ul className="menu-list"><li><Link to="/compte/algorithme" className="menu-list__item" onClick={onClose}><SlidersIcon /><span>Mon algorithme</span></Link></li></ul>}
     </Sheet>
   )
 }
