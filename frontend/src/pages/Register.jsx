@@ -15,7 +15,7 @@ export default function Register() {
   const location = useLocation()
   const nameId = useId()
   const mailId = useId()
-  const [role, setRole] = useState('user')
+  const [role, setRole] = useState(location.state?.role === 'restaurateur' ? 'restaurateur' : 'user')
   const [username, setUsername] = useState('')
   const [mail, setMail] = useState('')
   const [password, setPassword] = useState('')

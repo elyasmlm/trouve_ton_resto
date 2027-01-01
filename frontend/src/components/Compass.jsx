@@ -1,7 +1,7 @@
 import { useRef } from 'react'
 
 // Boussole 3D stylisée : des couches SVG empilées en profondeur (CSS 3D) qui s'inclinent avec la souris.
-// Sur téléphone, elle flotte doucement toute seule.
+// Son aiguille montre `bearing` (en degrés, 0 = nord).
 const NEEDLE_OUTLINE = 'M130 62L152 130L130 198L108 130Z'
 const BROWN = '#432D25'
 
@@ -27,7 +27,7 @@ const Needle = ({ shadow }) => (
   </g>
 )
 
-export default function Compass({ className = '' }) {
+export default function Compass({ className = '', bearing = 0 }) {
   const wrap = useRef(null)
   const inner = useRef(null)
 
@@ -49,7 +49,7 @@ export default function Compass({ className = '' }) {
 
   return (
     <div ref={wrap} className={`c3d-wrap ${className}`} onPointerMove={onMove} onPointerLeave={onLeave} role="img" aria-label="Une boussole jaune en 3D">
-      <div ref={inner} className="c3d">
+      <div ref={inner} className="c3d" style={{ '--needle': `${bearing}deg` }}>
         {/* épaisseur du boîtier */}
         <Layer z={-20}><circle cx="130" cy="130" r="122" fill="#24150f" /></Layer>
         <Layer z={-14}><circle cx="130" cy="130" r="123" fill="#33201a" /></Layer>
