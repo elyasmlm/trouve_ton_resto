@@ -17,6 +17,7 @@ const path = require('path');
 const mongoose = require('mongoose');
 const Find = require('../src/models/Find');
 const Place = require('../src/models/Place');
+const Resto = require('../src/models/Resto');
 const { normalize } = require('../src/services/placeMapping');
 const { metres } = require('../src/services/restoImport');
 const { readCaption, closeName } = require('../src/services/captions');
@@ -42,7 +43,7 @@ const loud = (name) => name === name.toUpperCase() && name.length > 4;
 const shopName = (name) => name.split(/\s+[-–|(]|\s*[|(]/)[0].trim();
 function rename(row) {
   const real = shopName((row.known || row.place)?.name || '');
-  if ((row.handle || loud(row.name) || /^\p{Ll}/u.test(row.name)) && real.length >= 3 && !loud(real)) return { ...row, name: real };
+  if ((row.handle || loud(row.name) || /^\p{Ll}/u.test(row.name) || row.name.split(' ').length > real.split(' ').length + 2) && real.length >= 3 && !loud(real)) return { ...row, name: real };
   return (row.handle || /^\p{Ll}/u.test(row.name)) && !real ? { ...row, doubts: ['nom à vérifier', ...row.doubts] } : row;
 }
 
@@ -59,6 +60,12 @@ async function study(row) {
   const old = row.on && Date.now() - row.on > OLD && !found.known && !found.place;
   if (!old && !allHalal && row.on && row.on.getFullYear() < since) return { ...row, at, ...found, doubts: [`vidéo de ${row.on.getFullYear()} : halal à reconfirmer`, ...row.doubts] };
   return { ...row, at, ...found, ...(old && { doubts: [`vidéo de ${row.on.getFullYear()} et aucun lieu connu à cette adresse : peut-être fermé`, ...row.doubts] }) };
+}
+
+// Le lieu que le compte a attaché à sa vidéo, quand c'est un vrai resto avec son adresse (et pas « Paris » ou « Tour Eiffel »)
+function taggedPlace(lieu) {
+  const m = lieu?.category === 'Food and Drink' && lieu.ttTypeNameTiny !== 'Food Court' && String(lieu.address).match(/^(.*?)[\s,]*\b(\d{5})\b/);
+  return m ? { name: shopName(lieu.name), street: m[1].replace(/,\s*Paris$/, ''), zip: m[2] } : null;
 }
 
 // Une vidéo qui nomme un resto sans son adresse : on la propose s'il n'y en a qu'un de ce nom exact en Île-de-France. Toujours « à voir ».
@@ -81,21 +88,22 @@ async function main() {
   const rows = [];
   const left = [];
   const seen = new Set();
-  const read = videos.map(({ lien, date, description }) => ({ lien, on: Number(date) ? new Date(date * 1000) : undefined, caption: readCaption(description, String(lien).match(/@([\w.]+)/)?.[1]) }));
+  const read = videos.map(({ lien, date, description, lieu }) => ({ lien, tagged: taggedPlace(lieu), on: Number(date) ? new Date(date * 1000) : undefined, caption: readCaption(description, String(lien).match(/@([\w.]+)/)?.[1]) }));
   // les vidéos sur un seul resto d'abord : elles en disent plus que les listes
-  const named = await placesNamed(read.filter((v) => v.caption.skip && !/hors|événement/.test(v.caption.skip)).map((v) => v.caption.maybe));
-  for (const { lien, on, caption } of [...read.filter((v) => !v.caption.list), ...read.filter((v) => v.caption.list)]) {
+  const named = await placesNamed(read.filter((v) => v.caption.skip && !v.tagged && !/hors|événement|pas halal/.test(v.caption.skip)).map((v) => v.caption.maybe));
+  for (const { lien, on, caption, tagged } of [...read.filter((v) => !v.caption.list), ...read.filter((v) => v.caption.list)]) {
     const m = String(lien).match(/^https:\/\/www\.tiktok\.com\/@([\w.]+)\/video\/(\d+)$/);
     if (!m) { left.push(['lien illisible', lien]); continue; }
     const { skip: why, list, maybe, ...about } = caption;
-    const place = why && named.get(normalize(maybe || ''));
-    const restos = place ? [{ name: place.name, street: place.street, zip: place.zip, guessed: true }] : caption.restos;
+    const closed = /hors|événement|pas halal/.test(why || '');
+    const place = why && !closed && (tagged || named.get(normalize(maybe || '')));
+    const restos = place ? [{ name: place.name, street: place.street, zip: place.zip, guessed: place !== tagged }] : caption.restos;
     if (why && !place) left.push([why, lien]);
     for (const { odd, guessed, ...r } of restos) {
       const key = `${r.street} ${r.zip}`.toLowerCase();
       if (seen.has(key)) continue; // même adresse dans une autre vidéo
       seen.add(key);
-      const doubts = about.doubts.filter((d) => !allHalal || !/^parle de porc|^parle d’alcool/.test(d));
+      const doubts = about.doubts.filter((d) => !allHalal || !/^parle de bacon|^parle d’alcool/.test(d));
       if (guessed) doubts.push('adresse absente de la vidéo, trouvée par le nom');
       if (odd) doubts.push('pas un resto ?');
       // « Les 5 meilleures galettes de Paris » : un classement général, qui ne promet rien
@@ -114,12 +122,14 @@ async function main() {
 
   const counts = { add: 0, complete: 0, done: 0, see: 0 };
   const chosen = [];
+  const notes = []; // fiches déjà publiées « halal », qu'une autre vidéo nuance
   const unsure = [];
   const handled = new Set(await Find.distinct('key', { key: { $in: ready.map((r) => r.key) } }));
   ready.forEach((r, i) => {
     const n = i + 1;
     const done = handled.has(r.key) || r.known?.spotted || r.known?.verified || r.known?.status === 'rejected';
     const sure = r.at && !done && !r.doubts.length;
+    if (r.halal_note && r.known?.spotted && !r.known.halal_note && !r.known.verified) notes.push(r);
     const state = done ? 'déjà traité' : !sure ? 'À VOIR' : r.known ? 'complète' : 'NOUVEAU';
     counts[done ? 'done' : !sure ? 'see' : r.known ? 'complete' : 'add'] += 1;
     if (sure && !skip.has(n)) chosen.push(r);
@@ -133,6 +143,7 @@ async function main() {
   fs.writeFileSync(path.resolve(file).replace(/\.json$/, '-prets.md'), `# Restos prêts à publier\n\n## Nouveaux (${fresh.length})\n\n${table(fresh)}\n\n## Déjà sur le site, à compléter (${known.length})\n\n${table(known)}\n`);
   for (const [why, link] of left) console.log(`écartée | ${why} | ${link}`);
   console.log(`\n${videos.length} vidéos : ${counts.add} nouveaux restos, ${counts.complete} à compléter, ${counts.see} à voir, ${counts.done} déjà traités, ${left.length} vidéos écartées.`);
+  for (const r of notes) console.log(`à nuancer | ${r.known.name} | halal ${r.halal_note} | ${r.url}`);
   if (queue) {
     await Find.init();
     for (const { at, known, place, ...r } of unsure) await Find.updateOne({ key: r.key }, { $setOnInsert: { ...r, ...(at && { street: at.street, zip: at.zip, city: at.city }) } }, { upsert: true });
@@ -141,7 +152,8 @@ async function main() {
   if (!save) return;
 
   for (const r of chosen) await publishFind(r);
-  console.log(`Publiés : ${chosen.length}.`);
+  for (const r of notes) await Resto.updateOne({ _id: r.known._id }, { $set: { halal_note: r.halal_note, spotted: { by: r.by, url: r.url, on: r.on } } });
+  console.log(`Publiés : ${chosen.length}. Fiches nuancées : ${notes.length}.`);
 }
 
 main()

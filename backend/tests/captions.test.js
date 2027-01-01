@@ -49,6 +49,14 @@ describe('restos found in a video caption', () => {
     expect(readCaption('Chez Sam •📍1 Rue A 69001 TOUT EST HALAL SAUF LE WAGYU & FOIE GRAS un lieu unique').note).toBe('sauf le wagyu et foie gras');
     expect(readCaption('Chez Sam •📍1 Rue A 69001 Bœuf & Poulet halal 😍')).toMatchObject({ halal: true, note: 'bœuf et poulet seulement' });
     expect(readCaption('Chez Sam •📍1 Rue A 69001 avec des options sans gluten, vegan et halal !').note).toBe('en option, pas toute la carte');
+    const said = (text) => readCaption(`Chez Sam •📍1 Rue A 69001 ${text}`);
+    expect(said('*tout n’est pas halal sur la carte, mais tout est mentionné ! #halal')).toMatchObject({ halal: true, note: 'tout ne l’est pas, c’est indiqué sur la carte' });
+    expect(said('⚠️ poulet halal mais ils servent également du porc MAIS cuit à part').note).toBe('poulet seulement, du porc est aussi servi');
+    expect(said('poulet halal (tout est bien séparé en cuisine)').note).toBe('poulet seulement, cuisiné à part');
+    expect(said('⚠️ attention, ce n’est pas halal')).toMatchObject({ restos: [], skip: 'la vidéo dit que ce n’est pas halal' });
+    expect(said('⚠️Gyoza Poulet pas halal⚠️ 💰 6-36€ #restohalal').note).toBe('sauf gyoza poulet');
+    expect(said('Halal et sans porc, 100% halal').note).toBeUndefined();
+    expect(said('Y’a pas énormément de choses halal ici, mais lui si').restos).toHaveLength(1);
     expect(readCaption('Chez Sam •📍1 Rue A 69001 leurs pancakes bacon #halal').doubts).toHaveLength(1);
   });
 

@@ -72,7 +72,7 @@ Pour rafraîchir le catalogue : `npm run import:places`, puis `npm run import:re
 - `--all-halal` : le compte ne montre que du halal et c'est vérifié. Le halal n'est alors plus un motif de doute ; l'adresse, une fermeture possible et les classements de plusieurs lieux sans le mot « halal » le restent.
 - `--since 2025` range aussi parmi elles les restos des vidéos plus anciennes.
 
-Une exception (« sauf le wagyu ») est gardée et la fiche dit « Halal en partie ». Le compte est toujours cité, avec un lien vers sa vidéo ; son texte n'est jamais recopié.
+Une exception (« sauf le wagyu », « ils servent aussi du porc ») est gardée et la fiche dit « Halal en partie », même si une autre vidéo l'avait publiée « halal ». Un resto dont la vidéo dit qu'il n'est pas halal est écarté. Le compte est toujours cité, avec un lien vers sa vidéo ; son texte n'est jamais recopié.
 
 Après une mise à jour du code de recherche : `npm run backfill:search`.
 

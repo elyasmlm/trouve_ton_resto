@@ -41,7 +41,7 @@ const closest = (name, coordinates, list) => list.filter((o) => closeName(name, 
 /** La fiche du site et le lieu de la base ouverte qui portent ce nom à cet endroit. */
 async function knownAt(name, coordinates) {
   const [restos, places] = await Promise.all([
-    Resto.find(around(coordinates)).select('name geo status verified halal_certificate spotted').limit(200).lean(),
+    Resto.find(around(coordinates)).select('name geo status verified halal_certificate halal_note spotted').limit(200).lean(),
     Place.find({ ...around(coordinates), kind: { $in: KINDS } }).select('name geo phones websites socials cuisines tags').limit(300).lean(),
   ]);
   return { known: closest(name, coordinates, restos), place: closest(name, coordinates, places) };

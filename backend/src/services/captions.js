@@ -14,12 +14,15 @@ const fromHandle = (name) => (/^[\w.]+$/.test(name) && /[_.]|^[a-z\d]+$/.test(na
 
 const TIMES = /^(tous les|toute la|ouvert|du (?:lun|mar|mer|jeu|ven|sam|dim)|lun|mar(?:di|\b)|mer(?:credi|\b)|jeu(?:di|\b)|ven(?:dredi|\b)|sam(?:edi|\b)|dim|\d ?j|tu |ajoute)|\d ?h(?:\d\d)?\b/iu;
 // Là où la phrase reprend après un nom : « @Chez Sam Découvrez… », « @Chez Sam . Ici… »
-const GOES_ON = /\s+[.—–]|\.\s|\s(?:est|te|vous|nous|propose|jusqu|un|une|pour|avec|on|ici|ce|ces|il|ils|elle|leur|tu|tout|toute|sur|dans|si|quand|où|après|déjà|découvrez|profitez|sort|vient|ouvre|débarque|une?)(?![\p{L}'’])|\s[cj]['’]|\sÀ\s|\s\d+(?:[.,€%]|\s\p{Ll})|\s[\p{Lu}][\p{Ll}]+\s(?:est|te|propose)\s/iu;
+const GOES_ON = /\s+[.—–]|\.\s|\s(?:est|te|vous|nous|propose|jusqu|un|une|pour|avec|on|ici|ce|ces|il|ils|elle|leur|tu|tout|toute|sur|dans|si|quand|où|après|déjà|découvrez|profitez|sort|vient|revient|ouvre|que|qui|ne|mais|loin|débarque|une?)(?![\p{L}'’])|\s(?:[cjt]|qu)['’]|\sÀ\s|\s\d+(?:[.,€%]|\s\p{Ll})|\s[\p{Lu}][\p{Ll}]+\s(?:est|te|propose)\s/iu;
 
+// Des créateurs cités dans les vidéos des autres (« avec @… ») : des personnes, pas des restos
+const PEOPLE = /^(foodlovers|hunterfood|womogr|cookwithbash|onmangequoi|resto\.?halal|l['’]homme aux gants|zack nani|akhisoum|esprit sh|noachu|houdpastry|mohamed ?cheikh|happycook|my.?bouffe)/iu;
 const AREA = /^(ch[âa]telet|op[ée]ra|bastille|r[ée]publique|montmartre|paris(?: \d+)?)$/iu;
 
 const cleanName = (raw) => {
-  const name = bare(fromHandle(bare(raw).replace(/^.+\schez\s+(?=[\p{Lu}@])/u, '').replace(/^@\s*/, '')).replace(/(?<=\S)\s*[(（].*$/u, '').replace(/\s+-\s+Paris$|\s\d{5}$/iu, ''));
+  const name = bare(fromHandle(bare(raw).replace(/^.+\schez\s+(?=[\p{Lu}@])/u, '').replace(/^@\s*/, '')).replace(/(?<=\S)\s*[(（].*$/u, '').replace(/\s+-\s+Paris$|\s\d{5}$|\s+-\s.{3,}$/iu, '').replace(/\s*,$/u, ''));
+  if (PEOPLE.test(name)) return null;
   if (AREA.test(name)) return null; // un quartier
   if (/^(une?|des|nouve(?:au|l|lle)s?|ils ont|listes?|adresses?|infos?|jusqu|vrai|la qualité|centre commercial|à l['’]|au \d|collab\w*|invitation|prix)\b/iu.test(name)) return null; // le début d'une phrase
   if (/^\(|[€%@]|\b(halal|offerte?s?|menus?|meilleure?s?|moins chère?s?)\b/iu.test(name)) return null; // une promesse, pas un nom
@@ -47,6 +50,19 @@ const mentions = (text) => [...text.matchAll(/@\s*([^@📍💰\n\u2003]+)/gu)].m
 function readHalal(text) {
   if (!/halal/i.test(text)) return { halal: false };
   const body = text.split('#')[0];
+  // « tout n'est pas halal sur la carte », « poulet halal, mais ils servent aussi du porc » : halal en partie
+  const all = text.replace(/#\S+/gu, ' ');
+  if (/\btout(?:e|es|s)?(?:\s+[\p{L}]+){0,3}\s+n['’´]?\s?e?\s?(?:est|sont)\s+pas\s+(?:tout(?:e|es|s)?\s+)?halal|\bpas\s+tout(?:e|es|s)?\s+halal/iu.test(all)) return { halal: true, note: `tout ne l’est pas${/mentionn|indiqu|pr[ée]cis[ée]/iu.test(all) ? ', c’est indiqué sur la carte' : ''}` };
+  const only = all.match(/\b(poulet|b(?:œ|oe)uf|agneau|veau|dinde|canard)\s+halal/iu)?.[1].toLowerCase();
+  if (/\b(?:sert|servent|vend|vendent|proposent?)\b[^.!?]{0,25}\b(?:du|de la|des)\s+(?:porc|jambon|lardons)/iu.test(all)) return { halal: true, note: `${only ? `${only} seulement, ` : ''}du porc est aussi servi` };
+  if (/\b(?:n['’´]est pas|ne sont pas|non|pas)[\s-]+(?:du tout\s+)?halal/iu.test(all)) {
+    // « #restohalal … ⚠️Gyoza poulet pas halal⚠️ » : le resto l'est, pas ce plat
+    const dish = all.match(/([\p{L}][\p{L} ]{2,35}?)\s+(?:(?:n['’´]est|ne sont)\s+)?(?:pas|non)[\s-]+halal/iu)?.[1].trim();
+    const yes = /halal/iu.test(text.replace(/(?:pas|non)[\s-]+(?:du tout\s+)?halal/giu, ' '));
+    if (!yes) return { halal: false, no: true };
+    return { halal: true, note: dish && dish.split(' ').length <= 4 && !/^(?:ce|c|attention)\b/iu.test(dish) ? `sauf ${dish.toLowerCase()}` : 'tout ne l’est pas' };
+  }
+  if (only && /s[ée]par[ée]/iu.test(all)) return { halal: true, note: `${only} seulement, cuisiné à part` };
   if (/\boptions?\b[^.!#📍]{0,40}\bhalal/iu.test(body)) return { halal: true, note: 'en option, pas toute la carte' };
   const except = body.match(/halal\s*(?:,|:|\()?\s*(?:sauf|hormis|à part|excepté)\s+([^!.#📍💰⚠\n]{3,90})/iu);
   if (except) {
@@ -81,10 +97,10 @@ function readKind(text) {
   return { cuisines: cuisines.slice(0, 2), tags: kinds };
 }
 
-const ABROAD = /#(alger|algiers|hydra|dubai|dubaï|istanbul|marrakech|casablanca|tunis|london|londres)\b|\bEl Biar\b/iu;
+const ABROAD = /#(alger|algiers|hydra|dubai|dubaï|istanbul|marrakech|casablanca|tunis|london|londres)\b|\b(?:El Biar|Osaka|Kyoto|Tokyo|Singapour|Shanghai|Guangzhou|Yiwu|Dubaï)\b|\bau Japon\b/iu;
 const EVENT = /\b(festival|fest|salon de|march[ée] de no[ëe]l)\b/iu;
 const NOT_RESTO = /path[ée]\b|pathe|\bugc\b|cin[ée]ma|boucher|[ée]picerie|association|\bspa\b|kart\b|mosqu|librairie|secours|destock|tapis|agency|agence|salon(?! de th)|vuitton|\bdior\b|march[ée]\b|colis|deco\b|online|muslim/iu;
-const DOUBTS = [[/\b(porc|bacon|jambon|lardons?)\b/iu, 'parle de porc ou de bacon'], [/\b(vins?|cocktails? alcoolisés?|bières?|champagne)\b/iu, 'parle d’alcool'], [/\b(pop-?up|éphémère)\b/iu, 'lieu sans doute temporaire'], [/g[ée]latine/iu, 'parle de gélatine'], [/escape ?game|laser ?game|bowling/iu, 'pas un resto ?']];
+const DOUBTS = [[/(?<!\b(?:sans|pas de|base de)\s)\b(porcs?|jambon|lardons?)\b/iu, 'parle de porc'], [/\bbacon\b/iu, 'parle de bacon'], [/\b(vins?|cocktails? alcoolisés?|bières?|champagne)\b/iu, 'parle d’alcool'], [/\b(pop-?up|éphémère)\b/iu, 'lieu sans doute temporaire'], [/g[ée]latine/iu, 'parle de gélatine'], [/escape ?game|laser ?game|bowling/iu, 'pas un resto ?']];
 
 // « Chez Sam - 12 Rue des Lilas 75011 » : même présentation, sans l'épingle
 const pinned = (text) => text.replace(/^([^📍#•]{2,45}?)\s*[-–•]\s*(?:📍\s*)?(?=\d[^#📍]{3,90}?\b\d{5}\b)/u, '$1 • 📍');
@@ -103,11 +119,12 @@ function readCaption(caption, account = '') {
   // deux espaces ou un retour à la ligne séparent des phrases : on garde cette limite (espace large) pour savoir où finit un nom
   const own = account ? new RegExp(`(?:abonne[ -]?toi à|suis|suivre)?\\s*@${account.replace(/[.]/g, '\\.')}\\b`, 'giu') : null;
   const raw = own ? String(caption || '').replace(own, ' ') : String(caption || '');
-  const text = findPins(pinned(raw.trim().replace(/\s{2,}|\n/g, '\u2003').replace(/ +/g, ' ').replace(/(\p{L})(\d{5})\b/gu, '$1 $2')));
+  const text = findPins(pinned(raw.trim().replace(/\s{2,}|\n/g, '\u2003').replace(/ +/g, ' ').replace(/(\p{L})(\d{5})\b/gu, '$1 $2').replace(/(📍\s*\d+)(?=\p{Lu}\p{Ll})/gu, '$1 ')));
   const about = { ...readHalal(text), price: readPrice(text), ...readKind(text), doubts: DOUBTS.filter(([re]) => re.test(text)).map(([, why]) => why), list: false };
   const said = text.split('#')[0].match(/\b(?:chez|testé|teste|découvrir)\s+([\p{Lu}@][^,.!?📍–—(#\u2003]{1,40})/u)?.[1] || '';
   const called = cleanName(mentions(text.split('#')[0])[0] || '') || cleanName(said.split(PICTO)[0].split(GOES_ON)[0]);
   const none = (skip) => ({ ...about, restos: [], skip, ...(called && { maybe: called }) });
+  if (about.no) return none('la vidéo dit que ce n’est pas halal');
   if (ABROAD.test(text) && !/\b(?!16)\d{5}\b/.test(text)) return none('hors des pays du site');
 
   if (EVENT.test(text.split('#')[0]) && !/^[^📍]*•/u.test(text)) return none('événement, pas un resto');
