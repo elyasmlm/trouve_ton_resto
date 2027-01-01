@@ -50,7 +50,9 @@ it('chaque plat est un vrai bouton, atteignable au clavier, présent une seule f
 
 it('le ruban de la boussole annonce le plat visé', async () => {
   show()
-  const ribbon = () => [...document.querySelectorAll('.stage__compass text')].at(-1).textContent
+  const texts = () => [...document.querySelectorAll('.stage__compass text')].map((t) => t.textContent)
+  expect(texts().slice(0, 4).join('')).toBe('TTR!')
+  const ribbon = () => texts().at(-1)
   expect(ribbon()).toBe('Lance un plat')
   await userEvent.hover(screen.getByRole('button', { name: 'Tajine' }))
   expect(ribbon()).toBe('Tajine')

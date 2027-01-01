@@ -1,7 +1,7 @@
 import { useId, useRef } from 'react'
 import { Art } from './Medal.jsx'
 
-// L'emblème du site : sa boussole en relief, montée dans le cadre doré à perles des badges d'or, avec leur ruban brique
+// L'emblème du site : sa boussole en relief, cerclée d'or, avec le ruban brique des badges
 const C = 160
 const PEARLS = 16
 const turn = (deg, r) => [C + Math.sin((deg * Math.PI) / 180) * r, C - Math.cos((deg * Math.PI) / 180) * r]
@@ -44,23 +44,24 @@ export default function Emblem({ label }) {
   return (
     <div className="c3d-wrap" onPointerMove={onMove} onPointerLeave={onLeave}>
       <div ref={inner} className="c3d">
-        <Layer z={-22}><path d={ROSETTE} fill="#432D25" opacity=".22" transform="translate(0 16)" /><path d={ROSETTE} fill="#6F4B02" transform="translate(0 9)" /></Layer>
-        <Layer z={-11}><path d={ROSETTE} fill="#9C6C05" transform="translate(0 5)" /></Layer>
-        <Layer z={0}><Gold /></Layer>
+        <Layer z={-22}>
+          <circle cx={C} cy={C + 16} r="156" fill="#432D25" opacity=".2" />
+          <circle cx={C} cy={C + 9} r="156" fill="#6F4B02" />
+        </Layer>
+        <Layer z={-11}><circle cx={C} cy={C + 5} r="156" fill="#9C6C05" /></Layer>
+        <Layer z={0}><circle cx={C} cy={C} r="155" fill="#E9B52F" stroke="#9C6C05" strokeWidth="2.5" /></Layer>
         <Layer z={6}>
-          <circle cx={C} cy={C} r="132" fill="#5B4035" />
-          <circle cx={C} cy={C} r="130" fill="none" stroke="#7A5646" strokeWidth="3" />
-          <circle cx={C} cy={C} r="107" fill="#33201A" />
-          <g fill="#FFE79A" fontFamily="Rubik Variable, sans-serif" fontWeight="800" fontSize="17" textAnchor="middle">
-            <text x={C} y="46.5">N</text><text x="279.5" y="166">E</text><text x="40.5" y="166">O</text>
+          <circle cx={C} cy={C} r="143" fill="#5B4035" />
+          <circle cx={C} cy={C} r="110" fill="#33201A" />
+          {/* T T R ! pour « Trouve ton resto ! », dans le sens des aiguilles d'une montre */}
+          <g fill="#FFE79A" fontFamily="Rubik Variable, sans-serif" fontWeight="900" fontSize="27" textAnchor="middle">
+            {['T', 'T', 'R', '!'].map((letter, i) => [letter, turn(i * 90, 127)]).map(([letter, [x, y]], i) => <text key={i} x={x} y={y + 9.5}>{letter}</text>)}
           </g>
-          {[45, 135, 225, 315].map((deg) => <path key={deg} d="M160 34l4.5 6.5-4.5 6.5-4.5-6.5z" fill="#F4C94A" transform={`rotate(${deg} 160 160)`} />)}
         </Layer>
         <Layer z={8}>
-          <circle cx={C} cy={C + 2} r="103" fill="#F4C94A" />
-          <circle cx={C} cy={C - 14} r="84" fill="#F9DC7F" />
-          <circle cx={C} cy={C} r="101" fill="none" stroke="#FFF6CF" strokeWidth="3" opacity=".8" />
-          {Array.from({ length: 36 }, (_, i) => i * 10).map((deg) => <path key={deg} d={deg % 90 ? (deg % 30 ? 'M160 69v6' : 'M160 69v11') : 'M150 66h20l-10 21z'} fill="#5B4035" stroke="#5B4035" strokeWidth={deg % 90 ? 3 : 1} strokeLinecap="round" strokeLinejoin="round" transform={`rotate(${deg} 160 160)`} />)}
+          <circle cx={C} cy={C + 2} r="106" fill="#F4C94A" />
+          <circle cx={C} cy={C - 14} r="86" fill="#F9DC7F" />
+          {Array.from({ length: 12 }, (_, i) => i * 30).map((deg) => <path key={deg} d={deg % 90 ? 'M160 66v8' : 'M150 63h20l-10 20z'} fill="#5B4035" stroke="#5B4035" strokeWidth={deg % 90 ? 4 : 1} strokeLinecap="round" strokeLinejoin="round" transform={`rotate(${deg} 160 160)`} />)}
         </Layer>
         <Layer z={12}><path className="c3d__needle" d={NEEDLE} fill="#432D25" opacity=".24" /></Layer>
         <Layer z={26}>
@@ -74,13 +75,13 @@ export default function Emblem({ label }) {
           <circle cx={C} cy={C} r="14" fill="#F4C94A" />
           <circle cx="155.5" cy="155" r="4.5" fill="#FFF6CF" />
         </Layer>
-        <Layer z={34}><Ribbon>{label}</Ribbon></Layer>
+        <Layer z={34}><g transform="translate(0 55)"><Ribbon>{label}</Ribbon></g></Layer>
       </div>
     </div>
   )
 }
 
-/** Le plat avalé, devenu un grand badge d'or. */
+/** Le plat avalé, devenu un grand badge d'or : même cadre à perles que ceux de public/badges. */
 export const Trophy = ({ dish, name }) => (
   <svg className="trophy" viewBox="0 0 320 320" aria-hidden="true">
     <path d={ROSETTE} fill="#9C6C05" transform="translate(0 10)" />
