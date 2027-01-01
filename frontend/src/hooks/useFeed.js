@@ -3,6 +3,7 @@ import { useSearchParams } from 'react-router-dom'
 import api, { storage } from '../api/client.js'
 import { adParams } from '../utils/ads.js'
 import { useAuth } from '../auth/useAuth.js'
+import { remember } from '../utils/known.js'
 import { useGeolocation } from './useGeolocation.js'
 import { useSeenQueue } from './useSeen.js'
 
@@ -63,7 +64,7 @@ export function useFeed() {
     const id = ++request.current
     setFeed((f) => ({ ...f, status: 'loading' }))
     fetchPage(1)
-      .then((res) => id === request.current && setFeed({ status: 'ok', batch: id, items: res.items, page: 1, pages: res.pages, widened: res.widened, token: res.feed }))
+      .then((res) => remember(res.items) || (id === request.current && setFeed({ status: 'ok', batch: id, items: res.items, page: 1, pages: res.pages, widened: res.widened, token: res.feed })))
       .catch(() => id === request.current && setFeed((f) => ({ ...f, status: 'error' })))
   }, [fetchPage])
 
@@ -76,6 +77,7 @@ export function useFeed() {
     setLoadingMore(true)
     try {
       const res = await fetchPage(feed.page + 1, feed.token)
+      remember(res.items)
       if (id === request.current) setFeed((f) => ({ ...f, items: [...f.items, ...res.items.filter((r) => !f.items.some((x) => x._id === r._id))], page: f.page + 1, pages: res.pages, token: res.feed }))
     } catch {
       /* on pourra réessayer au prochain défilement */

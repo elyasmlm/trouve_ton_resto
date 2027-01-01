@@ -1,6 +1,7 @@
-import { memo, Suspense, useEffect, useLayoutEffect, useRef } from 'react'
+import { memo, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useRoutes } from 'react-router-dom'
 import Loader from '../components/Loader.jsx'
+import SnapSheet from '../components/SnapSheet.jsx'
 import { TABS } from './stack.js'
 import { ScreenContext } from './ScreenContext.js'
 
@@ -28,11 +29,58 @@ function restore(root, top) {
   return stop
 }
 
+const SNAPS = (h) => ({ full: 44, half: Math.round(h * 0.42), closed: h + 40 })
+const CLOSE_MS = 320
+
+// La fiche, posée sur la page d'où l'on vient : elle monte à mi-hauteur, puis on la tire en grand ou on la referme
+function Over({ close, children }) {
+  const [at, setAt] = useState('closed')
+  useEffect(() => {
+    setAt('half')
+    return () => document.querySelectorAll('.screen').forEach((el) => el.style.removeProperty('--p'))
+  }, [])
+  const timer = useRef(null)
+  const onSnap = useCallback((name) => {
+    setAt(name)
+    clearTimeout(timer.current)
+    if (name === 'closed') timer.current = setTimeout(close, CLOSE_MS)
+  }, [close])
+  useEffect(() => {
+    const onKey = (e) => e.key === 'Escape' && !document.querySelector('dialog[open]') && onSnap('closed')
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [onSnap])
+  // la page du dessous s'efface à mesure que la fiche monte (--p va de 0 à 1)
+  const onMove = useCallback((top, height) => {
+    const p = Math.min(1, Math.max(0, (height - top) / (height * 0.58)))
+    document.querySelector('.screen[data-state="behind"]')?.style.setProperty('--p', p.toFixed(3))
+  }, [])
+  const context = useMemo(() => () => onSnap('closed'), [onSnap])
+  return (
+    <>
+      <div className={`over__shade ${at === 'full' ? 'is-on' : ''}`} onClick={context} />
+      <SnapSheet snaps={SNAPS} at={at} onSnap={onSnap} onMove={onMove} className="snap--fiche" label="Fiche du resto">
+        {children(context)}
+      </SnapSheet>
+    </>
+  )
+}
+
+function Provider({ state, close, inside, children }) {
+  const value = useMemo(() => ({ state, close, inside }), [state, close, inside])
+  return <ScreenContext.Provider value={value}>{children}</ScreenContext.Provider>
+}
+
 /** Une page ouverte. Cachée, elle garde son adresse, son contenu et sa place. */
-export default memo(function Screen({ id, routes, location, active, back, onIdle }) {
+export default memo(function Screen({ id, routes, location, state, back, onIdle, onClose, inside }) {
   const root = useRef(null)
   const inner = useRef(new Map()) // zones qui défilent dans la page (fil, liste de résultats, photos)
   const page = useRoutes(routes, location)
+  const active = state !== 'hidden'
+  // une fiche cachée le temps d'une autre page reste une feuille
+  const sheet = useRef(null)
+  if (active) sheet.current = onClose
+  const over = Boolean(sheet.current)
 
   useLayoutEffect(() => {
     const el = root.current
@@ -46,9 +94,9 @@ export default memo(function Screen({ id, routes, location, active, back, onIdle
       if (zone.isConnected) jump(zone, { left, top })
       else inner.current.delete(zone)
     }
-    const stop = restore(el, places.get(id) || 0)
+    const stop = over ? () => {} : restore(el, places.get(id) || 0) // une fiche posée dessus ne bouge pas la page
     const onScroll = (e) => {
-      if (e.target === document) places.set(id, window.scrollY)
+      if (e.target === document) !over && places.set(id, window.scrollY)
       else if (el.contains(e.target)) inner.current.set(e.target, [e.target.scrollLeft, e.target.scrollTop])
     }
     document.addEventListener('scroll', onScroll, { capture: true, passive: true })
@@ -56,7 +104,7 @@ export default memo(function Screen({ id, routes, location, active, back, onIdle
       stop()
       document.removeEventListener('scroll', onScroll, { capture: true })
     }
-  }, [id, active])
+  }, [id, active, over])
 
   // toucher l'onglet où l'on est déjà : retour en haut ; déjà en haut : on recharge
   useEffect(() => {
@@ -71,11 +119,14 @@ export default memo(function Screen({ id, routes, location, active, back, onIdle
     return () => window.removeEventListener('ttr:top', onTop)
   }, [id, active, onIdle])
 
+  const content = (close) => (
+    <Provider state={state} close={close} inside={inside}>
+      <Suspense fallback={<Loader kind={over ? 'fiche' : 'page'} />}>{page}</Suspense>
+    </Provider>
+  )
   return (
-    <div ref={root} className="screen" hidden={!active} data-kind={TABS.includes(id) ? 'tab' : 'page'} data-back={back || undefined}>
-      <ScreenContext.Provider value={active}>
-        <Suspense fallback={<Loader />}>{page}</Suspense>
-      </ScreenContext.Provider>
+    <div ref={root} className="screen" hidden={!active} inert={state === 'behind'} data-state={state} data-kind={over ? 'over' : TABS.includes(id) ? 'tab' : 'page'} data-back={back || undefined}>
+      {over ? <Over close={sheet.current}>{content}</Over> : content(null)}
     </div>
   )
 })

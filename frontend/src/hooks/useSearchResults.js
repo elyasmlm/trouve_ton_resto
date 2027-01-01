@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import api from '../api/client.js'
 import { adParams, withAd } from '../utils/ads.js'
+import { remember } from '../utils/known.js'
 import { apiParams } from '../utils/searchParams.js'
 
 const PAGE_SIZE = 12
@@ -11,7 +12,7 @@ export function useSearchResults(filters, coords) {
   const [loadingMore, setLoadingMore] = useState(false)
   const request = useRef(0)
 
-  const fetchPage = useCallback((page) => api.get('/restos', { params: { ...apiParams(filters, coords), ads: 1, ...adParams(), page, limit: PAGE_SIZE } }).then((r) => r.data), [filters, coords])
+  const fetchPage = useCallback((page) => api.get('/restos', { params: { ...apiParams(filters, coords), ads: 1, ...adParams(), page, limit: PAGE_SIZE } }).then((r) => remember(r.data.items) || r.data), [filters, coords])
 
   const load = useCallback(() => {
     const id = ++request.current

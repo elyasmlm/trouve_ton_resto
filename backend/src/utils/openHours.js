@@ -80,6 +80,38 @@ function openIndex(hours) {
   return { tz: hours?.timezone || 'UTC', slots, ...(closure.from && closure.to && { closed_from: closure.from, closed_to: closure.to }) };
 }
 
+/**
+ * Ouvert ou non, et quand ça change : { is_open, open_change: { at: 'HH:MM', days } }, days = 0 pour aujourd'hui (heure du resto).
+ * Pas de open_change si on n'a pas d'horaires, si le resto ne ferme jamais, ou pendant une fermeture temporaire.
+ */
+function openState(hours, date = new Date()) {
+  const is_open = isOpenAt(hours, date);
+  if (is_open === null) return { is_open };
+  const p = localParts(date, hours.timezone || 'UTC');
+  const now = ((p.day + 6) % 7) * 1440 + p.minutes;
+  const { slots } = openIndex(hours);
+  let change = null; // minutes d'ici là
+  if (is_open) {
+    // créneaux qui se suivent (dimanche soir puis lundi 0 h) : on va jusqu'à la vraie fermeture
+    let end = now;
+    for (let next = end; next !== undefined && end - now <= 1440; ) {
+      end = next;
+      const m = end % WEEK;
+      const slot = slots.find((s) => s.s <= m && s.e > m);
+      next = slot && end + slot.e - m;
+    }
+    if (end - now <= 1440) change = end - now;
+  } else {
+    const waits = slots.map((s) => (s.s - now + WEEK) % WEEK).filter((w) => w > 0);
+    const closure = [].concat(hours.temporaryClosures || []).some((c) => c && p.dateStr >= c.from && p.dateStr <= c.to);
+    if (waits.length && !closure) change = Math.min(...waits);
+  }
+  if (change === null) return { is_open };
+  const minute = (now + change) % 1440;
+  const two = (n) => String(n).padStart(2, '0');
+  return { is_open, open_change: { at: `${two(Math.floor(minute / 60))}:${two(minute % 60)}`, days: Math.floor((p.minutes + change) / 1440) } };
+}
+
 /** Condition MongoDB équivalente à isOpenAt(), pour les fuseaux donnés. */
 function openFilter(date, timezones) {
   return {
@@ -95,4 +127,4 @@ function openFilter(date, timezones) {
   };
 }
 
-module.exports = { isOpenAt, openIndex, openFilter };
+module.exports = { isOpenAt, openState, openIndex, openFilter };

@@ -8,6 +8,18 @@ export const ForkIcon = FeedIcon
 export const FriendsIcon = (p) => (
   <svg {...base} {...p}><circle className="f" cx="9" cy="8.5" r="3.6" /><path className="f" d="M2.5 19.5c.6-3.3 3.2-5 6.5-5s5.9 1.7 6.5 5z" /><path d="M15.5 5.2a3.5 3.5 0 0 1 0 6.6M18 14.9c1.9.7 3.1 2.3 3.5 4.6" /></svg>
 )
+export const SaveIcon = (p) => (
+  <svg {...base} {...p}><path className="f" d="M6.5 4h11a1 1 0 0 1 1 1v15.5L12 15.7l-6.5 4.8V5a1 1 0 0 1 1-1z" /></svg>
+)
+export const CloseIcon = (p) => (
+  <svg {...base} {...p} strokeWidth="2.6"><path d="M6 6l12 12M18 6 6 18" /></svg>
+)
+export const ClockIcon = (p) => (
+  <svg {...base} {...p}><circle cx="12" cy="12" r="8.5" /><path d="M12 7v5l3.2 2" /></svg>
+)
+export const AskIcon = (p) => (
+  <svg {...base} {...p}><path d="M4 5h16v11.5h-8.5L7 20v-3.5H4z" /><path d="M9.8 9.3a2.2 2.2 0 1 1 3.2 2c-.7.3-1 .7-1 1.3M12 14.3h.01" /></svg>
+)
 export const ChevronLeftIcon = (p) => (
   <svg {...base} {...p}><path d="M15 5.5 8.5 12l6.5 6.5" /></svg>
 )

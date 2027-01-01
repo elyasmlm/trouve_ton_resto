@@ -3,7 +3,7 @@ const Resto = require('../models/Resto');
 const Cuisine = require('../models/Cuisine');
 const OpenHours = require('../models/OpenHours');
 const Photo = require('../models/Photo');
-const { isOpenAt, openFilter } = require('../utils/openHours');
+const { openState, openFilter } = require('../utils/openHours');
 const { httpError } = require('../middleware/auth');
 const { normalize } = require('./placeMapping');
 const { parseIntent, synonymsOf, closestWord } = require('./searchIntent');
@@ -166,7 +166,7 @@ const PAGE_DETAILS = [
   { $project: { search_words: 0, search_norm: 0, open_index: 0, siret: 0, added_by: 0, __v: 0, sponsored: 0, sponsored_until: 0 } },
 ];
 function present({ _hours, price_level: _level, for_you_score: _score, ...resto }, openAt) {
-  resto.is_open = isOpenAt(_hours, openAt || new Date());
+  Object.assign(resto, openState(_hours, openAt || new Date()));
   if (resto.rating_avg != null) resto.rating_avg = Math.round(resto.rating_avg * 10) / 10;
   return resto;
 }
@@ -233,7 +233,7 @@ async function searchRestos(query, user, groupTastes) {
 }
 
 const mapPoint = (r) => ({
-  _id: r._id, name: r.name, geo: r.geo, price_range: r.price_range, rating_avg: r.rating_avg, is_open: r.is_open,
+  _id: r._id, name: r.name, geo: r.geo, price_range: r.price_range, rating_avg: r.rating_avg, is_open: r.is_open, open_change: r.open_change,
   verified: r.verified, vegan: r.vegan, halal_certificate: r.halal_certificate, cuisines: r.cuisines, distance: r.distance,
   location: r.location && { street: r.location.street, city: r.location.city, zip: r.location.zip },
 });
@@ -252,7 +252,7 @@ async function clusterPoints(filter, zoom) {
   const restos = alone.length ? await Resto.find({ _id: { $in: alone } }).lean() : [];
   const hours = new Map((alone.length ? await OpenHours.find({ resto: { $in: alone } }).lean() : []).map((h) => [String(h.resto), h]));
   return {
-    items: restos.map((r) => mapPoint({ ...r, is_open: isOpenAt(hours.get(String(r._id))) })),
+    items: restos.map((r) => mapPoint({ ...r, ...openState(hours.get(String(r._id))) })),
     clusters: groups.filter((g) => g.count > 1).map((g) => ({ lng: g.lng, lat: g.lat, count: g.count })),
   };
 }

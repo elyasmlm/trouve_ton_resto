@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useEffect, useSyncExternalStore } from 'react'
 import { storage } from '../api/client.js'
 
 export const GEO_TEXT = {
@@ -10,43 +10,50 @@ export const GEO_TEXT = {
 
 const KEY = 'ttr_geo'
 const supported = typeof navigator !== 'undefined' && 'geolocation' in navigator
+const accepted = () => supported && storage.get(KEY) === '1'
 
-// Position de l'utilisateur. Rien n'est demandé tant qu'il n'a pas cliqué ;
-// s'il a déjà accepté, on la redemande silencieusement aux visites suivantes.
+// Une seule position pour toute l'appli : le fil, la carte et les fiches se la partagent.
+// Rien n'est demandé tant que la personne n'a pas touché un bouton ; si elle a déjà accepté, on la redemande sans bruit à la visite suivante.
 // Les coordonnées sont arrondies (~100 m) : inutile d'envoyer plus précis.
+let state = { status: supported ? (accepted() ? 'asking' : 'idle') : 'unavailable', coords: null }
+let waiting = false
+const readers = new Set()
+const set = (next) => {
+  state = next
+  readers.forEach((tell) => tell())
+}
+
+function request() {
+  if (!supported || waiting) return
+  waiting = true
+  set({ ...state, status: 'asking' })
+  navigator.geolocation.getCurrentPosition(
+    (pos) => {
+      waiting = false
+      storage.set(KEY, '1')
+      set({ status: 'granted', coords: { lat: Math.round(pos.coords.latitude * 1000) / 1000, lng: Math.round(pos.coords.longitude * 1000) / 1000 } })
+    },
+    (err) => {
+      waiting = false
+      storage.remove(KEY)
+      set({ status: err.code === 1 ? 'denied' : 'error', coords: null })
+    },
+    { enableHighAccuracy: false, timeout: 10000, maximumAge: 300000 },
+  )
+}
+function clear() {
+  storage.remove(KEY)
+  set({ status: 'idle', coords: null })
+}
+const subscribe = (tell) => {
+  readers.add(tell)
+  return () => readers.delete(tell)
+}
+
 export function useGeolocation() {
-  const [state, setState] = useState({
-    status: !supported ? 'unavailable' : storage.get(KEY) === '1' ? 'asking' : 'idle',
-    coords: null,
-  })
-
-  const request = useCallback(() => {
-    if (!supported) return
-    setState((s) => ({ ...s, status: 'asking' }))
-    navigator.geolocation.getCurrentPosition(
-      (pos) => {
-        storage.set(KEY, '1')
-        setState({
-          status: 'granted',
-          coords: { lat: Math.round(pos.coords.latitude * 1000) / 1000, lng: Math.round(pos.coords.longitude * 1000) / 1000 },
-        })
-      },
-      (err) => {
-        storage.remove(KEY)
-        setState({ status: err.code === 1 ? 'denied' : 'error', coords: null })
-      },
-      { enableHighAccuracy: false, timeout: 10000, maximumAge: 300000 },
-    )
-  }, [])
-
-  const clear = useCallback(() => {
-    storage.remove(KEY)
-    setState({ status: 'idle', coords: null })
-  }, [])
-
+  const now = useSyncExternalStore(subscribe, () => state)
   useEffect(() => {
-    if (supported && storage.get(KEY) === '1') request()
-  }, [request])
-
-  return { ...state, request, clear }
+    if (accepted() && !state.coords) request()
+  }, [])
+  return { ...now, request, clear }
 }

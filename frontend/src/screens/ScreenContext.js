@@ -1,10 +1,12 @@
 import { createContext, useContext, useLayoutEffect } from 'react'
 
-// Vrai quand la page est affichée, faux quand elle attend derrière une autre
-export const ScreenContext = createContext(true)
-export const useActive = () => useContext(ScreenContext)
+// state : 'front' (affichée), 'behind' (visible derrière une fiche), 'hidden' (elle attend).
+// close : referme la fiche posée sur une autre page ; null quand la page n'est pas une feuille. inside : pas faits dans cette même page.
+export const ScreenContext = createContext({ state: 'front', close: null, inside: 0 })
+export const useScreen = () => useContext(ScreenContext)
+export const useActive = () => useScreen().state !== 'hidden'
 
-/** Pose une classe sur <html> tant que cette page est affichée (plein écran, défilement aimanté…). */
+/** Pose une classe sur <html> tant que cette page est visible (plein écran, défilement aimanté…). */
 export function useRootClass(name) {
   const active = useActive()
   useLayoutEffect(() => {

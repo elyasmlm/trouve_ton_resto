@@ -108,4 +108,13 @@ async function activity(viewer, before, limit = 20) {
     .slice(0, limit);
 }
 
-module.exports = { shownBadges, PUBLIC_FIELDS, relation, canSeeJournal, profilePage, publicMember, publicProfile, journalItems, restoCards, activity };
+/** L'avis le plus récent d'un membre que la personne suit, s'il a aimé et l'a écrit : ce qui aide le plus à se décider. */
+async function friendReview(restoId, viewer) {
+  if (!viewer) return null;
+  const review = await Review.findOne({ resto: restoId, rating: { $gte: 4 }, comment: { $nin: [null, ''] }, user: { $in: await Follow.distinct('member', { follower: viewer._id }) } })
+    .sort({ date: -1 }).select('user rating comment').lean();
+  const user = review && (await User.findById(review.user).select(PUBLIC_FIELDS).lean());
+  return user ? { user: publicMember(user), rating: review.rating, comment: review.comment } : null;
+}
+
+module.exports = { friendReview, shownBadges, PUBLIC_FIELDS, relation, canSeeJournal, profilePage, publicMember, publicProfile, journalItems, restoCards, activity };

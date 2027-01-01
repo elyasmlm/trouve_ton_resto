@@ -1,53 +1,124 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
-import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import api from '../api/client.js'
 import { useAuth } from '../auth/useAuth.js'
-import { BadgeCheckIcon, GlobeIcon, CameraIcon, ListPlusIcon, MapIcon, MapPinIcon, PhoneIcon } from '../components/Icons.jsx'
+import Avatar from '../components/Avatar.jsx'
+import CriteriaBars from '../components/CriteriaBars.jsx'
+import Dial from '../components/Dial.jsx'
+import DishArt from '../components/DishArt.jsx'
 import FollowResto from '../components/FollowResto.jsx'
+import { AskIcon, BadgeCheckIcon, CameraIcon, CheckCircleIcon, ChevronLeftIcon, ChevronRightIcon, ClockIcon, CloseIcon, ForkIcon, FriendsIcon, GlobeIcon, MapPinIcon, PhoneIcon, ShareIcon } from '../components/Icons.jsx'
+import KeepButton from '../components/KeepButton.jsx'
 import Loader from '../components/Loader.jsx'
+import LogSheet from '../components/LogSheet.jsx'
 import OpeningHours from '../components/OpeningHours.jsx'
-import PlateArt from '../components/PlateArt.jsx'
 import PhotosSheet from '../components/PhotosSheet.jsx'
 import PostsTab from '../components/PostsTab.jsx'
-import QuestionsTab from '../components/QuestionsTab.jsx'
-import RestoDescription from '../components/RestoDescription.jsx'
-import ReportButton from '../components/ReportButton.jsx'
-import ReviewsSection from '../components/ReviewsSection.jsx'
-import SourceNote from '../components/SourceNote.jsx'
-import { useLists } from '../lists/useLists.js'
-import { memberPath } from '../utils/members.js'
-import { canEditResto, fmt, isVideo, mapsUrl, safeWebsite } from '../utils/resto.js'
-import { track } from '../utils/track.js'
-import { POST_LABEL } from '../utils/posts.js'
-import { usePageTitle } from '../hooks/usePageTitle.js'
-import LogSheet from '../components/LogSheet.jsx'
 import ProposeSheet from '../components/ProposeSheet.jsx'
+import QuestionsTab from '../components/QuestionsTab.jsx'
+import ReportButton from '../components/ReportButton.jsx'
+import RestoDescription from '../components/RestoDescription.jsx'
+import ReviewsSection from '../components/ReviewsSection.jsx'
 import ShareButton from '../components/ShareButton.jsx'
+import SourceNote from '../components/SourceNote.jsx'
+import Stars from '../components/Stars.jsx'
+import { useGeolocation } from '../hooks/useGeolocation.js'
+import { usePageTitle } from '../hooks/usePageTitle.js'
+import { useScreen } from '../screens/ScreenContext.js'
+import { dishOf } from '../utils/dish.js'
+import { hasHours, openText, todayText } from '../utils/hours.js'
+import { recall } from '../utils/known.js'
+import { memberPath } from '../utils/members.js'
+import { POST_LABEL } from '../utils/posts.js'
+import { canEditResto, distance, fmt, isVideo, mapsUrl, safeWebsite } from '../utils/resto.js'
+import { track } from '../utils/track.js'
+import { walkText, wayTo } from '../utils/way.js'
 import NotFound from './NotFound.jsx'
 
-const TABS = [['infos', 'Infos'], ['avis', 'Avis'], ['actus', 'Actus'], ['faq', 'FAQ']]
+const VIEWS = ['avis', 'actus', 'faq']
+const many = (n, one) => `${n} ${one}${n > 1 ? 's' : ''}`
+const host = (url) => new URL(url).hostname.replace(/^www\./, '')
 
-function Rate({ value, label, total }) {
-  if (value == null) return null
+// Nom, état, et de quoi refermer la feuille
+function Head({ resto: r, cuisines, close, children }) {
+  const status = openText(r)
   return (
-    <span className="rate" role="img" aria-label={`${label} : ${fmt(value)} sur 5`}>
-      <span className="rate__src">{label}</span>
-      <span className="rate__line" aria-hidden="true">
-        <span className="stars" style={{ '--pct': `${(value / 5) * 100}%` }}>
-          ★★★★★
-        </span>
-        <b>{fmt(value)}</b>
-        {total != null && <small>({total})</small>}
-      </span>
-    </span>
+    <header className="fiche__head">
+      <div>
+        <h1>
+          {r.name} {r.verified && <BadgeCheckIcon className="badge" role="img" aria-label="Resto vérifié" />}
+        </h1>
+        {status && <p className={r.is_open ? 'fiche__open' : 'fiche__open is-closed'}>{status}</p>}
+        <p className="fiche__sub">{cuisines ? [...cuisines, r.price_range].filter(Boolean).join(' · ') || r.location?.city : '\u00a0'}</p>
+      </div>
+      {children}
+      {close && (
+        <button type="button" className="round-btn" onClick={close} aria-label="Fermer la fiche">
+          <CloseIcon />
+        </button>
+      )}
+    </header>
   )
 }
 
+function Row({ icon: Icon, children, onClick, to, href, ...props }) {
+  const content = (
+    <>
+      <Icon />
+      <span>{children}</span>
+      {(onClick || to || href) && <ChevronRightIcon />}
+    </>
+  )
+  if (to) return <Link className="inforow" to={to} {...props}>{content}</Link>
+  if (href) return <a className="inforow" href={href} target="_blank" rel="noopener noreferrer" onClick={onClick} {...props}>{content}</a>
+  if (onClick) return <button type="button" className="inforow" onClick={onClick} {...props}>{content}</button>
+  return <div className="inforow">{content}</div>
+}
+
+// La note du site, le détail par critère, et les deux avis les plus utiles
+function ReviewsPeek({ resto: r, onOpen }) {
+  const [items, setItems] = useState([])
+  const rating = r.rating || {}
+  const total = r.ratings?.find((x) => x.source === 'inside')?.total_reviews || 0
+  useEffect(() => {
+    if (!total) return
+    api.get(`/restos/${r._id}/reviews`, { params: { sort: 'helpful', limit: 2 } }).then((res) => setItems(res.data.items.slice(0, 2))).catch(() => {})
+  }, [r._id, total])
+  const elsewhere = [['Google', rating.google_rating], ['Tripadvisor', rating.tripadvisor_rating]].filter(([, v]) => v != null)
+  return (
+    <section className="fiche__block" aria-labelledby="avis">
+      <h2 id="avis">Les avis</h2>
+      {total > 0 && (
+        <div className="score">
+          <div>
+            <strong>{fmt(rating.inside_rating)}</strong>
+            <span>{total} avis</span>
+          </div>
+          <CriteriaBars criteria={r.criteria} short />
+        </div>
+      )}
+      {elsewhere.length > 0 && <p className="fiche__sub">{elsewhere.map(([name, v]) => `${name} : ${fmt(v)} sur 5`).join(' · ')}</p>}
+      {items.map((x) => (
+        <blockquote key={x._id} className="peek">
+          <p className="peek__who">{x.user ? <Avatar member={x.user} size={28} /> : null}<b>{x.user?.username || 'Ancien membre'}</b><Stars value={x.rating} /></p>
+          {x.comment && <p className="peek__text">{x.comment}</p>}
+        </blockquote>
+      ))}
+      <button type="button" className="btn btn--secondary btn--small" onClick={onOpen}>
+        {total > 0 ? 'Lire et donner un avis' : 'Donner le premier avis'}
+      </button>
+    </section>
+  )
+}
+
+// Ouverte depuis une autre page sur téléphone, c'est une feuille posée dessus ; sinon, une page entière
 export default function RestoDetail() {
   const { id } = useParams()
   const { user } = useAuth()
-  const { isSaved, openSheet } = useLists()
+  const { close, inside } = useScreen()
+  const { coords } = useGeolocation()
   const location = useLocation()
+  const navigate = useNavigate()
   const [params, setParams] = useSearchParams()
   const [state, setState] = useState({ status: 'loading', resto: null })
   const [photos, setPhotos] = useState([])
@@ -55,6 +126,7 @@ export default function RestoDetail() {
   const [notice, setNotice] = useState('')
   const [log, setLog] = useState(null) // fenêtre « J'y ai mangé » : { canReview }
   const [logged, setLogged] = useState(0) // change après un avis publié depuis le journal, pour recharger les avis
+  const [week, setWeek] = useState(false)
 
   const loadResto = useCallback(async () => {
     try {
@@ -79,183 +151,174 @@ export default function RestoDetail() {
     if (loaded) api.post(`/restos/${loaded}/events`, { type: 'view' }).catch(() => {}) // la fréquentation n'est jamais bloquante
   }, [loaded])
 
-  // arrivé d'une notification ou d'un lien vers un onglet : on l'amène à l'écran
-  const tabs = useRef(null)
-  const direct = useRef(params.has('onglet'))
-  useEffect(() => {
-    if (!loaded) return
-    if (direct.current) tabs.current?.scrollIntoView()
-    direct.current = false
-  }, [loaded])
+  // Avis, actus et questions s'ouvrent dans la fiche ; en revenant, on retrouve la fiche où on l'avait laissée
+  const view = VIEWS.find((v) => v === params.get('onglet'))
+  const root = useRef(null)
+  const place = useRef(0)
+  const shown = useRef(view)
+  useLayoutEffect(() => {
+    if (shown.current === view) return
+    const scroller = root.current?.closest('.snap__body') || document.scrollingElement || document.documentElement
+    if (view) place.current = scroller.scrollTop
+    scroller.scrollTo({ top: view ? 0 : place.current, behavior: 'instant' })
+    shown.current = view
+  }, [view])
 
   const { status, resto: r } = state
   usePageTitle(r ? `${r.name}, ${r.location.city}` : status === 'missing' ? 'Page introuvable' : undefined)
-  if (status === 'loading') return <Loader kind="fiche" />
+  const page = close ? 'fiche' : 'wrap fade-in fiche'
+  if (status === 'loading') {
+    const hint = recall(id)
+    return hint ? (
+      <article className={page} aria-busy="true">
+        <Head resto={hint} cuisines={null} close={close} />
+        <Loader kind="rows" />
+      </article>
+    ) : (
+      <Loader kind="fiche" />
+    )
+  }
   if (status === 'missing') return <NotFound />
-  if (status === 'error') return <p className="alert wrap">Impossible de charger ce resto. Réessaie dans un instant.</p>
+  if (status === 'error') {
+    return (
+      <div className={page}>
+        <p className="alert">Impossible de charger ce resto. Vérifie ta connexion, puis réessaie.</p>
+        <button type="button" className="btn btn--primary" onClick={loadResto}>Réessayer</button>
+      </div>
+    )
+  }
 
-  const rating = r.rating || {}
-  const inside = r.ratings?.find((x) => x.source === 'inside')
-  const noRating = rating.inside_rating == null && rating.google_rating == null && rating.tripadvisor_rating == null
   const website = safeWebsite(r.website)
   const phone = r.phone_numbers?.[0]
   const cuisines = (r.cuisines || []).map((c) => c.cuisine_name).filter(Boolean)
-  const traits = [r.vegan && 'Végé', r.halal_certificate && 'Halal'].filter(Boolean)
-  const saved = isSaved(r._id)
+  const traits = [r.halal_certificate && 'Halal', r.vegan && 'Option végé'].filter(Boolean)
   const canEdit = canEditResto(user, r)
-
   const isOwner = Boolean(user && (user.restos || []).includes(r._id))
   const community = r.community || {}
-  const counts = { avis: inside?.total_reviews, actus: community.posts, faq: community.questions }
-  const tab = TABS.some(([key]) => key === params.get('onglet')) ? params.get('onglet') : 'infos'
-  const open = (key) => setParams(key === 'infos' ? {} : { onglet: key }, { replace: true })
+  const way = wayTo(coords, r)
+  const away = way && distance(way.meters)
+  const gate = { from: location.pathname + location.search, notice: 'Connecte-toi pour noter tes repas et proposer des restos.' }
 
-  // ?photos=1 : lien direct depuis les conseils au restaurateur
+  const open = (key) => setParams({ onglet: key })
+  const backToFiche = () => (inside > 0 ? navigate(-1) : setParams({}, { replace: true }))
+  // ?photos=1 : lien direct depuis les conseils au restaurateur et le bouton « + »
   const showPhotos = (on) => setParams((p) => { if (on) p.set('photos', '1'); else p.delete('photos'); return p }, { replace: true })
+  const setCommunity = (next) => setState((s) => ({ ...s, resto: { ...s.resto, community: next } }))
 
   // l'avis n'est proposé que s'il n'existe pas déjà, et jamais sur son propre resto
   const openLog = async () => {
+    if (!user) return navigate('/connexion', { state: gate })
     const mine = await api.get(`/restos/${r._id}/reviews/mine`).catch(() => null)
-    setLog({ canReview: Boolean(mine) && !mine.data.review && !(user.restos || []).includes(r._id) })
+    setLog({ canReview: Boolean(mine) && !mine.data.review && !isOwner })
   }
 
+  // la photo de couverture est déjà derrière la feuille : on commence par les autres
+  const shots = close && photos.length > 1 ? [...photos.slice(1), photos[0]] : photos
+
   return (
-    <article className="wrap fade-in detail">
-      <div className="detail__gallery">
-      <div className="detail__photos" tabIndex={0} aria-label="Photos">
-        {photos.length === 0 && (
-          <div className="detail__photo detail__photo--empty">
-            <PlateArt />
+    <article className={page} ref={root}>
+      {view && (
+        <div className="fiche__view">
+          <div className="fiche__back">
+            <button type="button" className="btn btn--link" onClick={backToFiche}><ChevronLeftIcon /> {r.name}</button>
+            {close && <button type="button" className="round-btn" onClick={close} aria-label="Fermer la fiche"><CloseIcon /></button>}
           </div>
-        )}
-        {photos.map((p) => (
-          <figure key={p._id} className="detail__photo">
-            {isVideo(p.url) ? <video src={p.url} muted loop playsInline controls preload="metadata" /> : <img src={p.url} alt={p.caption || r.name} loading="lazy" />}
-            {p.caption && <figcaption>{p.caption}</figcaption>}
-          </figure>
-        ))}
-      </div>
-      {user && (
-        <button type="button" className="btn btn--secondary btn--small detail__addphoto" onClick={() => showPhotos(true)}>
-          <CameraIcon /> Ajouter des photos
-        </button>
-      )}
-      </div>
-
-      <div className="detail__head">
-        <div>
-          <div className="resto__title">
-            <h1>{r.name}</h1>
-            {r.verified && <BadgeCheckIcon className="badge" role="img" aria-label="Resto vérifié" />}
-          </div>
-          <div className="meta">
-            {r.is_open === true && <span className="flag flag--open"><i /> Ouvert</span>}
-            {r.is_open === false && <span className="flag flag--closed"><i /> Fermé</span>}
-            {cuisines.map((c) => (
-              <span className="chip" key={c}>{c}</span>
-            ))}
-            {!r.verified && <span className="chip chip--ghost">{r.source ? 'À confirmer' : 'Non vérifié'}</span>}
-            {r.price_range && <span className="price"><b>{r.price_range}</b></span>}
-          </div>
+          {view === 'avis' && <ReviewsSection key={logged} resto={r} onChange={loadResto} />}
+          {view === 'actus' && <PostsTab resto={r} isOwner={isOwner} onChange={loadResto} />}
+          {view === 'faq' && <QuestionsTab resto={r} isOwner={isOwner} onChange={loadResto} />}
         </div>
-        <div className="detail__tools">
-        {user && (
-          <button type="button" className="btn btn--primary btn--small" onClick={openLog}>
-            J’y ai mangé
-          </button>
-        )}
-        {user && (
-          <button type="button" className="btn btn--secondary btn--small" onClick={() => setProposing(true)}>
-            Proposer à un groupe
-          </button>
-        )}
-        {!isOwner && <FollowResto restoId={r._id} community={community} onChange={(next) => setState((s) => ({ ...s, resto: { ...s.resto, community: next } }))} />}
-        <ShareButton path={`/restos/${r._id}`} title={r.name} text={`${r.name}, ${r.location.city}`} />
-        {canEdit && (
-          <Link to={`/restos/${r._id}/modifier`} className="btn btn--secondary btn--small">
-            Modifier la fiche
-          </Link>
-        )}
-        {user ? (
-          <button type="button" className={`btn btn--small ${saved ? 'btn--primary' : 'btn--secondary'}`} onClick={() => openSheet(r)}>
-            <ListPlusIcon /> {saved ? 'Dans tes listes' : 'Garder'}
-          </button>
-        ) : (
-          <Link to="/connexion" state={{ from: location.pathname + location.search, notice: 'Connecte-toi pour utiliser tes listes.' }} className="btn btn--secondary btn--small">
-            <ListPlusIcon /> Garder
-          </Link>
-        )}
-        </div>
-      </div>
-
-      {notice && (
-        <p className="notice" role="status">
-          {notice} <Link to={`${memberPath(user.username)}?onglet=journal`}>Voir mon journal</Link>
-        </p>
       )}
 
-      <div ref={tabs} className="authtabs member__tabs" role="tablist" aria-label={`Fiche de ${r.name}`}>
-        {TABS.map(([key, label]) => (
-          <button key={key} type="button" role="tab" aria-selected={tab === key} onClick={() => open(key)}>
-            {label}{counts[key] > 0 && ` (${counts[key]})`}
-          </button>
-        ))}
-      </div>
+      <div className="fiche__main" hidden={Boolean(view)}>
+        <Head resto={r} cuisines={cuisines} close={close}>
+          <ShareButton className="round-btn" path={`/restos/${r._id}`} title={r.name} text={`${r.name}, ${r.location.city}`}>
+            {(copied) => (copied ? <CheckCircleIcon /> : <ShareIcon />)}
+          </ShareButton>
+        </Head>
 
-      {tab === 'avis' && <ReviewsSection key={logged} resto={r} onChange={loadResto} />}
-      {tab === 'actus' && <PostsTab resto={r} isOwner={isOwner} onChange={loadResto} />}
-      {tab === 'faq' && <QuestionsTab resto={r} isOwner={isOwner} onChange={loadResto} />}
-      {tab === 'infos' && (
-        <>
-          {community.latest && (
-            <button type="button" className="teaser" onClick={() => open('actus')}>
-              <span className="tag">{POST_LABEL[community.latest.type]}</span>
-              <span>{community.latest.text}</span>
+        <div className="acts">
+          <a className="acts__go" href={mapsUrl(r)} onClick={track(r._id, 'directions')} target="_blank" rel="noopener noreferrer">
+            <Dial bearing={way?.bearing} />
+            <span><b>Y aller</b>{way ? walkText(way.meters) || `à ${away}` : r.location.city}</span>
+          </a>
+          {phone && <a className="act" href={`tel:${phone.replace(/[^\d+]/g, '')}`} onClick={track(r._id, 'phone')}><PhoneIcon /><span>Appeler</span></a>}
+          <KeepButton resto={r} className="act" />
+          <button type="button" className="act" onClick={openLog}><ForkIcon /><span>J’y étais</span></button>
+        </div>
+
+        {notice && (
+          <p className="notice" role="status">
+            {notice} <Link to={`${memberPath(user.username)}?onglet=journal`}>Voir mon journal</Link>
+          </p>
+        )}
+
+        <div className={photos.length ? 'shots' : 'shots shots--none'} tabIndex={photos.length ? 0 : undefined} aria-label="Photos">
+          {shots.map((p) => (
+            <figure key={p._id}>
+              {isVideo(p.url) ? <video src={p.url} muted loop playsInline controls preload="metadata" /> : <img src={p.url} alt={p.caption || r.name} loading="lazy" draggable="false" />}
+              {p.caption && <figcaption>{p.caption}</figcaption>}
+            </figure>
+          ))}
+          {!photos.length && <DishArt kind={dishOf(cuisines, r.tags)} />}
+          {user && (
+            <button type="button" className="shots__add" onClick={() => showPhotos(true)}>
+              <CameraIcon /> {photos.length ? 'Ajouter' : 'Ajouter la première photo'}
             </button>
           )}
-          {traits.length > 0 && (
-            <div className="traits">
-              {traits.map((t) => (
-                <span className="trait" key={t}>{t}</span>
-              ))}
-            </div>
-          )}
+        </div>
 
-          <SourceNote resto={r} />
+        {r.friend_review && (
+          <blockquote className="fiche__friend">
+            <Avatar member={r.friend_review.user} size={44} />
+            <p><Link to={memberPath(r.friend_review.user.username)}>{r.friend_review.user.username}</Link> a adoré<br />« {r.friend_review.comment} »</p>
+          </blockquote>
+        )}
 
-          <div className="ratings">
-            {noRating && <span className="rate rate--none">Pas encore noté</span>}
-            <Rate value={rating.inside_rating} label="Le site" total={inside?.total_reviews} />
-            <Rate value={rating.google_rating} label="Google" />
-            <Rate value={rating.tripadvisor_rating} label="Tripadvisor" />
-          </div>
-
-          <section className="detail__sec" aria-labelledby="infos">
-            <h2 id="infos">Infos pratiques</h2>
-            <p className="resto__address">
-              <MapPinIcon />
-              <span>
-                {r.location.street}, {r.location.zip} {r.location.city}
-              </span>
-            </p>
-            <div className="actions">
-              <a href={mapsUrl(r)} onClick={track(r._id, 'directions')} target="_blank" rel="noopener noreferrer"><MapIcon /> Itinéraire</a>
-              {phone && <a href={`tel:${phone.replace(/[^\d+]/g, '')}`} onClick={track(r._id, 'phone')}><PhoneIcon /> {phone}</a>}
-              {website && <a href={website} onClick={track(r._id, 'website')} target="_blank" rel="noopener noreferrer"><GlobeIcon /> Site web</a>}
-              <ReportButton resto={r} photo={photos[0]} />
-              {!canEdit && <Link to={`/restos/${r._id}/corriger`} className="report-link">Corriger ou compléter</Link>}
-              {user?.role === 'restaurateur' && r.has_owner && !(user.restos || []).includes(r._id) && (
-                <Link to={`/restos/${r._id}/usurpation`} className="report-link">C’est mon resto : contester</Link>
-              )}
+        {(isOwner || community.posts > 0 || community.following || r.has_owner) && (
+          <section className="fiche__block" aria-labelledby="actus">
+            <h2 id="actus">Quoi de neuf</h2>
+            {community.latest ? (
+              <button type="button" className="teaser" onClick={() => open('actus')}>
+                <span className="tag">{POST_LABEL[community.latest.type]}</span>
+                <span>{community.latest.text}</span>
+              </button>
+            ) : (
+              <p className="fiche__sub">{isOwner ? 'Raconte un nouveau plat, un bon plan, une soirée.' : 'Suis ce resto : ses nouvelles arrivent dans « Abonnements ».'}</p>
+            )}
+            <div className="manage">
+              {!isOwner && <FollowResto restoId={r._id} community={community} onChange={setCommunity} />}
+              {isOwner && <button type="button" className="btn btn--primary btn--small" onClick={() => open('actus')}>Publier</button>}
+              {!isOwner && community.posts > 1 && <button type="button" className="btn btn--link" onClick={() => open('actus')}>Voir les {community.posts} actus</button>}
             </div>
           </section>
+        )}
 
-          <div className="detail__cols">
-            <RestoDescription description={r.description} />
-            <OpeningHours hours={r.open_hours} />
+        <ReviewsPeek key={logged} resto={r} onOpen={() => open('avis')} />
+
+        <section className="fiche__block" aria-labelledby="infos">
+          <h2 id="infos">Bon à savoir</h2>
+          <div className="inforows">
+            {traits.length > 0 && <Row icon={CheckCircleIcon}>{traits.join(', ')}</Row>}
+            {hasHours(r.open_hours) && <Row icon={ClockIcon} onClick={() => setWeek((w) => !w)} aria-expanded={week}>{todayText(r.open_hours)}</Row>}
+            {week && <OpeningHours hours={r.open_hours} />}
+            <Row icon={MapPinIcon}>{r.location.street}, {r.location.zip} {r.location.city}{away && <small>à {away}</small>}</Row>
+            {website && <Row icon={GlobeIcon} href={website} onClick={track(r._id, 'website')}>{host(website)}</Row>}
+            <Row icon={AskIcon} onClick={() => open('faq')}>{community.questions > 0 ? many(community.questions, 'question') : 'Poser une question'}</Row>
+            {user && <Row icon={FriendsIcon} onClick={() => setProposing(true)}>Proposer à un groupe</Row>}
           </div>
-        </>
-      )}
+          <SourceNote resto={r} />
+        </section>
+
+        <RestoDescription description={r.description} />
+
+        <div className="fiche__more">
+          {canEdit && <Link to={`/restos/${r._id}/modifier`}>Modifier la fiche</Link>}
+          {!canEdit && (r.verified || !r.source?.name) && <Link to={`/restos/${r._id}/corriger`}>Corriger ou compléter</Link>}
+          <ReportButton resto={r} photo={photos[0]} />
+          {user?.role === 'restaurateur' && r.has_owner && !isOwner && <Link to={`/restos/${r._id}/usurpation`}>C’est mon resto : contester</Link>}
+        </div>
+      </div>
+
       {user && params.has('photos') && <PhotosSheet resto={r} photos={photos} onChange={setPhotos} onClose={() => showPhotos(false)} />}
       {proposing && <ProposeSheet resto={r} onClose={() => setProposing(false)} />}
       {log && (

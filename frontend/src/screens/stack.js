@@ -66,6 +66,18 @@ export function advance(state, location, how, who, now) {
 /** L'onglet où l'on se trouve : le dernier traversé avant la page affichée. */
 export const tabOf = ({ trail, index }) => trail.slice(0, index + 1).findLast((e) => isTab(e.path))?.path ?? null
 
+const isFiche = (path) => /^\/restos\/[^/]+$/.test(path)
+/**
+ * Une fiche ouverte depuis une autre page se pose dessus, sans la cacher.
+ * under : la page à laisser visible dessous ; steps : combien de pas pour la refermer ; inside : pas déjà faits dans la page affichée.
+ */
+export function overlay({ trail, index, id, screens }) {
+  let i = index
+  while (i > 0 && trail[i - 1].id === id) i -= 1
+  const below = isFiche(trail[index].path) ? trail.slice(0, i).findLast((e) => !isFiche(e.path)) : null
+  return { under: screens.some((s) => s.id === below?.id) ? below.id : null, steps: index - i + 1, inside: index - i }
+}
+
 const PARENTS = [
   [/^\/compte\/|^\/(preferences|badges|bilan|notifications|admin|mes-restos|listes)$/, '/compte'],
   [/^\/listes\//, '/listes'],
