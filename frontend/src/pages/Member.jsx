@@ -7,11 +7,11 @@ import Avatar from '../components/Avatar.jsx'
 import JournalList from '../components/JournalList.jsx'
 import Loader from '../components/Loader.jsx'
 import MemberLink from '../components/MemberLink.jsx'
+import MemberReviews from '../components/MemberReviews.jsx'
 import MiniResto from '../components/MiniResto.jsx'
 import ReportButton from '../components/ReportButton.jsx'
 import ShareButton from '../components/ShareButton.jsx'
 import Showcase from '../components/Showcase.jsx'
-import Stars from '../components/Stars.jsx'
 import { Banner } from '../components/StyleForm.jsx'
 import { accentOf } from '../utils/style.js'
 import { usePages } from '../hooks/usePages.js'
@@ -36,32 +36,6 @@ function Follow({ username, relation, onChange }) {
     <button type="button" className={`btn btn--small ${relation.following ? 'btn--secondary' : 'btn--primary'}`} aria-pressed={relation.following} disabled={busy} onClick={toggle}>
       {relation.friends ? 'Amis ✓' : relation.following ? 'Suivi ✓' : relation.follows_you ? 'Suivre en retour' : 'Suivre'}
     </button>
-  )
-}
-
-function Reviews({ username }) {
-  const reviews = usePages(`/members/${encodeURIComponent(username)}/reviews`)
-  if (reviews.status === 'loading') return <Loader kind="rows" />
-  if (reviews.status !== 'ok') return <p className="alert">Impossible de charger les avis.</p>
-  if (!reviews.items.length) return <p className="detail__muted">Aucun avis pour le moment.</p>
-  return (
-    <>
-      <ol className="journal">
-        {reviews.items.map((r) => (
-          <li key={r._id}>
-            <article className="entry">
-              <MiniResto resto={r.resto} />
-              <div>
-                <Stars value={r.rating} />
-                <time dateTime={r.date}>{new Date(r.date).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })}</time>
-                {r.comment && <p>{r.comment}</p>}
-              </div>
-            </article>
-          </li>
-        ))}
-      </ol>
-      {reviews.more && <button type="button" className="btn btn--secondary" onClick={reviews.loadMore}>Voir plus</button>}
-    </>
   )
 }
 
@@ -190,7 +164,7 @@ export default function Member() {
       {tab === 'journal' ? (
         <JournalList username={member.username} mine={relation.me} />
       ) : tab === 'avis' ? (
-        <Reviews username={member.username} />
+        <MemberReviews username={member.username} />
       ) : tab === 'listes' ? (
         lists.length ? (
           <ul className="mine">

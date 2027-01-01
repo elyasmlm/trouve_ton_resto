@@ -165,7 +165,7 @@ export default function Security() {
         <h2>Mes données</h2>
         <Link to="/compte/supprimer">Télécharger mes données ou supprimer mon compte</Link>
       </section>
-      <Link to="/compte" className="btn btn--link">Retour à mon compte</Link>
+      <Link to="/reglages" className="btn btn--link only-wide">Retour aux réglages</Link>
     </section>
   )
 }

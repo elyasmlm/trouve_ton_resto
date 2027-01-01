@@ -105,7 +105,7 @@ export default function ProfileForm() {
       {error && <p className="alert" role="alert">{error}</p>}
       <div className="prefs__actions">
         <button className="btn btn--primary" disabled={busy}>{busy ? 'Enregistrement…' : 'Enregistrer'}</button>
-        <Link to="/compte" className="btn btn--link">Annuler</Link>
+        <Link to="/reglages" className="btn btn--link">Annuler</Link>
       </div>
     </form>
   )

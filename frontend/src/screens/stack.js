@@ -79,7 +79,8 @@ export function overlay({ trail, index, id, screens }) {
 }
 
 const PARENTS = [
-  [/^\/compte\/|^\/(preferences|badges|bilan|notifications|admin|mes-restos|listes)$/, '/compte'],
+  [/^\/compte\/|^\/(preferences|admin)$/, '/reglages'],
+  [/^\/(reglages|badges|bilan|notifications|mes-restos|listes)$/, '/compte'],
   [/^\/listes\//, '/listes'],
   [/^\/mes-restos\//, '/mes-restos'],
   [/^\/groupes\//, '/groupes'],

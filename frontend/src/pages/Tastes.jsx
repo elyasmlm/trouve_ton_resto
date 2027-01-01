@@ -131,7 +131,7 @@ export default function Tastes() {
           <button type="button" className="btn btn--link" disabled={busy} onClick={reset}>Repartir de zéro</button>
         </div>
       </section>
-      <Link to="/compte" className="btn btn--link">Retour à mon compte</Link>
+      <Link to="/reglages" className="btn btn--link only-wide">Retour aux réglages</Link>
     </section>
   )
 }

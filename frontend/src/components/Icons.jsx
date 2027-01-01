@@ -20,6 +20,18 @@ export const HeartIcon = (p) => (
 export const FlagIcon = (p) => (
   <svg {...base} {...p}><path d="M5.5 21V4M5.5 5c4.5-2.5 8 2.5 13 0v9c-5 2.5-8.5-2.5-13 0" /></svg>
 )
+export const GearIcon = (p) => (
+  <svg {...base} {...p}><circle cx="12" cy="12" r="3" /><path d="M10.2 3h3.6l.5 2.5 1.9 1.1 2.4-.8 1.8 3.1-1.9 1.7v2.8l1.9 1.7-1.8 3.1-2.4-.8-1.9 1.1-.5 2.5h-3.6l-.5-2.5-1.9-1.1-2.4.8-1.8-3.1 1.9-1.7v-2.8L3.6 8.9l1.8-3.1 2.4.8 1.9-1.1z" /></svg>
+)
+export const LogoutIcon = (p) => (
+  <svg {...base} {...p}><path d="M14 4H6v16h8M10.5 12H21M17.5 8.5 21 12l-3.5 3.5" /></svg>
+)
+export const LockIcon = (p) => (
+  <svg {...base} {...p}><path d="M5.5 11h13v9h-13zM8.5 11V8a3.5 3.5 0 0 1 7 0v3" /></svg>
+)
+export const ShopIcon = (p) => (
+  <svg {...base} {...p}><path d="M4.5 10v10h15V10M3 9.5 5 4h14l2 5.5a3 3 0 0 1-6 0 3 3 0 0 1-6 0 3 3 0 0 1-6 0zM10 20v-5h4v5" /></svg>
+)
 export const LocateIcon = (p) => (
   <svg {...base} {...p}><path className="f" d="M20 4 4 10.5l6.5 3 3 6.5z" /></svg>
 )

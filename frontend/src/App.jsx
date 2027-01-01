@@ -16,6 +16,7 @@ const Badges = lazy(() => import('./pages/Badges.jsx'))
 const ForgotPassword = lazy(() => import('./pages/ForgotPassword.jsx'))
 const Register = lazy(() => import('./pages/Register.jsx'))
 const Account = lazy(() => import('./pages/Account.jsx'))
+const Settings = lazy(() => import('./pages/Settings.jsx'))
 const Preferences = lazy(() => import('./pages/Preferences.jsx'))
 const Lists = lazy(() => import('./pages/Lists.jsx'))
 const ListDetail = lazy(() => import('./pages/ListDetail.jsx'))
@@ -129,6 +130,14 @@ const ROUTES = createRoutesFromElements(
       element={
         <RequireAuth>
           <Notifications />
+        </RequireAuth>
+      }
+    />
+    <Route
+      path="reglages"
+      element={
+        <RequireAuth>
+          <Settings />
         </RequireAuth>
       }
     />

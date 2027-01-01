@@ -88,6 +88,15 @@ router.post('/', wrap(async (req, res) => {
   res.status(201).json({ group: { _id: group._id, name: group.name } });
 }));
 
+// Mes sorties en cours, avec les votes : pour voter sans ouvrir le groupe
+router.get('/outings/votes', wrap(async (req, res) => {
+  const groups = await Group.find({ 'members.user': req.user._id }).select('name').lean();
+  const names = new Map(groups.map((g) => [String(g._id), g.name]));
+  const outings = await Outing.find({ group: { $in: groups.map((g) => g._id) }, status: 'open' }).sort({ created_at: -1 }).limit(3);
+  const items = await presentOutings(outings, req.user._id);
+  res.json({ items: items.map((o, i) => ({ ...o, group: { _id: outings[i].group, name: names.get(String(outings[i].group)) } })) });
+}));
+
 // Toutes mes sorties en cours : sert à proposer un resto depuis sa fiche
 router.get('/outings/open', wrap(async (req, res) => {
   const groups = await Group.find({ 'members.user': req.user._id }).select('name').lean();
