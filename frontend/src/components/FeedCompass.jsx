@@ -16,8 +16,8 @@ const calm = () => typeof matchMedia !== 'function' || matchMedia('(prefers-redu
 // Où se place la boussole, et la taille des plats, selon l'écran
 function layout(width, height) {
   if (width >= 700 && width > height) {
-    const r = Math.min(height * 0.33, width * 0.19)
-    return { hole: { x: width / 2, y: height - r * 1.06, r }, size: Math.min(width * 0.055, height * 0.105) }
+    const r = Math.min(height * 0.305, width * 0.19)
+    return { hole: { x: width / 2, y: height - r * 1.3, r }, size: Math.min(width * 0.055, height * 0.105) }
   }
   const phone = width < 700 // sinon, une tablette debout
   // un médaillon passe toujours entre la boussole et le bord
