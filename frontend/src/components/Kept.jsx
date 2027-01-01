@@ -8,6 +8,8 @@ import { remember } from '../utils/known.js'
 import Dial from './Dial.jsx'
 import Loader from './Loader.jsx'
 import { Thumb } from './RestoRow.jsx'
+import { useBatch } from '../hooks/useBatch.js'
+import { useDragScroll } from '../hooks/useDragScroll.js'
 
 // Les restos gardés, liste par liste, en photos
 export default function Kept() {
@@ -31,11 +33,14 @@ export default function Kept() {
     }
   }, [stamp])
 
+  const { shown, rest, more } = useBatch(state.restos, state.id)
+  const chips = useDragScroll()
+
   if (!list) return status === 'error' ? <p className="alert">Impossible de charger tes listes.</p> : <Loader kind="cards" />
   const ready = state.id === list._id
   return (
     <>
-      <div className="chips-row" role="group" aria-label="Mes listes">
+      <div className="chips-row" ref={chips} role="group" aria-label="Mes listes">
         {lists.map((l) => (
           <button key={l._id} type="button" className="chip-btn" aria-pressed={l._id === list._id} onClick={() => setChosen(l._id)}>{l.name} <small>{l.count}</small></button>
         ))}
@@ -52,17 +57,18 @@ export default function Kept() {
       )}
       {ready && (
         <ul className="grid">
-          {state.restos.map((r) => (
+          {shown.map((r) => (
             <li key={r._id}>
               <Link to={`/restos/${r._id}`}>
                 <Thumb src={r.photos?.[0]?.thumb} kind={dishOf(r)} />
-                <b>{r.name}</b>
+                <b title={r.name}>{r.name}</b>
                 <small>{openText(r) || r.location?.city}</small>
               </Link>
             </li>
           ))}
         </ul>
       )}
+      {ready && rest > 0 && <button type="button" className="btn btn--secondary btn--block feed__more" onClick={more}>Voir plus ({rest})</button>}
       {ready && state.restos.length > 0 && <Link to={`/listes/${list._id}`} className="btn btn--secondary btn--small">Ouvrir « {list.name} »</Link>}
     </>
   )

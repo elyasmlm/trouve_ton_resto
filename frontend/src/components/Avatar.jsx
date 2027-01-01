@@ -1,4 +1,6 @@
+import { initialOf } from '../utils/members.js'
 import { avatarUrl, frameOf } from '../utils/style.js'
+import Picture from './Picture.jsx'
 
 // Photo de profil (ou première lettre du pseudo), avec son cadre éventuel
 export default function Avatar({ member, size = 40 }) {
@@ -6,7 +8,7 @@ export default function Avatar({ member, size = 40 }) {
   const frame = frameOf(member)
   const face = (
     <span className="ava" style={{ width: size, height: size, fontSize: size * 0.42 }}>
-      {url ? <img src={url} alt="" /> : member.username.charAt(0).toUpperCase()}
+      <Picture src={url} fallback={initialOf(member.username)} />
     </span>
   )
   return (

@@ -13,6 +13,8 @@ import ListCover from '../components/ListCover.jsx'
 import { BANNERS, isPremium } from '../utils/style.js'
 import ShareButton from '../components/ShareButton.jsx'
 import { memberPath } from '../utils/members.js'
+import { ask } from '../utils/ask.js'
+import { useBatch } from '../hooks/useBatch.js'
 
 const TYPE_LABEL = { wishlist: 'Wishlist', eatenlist: 'Déjà testés', custom: 'Liste perso' }
 
@@ -57,6 +59,8 @@ export default function ListDetail() {
     }
   }
 
+  const { shown, rest, more } = useBatch(data.restos || [], id)
+
   if (data.status === 'loading') return <Loader />
   if (data.status !== 'ok') {
     return (
@@ -88,7 +92,7 @@ export default function ListDetail() {
     })
   const del = () =>
     run(async () => {
-      if (!window.confirm(`Supprimer la liste « ${list.name} » ?`)) return
+      if (!(await ask(`Supprimer la liste « ${list.name} » ?`, { action: 'Supprimer', danger: true }))) return
       await remove(list._id)
       navigate('/listes')
     })
@@ -212,7 +216,7 @@ export default function ListDetail() {
         </div>
       ) : (
         <div className="cards" style={{ marginTop: 22 }}>
-          {restos.map((r) => (
+          {shown.map((r) => (
             <RestoCard
               key={r._id}
               resto={r}
@@ -228,6 +232,7 @@ export default function ListDetail() {
           ))}
         </div>
       )}
+      {rest > 0 && <button type="button" className="btn btn--secondary btn--block feed__more" onClick={more}>Voir plus ({rest})</button>}
     </section>
   )
 }

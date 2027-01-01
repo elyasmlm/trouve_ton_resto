@@ -13,6 +13,7 @@ import { useMediaQuery } from '../hooks/useMediaQuery.js'
 import { useSearchResults } from '../hooks/useSearchResults.js'
 import { useRootClass, useScreen } from '../screens/ScreenContext.js'
 import { activeCount, EMPTY_FILTERS, MEALS, PRICES, readFilters, writeFilters } from '../utils/searchParams.js'
+import { number } from '../utils/resto.js'
 
 const SearchMap = lazy(() => import('../components/SearchMap.jsx'))
 const without = (arr, v) => arr.filter((x) => x !== v)
@@ -163,7 +164,7 @@ export default function Search() {
           <FilterPanel filters={filters} set={set} cuisines={cuisineList} tags={tagList} hasPosition={!!coords} onLocate={geo.request} />
           <div className="mod__actions sp__done">
             <button type="button" className="btn btn--primary" onClick={() => sheet.current.close()}>
-              {results.status === 'ok' ? `Voir ${results.total} resto${results.total > 1 ? 's' : ''}` : 'Voir les restos'}
+              {results.status === 'ok' ? `Voir ${number(results.total)} resto${results.total > 1 ? 's' : ''}` : 'Voir les restos'}
             </button>
             {count > 0 && (
               <button type="button" className="btn btn--link" onClick={reset}>

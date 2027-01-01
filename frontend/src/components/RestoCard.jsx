@@ -14,6 +14,7 @@ import DishArt from './DishArt.jsx'
 import { BadgeCheckIcon, DotsIcon, StarIcon } from './Icons.jsx'
 import KeepButton from './KeepButton.jsx'
 import ReelMenu from './ReelMenu.jsx'
+import Picture from './Picture.jsx'
 
 // Un resto en carte photo (fil sur ordinateur, listes). Toute la carte ouvre la fiche. `f` : le fil, pour le menu « Plus ».
 export default function RestoCard({ resto: r, cuisineNames = [], f, extra = null, onSeen, onAdHidden }) {
@@ -34,13 +35,13 @@ export default function RestoCard({ resto: r, cuisineNames = [], f, extra = null
         ) : isVideo(cover.url) ? (
           <video src={cover.url} muted loop playsInline autoPlay preload="metadata" aria-label={cover.caption || r.name} />
         ) : (
-          <img src={cover.thumb || cover.url} alt={cover.caption || r.name} loading="lazy" />
+          <Picture src={cover.thumb || cover.url} alt={cover.caption || r.name} fallback={<DishArt kind={dishOf(r, cuisineNames)} />} />
         )}
         {(r.ad || why) && <span className="rcard__why">{r.ad ? 'Sponsorisé' : why}</span>}
       </div>
       <div className="rcard__body">
         <h2>
-          <Link to={`/restos/${r._id}`}>{r.name}</Link>
+          <Link to={`/restos/${r._id}`} title={r.name}>{r.name}</Link>
           {r.verified && <BadgeCheckIcon className="badge" role="img" aria-label="Resto vérifié" />}
           {r.rating_avg != null && <span className="rcard__rate"><StarIcon /> {fmt(r.rating_avg)}</span>}
         </h2>

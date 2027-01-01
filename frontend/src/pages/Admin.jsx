@@ -9,6 +9,7 @@ import Loader from '../components/Loader.jsx'
 import { REASON_LABEL, TYPE_LABEL } from '../utils/reports.js'
 import { formatSiret } from '../utils/siret.js'
 import { WHY_LABELS } from '../utils/why.js'
+import { ask } from '../utils/ask.js'
 
 const REFUSAL_PRESETS = ['Adresse introuvable', 'Doublon d’un resto déjà présent', 'Ce n’est pas un restaurant', 'Informations insuffisantes', 'Contenu inapproprié']
 const date = (d) => new Date(d).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' })
@@ -173,7 +174,7 @@ function ReportItem({ item, onDone }) {
   const c = item.content
 
   const resolve = async (action) => {
-    if (action === 'remove' && !window.confirm('Supprimer ce contenu ? Cette action est définitive.')) return
+    if (action === 'remove' && !(await ask('Supprimer ce contenu ?', { text: 'On ne peut pas revenir en arrière.', action: 'Supprimer', danger: true }))) return
     setBusy(true)
     setError('')
     try {

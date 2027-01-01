@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import api from '../api/client.js'
 import { errorMessage } from '../api/errors.js'
 import Loader from './Loader.jsx'
+import { ask } from '../utils/ask.js'
 
 const STATUS = { pending: 'À traiter', active: 'En cours', paused: 'En pause' }
 
@@ -32,7 +33,7 @@ function Item({ c, onDone }) {
       {c.status !== 'pending' && <p className="mod__line mod__meta">{c.used} vues, {c.opens} ouvertures</p>}
       {c.status === 'pending' && (
         <div className="mod__actions">
-          <button type="button" className="btn btn--primary btn--small" disabled={busy} onClick={() => window.confirm('Lancer cette mise en avant ? Vérifie d’abord que le paiement est réglé.') && decide('activate')}>Lancer</button>
+          <button type="button" className="btn btn--primary btn--small" disabled={busy} onClick={async () => (await ask('Lancer cette mise en avant ?', { text: 'Vérifie d’abord que le paiement est réglé.', action: 'Lancer' })) && decide('activate')}>Lancer</button>
           <button type="button" className="btn btn--secondary btn--small" disabled={busy} onClick={() => setRefusing(true)}>Refuser</button>
         </div>
       )}

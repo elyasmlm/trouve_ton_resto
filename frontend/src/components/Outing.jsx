@@ -5,6 +5,7 @@ import { useGeolocation } from '../hooks/useGeolocation.js'
 import LogSheet from './LogSheet.jsx'
 import MiniResto from './MiniResto.jsx'
 import RestoPicker from './RestoPicker.jsx'
+import { ask } from '../utils/ask.js'
 
 const VOTES = [['yes', 'Ça me va'], ['maybe', 'Pourquoi pas'], ['no', 'Non']]
 const whenLabel = new Intl.DateTimeFormat('fr', { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })
@@ -117,7 +118,7 @@ export default function Outing({ group, outing, me, onChange, onDeleted }) {
   }
   const propose = (resto) => run(() => api.post(`${url}/choices`, { resto: resto._id }))
   const cancel = async () => {
-    if (window.confirm('Annuler cette sortie ?') && (await run(() => api.delete(url)))) onDeleted(outing._id)
+    if ((await ask('Annuler cette sortie ?', { action: 'Annuler la sortie', danger: true })) && (await run(() => api.delete(url)))) onDeleted(outing._id)
   }
 
   const head = (

@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router-dom'
 import api from '../api/client.js'
 import { errorMessage } from '../api/errors.js'
 import Loader from '../components/Loader.jsx'
+import { ask } from '../utils/ask.js'
 
 const STATUS = { pending: 'En attente', active: 'En cours', paused: 'En pause', ended: 'Terminée', rejected: 'Refusée' }
 const number = new Intl.NumberFormat('fr')
@@ -26,7 +27,7 @@ function Campaign({ c, busy, onMove }) {
         <div className="myreview__actions">
           {c.status === 'active' && <button type="button" className="btn btn--secondary btn--small" disabled={busy} onClick={() => onMove(c, 'pause')}>Mettre en pause</button>}
           {c.status === 'paused' && <button type="button" className="btn btn--primary btn--small" disabled={busy} onClick={() => onMove(c, 'resume')}>Reprendre</button>}
-          <button type="button" className="btn btn--link" disabled={busy} onClick={() => window.confirm(c.status === 'pending' ? 'Annuler cette demande ?' : 'Arrêter cette mise en avant pour de bon ?') && onMove(c, 'stop')}>{c.status === 'pending' ? 'Annuler' : 'Arrêter'}</button>
+          <button type="button" className="btn btn--link" disabled={busy} onClick={async () => (await ask(c.status === 'pending' ? 'Annuler cette demande ?' : 'Arrêter cette mise en avant pour de bon ?', { action: c.status === 'pending' ? 'Annuler la demande' : 'Arrêter', danger: true })) && onMove(c, 'stop')}>{c.status === 'pending' ? 'Annuler' : 'Arrêter'}</button>
         </div>
       )}
     </li>

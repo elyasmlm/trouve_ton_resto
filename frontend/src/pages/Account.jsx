@@ -9,6 +9,7 @@ import Kept from '../components/Kept.jsx'
 import MemberReviews from '../components/MemberReviews.jsx'
 import Showcase from '../components/Showcase.jsx'
 import { memberPath } from '../utils/members.js'
+import { number } from '../utils/resto.js'
 
 const VIEWS = [['gardes', 'Gardés'], ['journal', 'Journal'], ['avis', 'Avis']]
 
@@ -50,7 +51,7 @@ export default function Account() {
       <Link to="/badges" className="me-page__link">
         <span>
           <b>{progress?.grade ? `${progress.grade}, niveau ${level}` : `Niveau ${level}`}</b>
-          <small>{progress?.xp ?? user.exp_points ?? 0} points, {unlocked} badge{unlocked > 1 ? 's' : ''}</small>
+          <small>{number(progress?.xp ?? user.exp_points ?? 0)} points, {unlocked} badge{unlocked > 1 ? 's' : ''}</small>
           {progress?.next_level_xp && <span className="me-page__bar"><i style={{ width: `${Math.round(((progress.xp - progress.level_xp) / (progress.next_level_xp - progress.level_xp)) * 100)}%` }} /></span>}
         </span>
         <ChevronRightIcon />

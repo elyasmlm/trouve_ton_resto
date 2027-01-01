@@ -45,6 +45,7 @@ export default function Login() {
             <input
               id={mailId}
               type="email"
+              spellCheck={false}
               inputMode="email"
               autoComplete="email"
               value={mail}

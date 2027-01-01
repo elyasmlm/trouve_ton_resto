@@ -30,13 +30,14 @@ import { hasHours, openText, todayText } from '../utils/hours.js'
 import { recall } from '../utils/known.js'
 import { memberPath } from '../utils/members.js'
 import { POST_LABEL } from '../utils/posts.js'
-import { canEditResto, distance, fmt, isVideo, mapsUrl, safeWebsite } from '../utils/resto.js'
+import { canEditResto, distance, fmt, number, isVideo, mapsUrl, safeWebsite } from '../utils/resto.js'
 import { track } from '../utils/track.js'
 import { walkText, wayTo } from '../utils/way.js'
 import NotFound from './NotFound.jsx'
+import Picture from '../components/Picture.jsx'
 
 const VIEWS = ['avis', 'actus', 'faq']
-const many = (n, one) => `${n} ${one}${n > 1 ? 's' : ''}`
+const many = (n, one) => `${number(n)} ${one}${n > 1 ? 's' : ''}`
 const host = (url) => new URL(url).hostname.replace(/^www\./, '')
 
 // Nom, état, et de quoi refermer la feuille
@@ -92,7 +93,7 @@ function ReviewsPeek({ resto: r, onOpen }) {
         <div className="score">
           <div>
             <strong>{fmt(rating.inside_rating)}</strong>
-            <span>{total} avis</span>
+            <span>{number(total)} avis</span>
           </div>
           <CriteriaBars criteria={r.criteria} short />
         </div>
@@ -256,7 +257,7 @@ export default function RestoDetail() {
         <div className={shots.length ? 'shots' : 'shots shots--none'} tabIndex={shots.length ? 0 : undefined} aria-label="Photos">
           {shots.map((p) => (
             <figure key={p._id}>
-              {isVideo(p.url) ? <video src={p.url} muted loop playsInline controls preload="metadata" /> : <img src={p.url} alt={p.caption || r.name} loading="lazy" draggable="false" />}
+              {isVideo(p.url) ? <video src={p.url} muted loop playsInline controls preload="metadata" /> : <Picture src={p.url} alt={p.caption || r.name} fallback={<DishArt kind={dishOf(r, cuisines)} />} />}
               {p.caption && <figcaption>{p.caption}</figcaption>}
             </figure>
           ))}
@@ -272,7 +273,7 @@ export default function RestoDetail() {
         {r.friend_review && (
           <blockquote className="fiche__friend">
             <Avatar member={r.friend_review.user} size={44} />
-            <p><Link to={memberPath(r.friend_review.user.username)}>{r.friend_review.user.username}</Link> a adoré<br />« {r.friend_review.comment} »</p>
+            <p><Link to={memberPath(r.friend_review.user.username)}>{r.friend_review.user.username}</Link> a adoré<br /><span className="fiche__quote">« {r.friend_review.comment} »</span></p>
           </blockquote>
         )}
 

@@ -27,10 +27,10 @@ const restoSchema = new mongoose.Schema(
   {
     name: { type: String, required: true, trim: true, maxlength: 120 },
     location: {
-      street: { ...str, required: true },
-      city: { ...str, required: true },
-      state: { ...str, required: true },
-      zip: { ...str, required: true },
+      street: { ...str, required: true, maxlength: 200 },
+      city: { ...str, required: true, maxlength: 100 },
+      state: { ...str, required: true, maxlength: 100 },
+      zip: { ...str, required: true, maxlength: 20 },
       country: { type: String, uppercase: true, trim: true, minlength: 2, maxlength: 2 },
     },
     geo: geoSchema,

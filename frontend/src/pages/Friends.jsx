@@ -53,7 +53,7 @@ export default function Friends() {
       <h1>Amis</h1>
       <div className="sbar">
         <SearchIcon />
-        <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Trouver quelqu’un par son pseudo" aria-label="Trouver quelqu’un par son pseudo" autoComplete="off" autoCapitalize="none" />
+        <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Trouver quelqu’un par son pseudo" aria-label="Trouver quelqu’un par son pseudo" autoComplete="off" autoCapitalize="none" spellCheck={false} />
       </div>
       {found && (
         <ul className="people">

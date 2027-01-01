@@ -1,3 +1,10 @@
+/** Première lettre d'un pseudo, entière même si c'est un emoji ou une lettre accentuée composée. */
+export function initialOf(name = '') {
+  const text = name.trim()
+  const first = typeof Intl.Segmenter === 'function' ? [...new Intl.Segmenter('fr').segment(text)][0]?.segment : [...text][0]
+  return (first || '?').toUpperCase()
+}
+
 export const memberPath = (username) => `/membres/${encodeURIComponent(username)}`
 
 export const VISIBILITY = [

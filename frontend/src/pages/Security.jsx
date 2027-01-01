@@ -4,6 +4,7 @@ import api from '../api/client.js'
 import { errorMessage } from '../api/errors.js'
 import { useAuth } from '../auth/useAuth.js'
 import PasswordField from '../components/PasswordField.jsx'
+import { ask } from '../utils/ask.js'
 
 // État commun aux deux formulaires : occupé, erreur, message de réussite
 function useAction() {
@@ -81,7 +82,7 @@ function MailSection() {
         >
           <div className="field">
             <label htmlFor={mailId}>Nouvelle adresse</label>
-            <input id={mailId} type="email" inputMode="email" autoComplete="email" value={mail} onChange={(e) => setMail(e.target.value)} required />
+            <input id={mailId} type="email" spellCheck={false} inputMode="email" autoComplete="email" value={mail} onChange={(e) => setMail(e.target.value)} required />
           </div>
           <PasswordField autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
           <Feedback state={state} />
@@ -139,8 +140,8 @@ export default function Security() {
   const navigate = useNavigate()
   const [state, run] = useAction()
 
-  const leaveEverywhere = () => {
-    if (!window.confirm('Te déconnecter de tous tes appareils ? Il faudra te reconnecter partout.')) return
+  const leaveEverywhere = async () => {
+    if (!(await ask('Te déconnecter de tous tes appareils ?', { text: 'Il faudra te reconnecter partout.', action: 'Me déconnecter' }))) return
     run(async () => {
       await logoutEverywhere()
       navigate('/')

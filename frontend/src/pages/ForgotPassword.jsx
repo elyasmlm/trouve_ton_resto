@@ -66,7 +66,7 @@ export default function ForgotPassword() {
           ) : (
             <div className="field">
               <label htmlFor={mailId}>Adresse mail</label>
-              <input id={mailId} type="email" inputMode="email" autoComplete="email" value={mail} onChange={(e) => setMail(e.target.value)} required />
+              <input id={mailId} type="email" spellCheck={false} inputMode="email" autoComplete="email" value={mail} onChange={(e) => setMail(e.target.value)} required />
             </div>
           )}
           {error && (

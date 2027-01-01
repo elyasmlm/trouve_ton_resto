@@ -52,7 +52,7 @@ export default function ProfileForm() {
   }
 
   return (
-    <form className="form" onSubmit={submit}>
+    <form data-guard className="form" onSubmit={submit}>
       <div className="field">
         <label htmlFor={`${id}n`}>{pro ? 'Nom du profil' : 'Pseudo'}</label>
         <input id={`${id}n`} value={form.username} onChange={set('username')} minLength={3} maxLength={30} autoCapitalize="none" required />

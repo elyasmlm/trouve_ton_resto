@@ -78,6 +78,7 @@ export default function Register() {
             <input
               id={mailId}
               type="email"
+              spellCheck={false}
               inputMode="email"
               autoComplete="email"
               value={mail}

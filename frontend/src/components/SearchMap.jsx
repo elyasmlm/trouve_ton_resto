@@ -9,6 +9,7 @@ import { dishOf } from '../utils/dish.js'
 import { recall, remember } from '../utils/known.js'
 import { apiParams } from '../utils/searchParams.js'
 import { DishSymbols } from './DishArt.jsx'
+import { number } from '../utils/resto.js'
 
 // Fond de carte OpenStreetMap (usage modéré). Pour un fort trafic, mettre son propre fournisseur dans VITE_TILE_URL.
 const TILE_URL = import.meta.env.VITE_TILE_URL || 'https://tile.openstreetmap.org/{z}/{x}/{y}.png'
@@ -59,7 +60,7 @@ function Clusters({ clusters }) {
       key={`${c.lng},${c.lat},${c.count}`}
       position={[c.lat, c.lng]}
       icon={clusterIcon(c.count)}
-      title={`${c.count} restos : zoomer`}
+      title={`${number(c.count)} restos : zoomer`}
       keyboard
       eventHandlers={{ click: () => map.flyTo([c.lat, c.lng], Math.min(map.getZoom() + 2, 18), { duration: 0.4 }) }}
     />

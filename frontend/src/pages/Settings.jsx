@@ -5,6 +5,7 @@ import { errorMessage } from '../api/errors.js'
 import { useAuth } from '../auth/useAuth.js'
 import { BellIcon, CheckCircleIcon, ChevronRightIcon, LockIcon, LogoutIcon, ShopIcon, SlidersIcon, TrendIcon, UserIcon } from '../components/Icons.jsx'
 import LegalLinks from '../components/LegalLinks.jsx'
+import { ask } from '../utils/ask.js'
 
 function Item({ icon: Icon, to, onClick, children, hint }) {
   const content = <><Icon /><span>{children}{hint && <small>{hint}</small>}</span>{to && <ChevronRightIcon />}</>
@@ -17,7 +18,7 @@ export default function Settings() {
   const [error, setError] = useState('')
 
   const becomeRestaurateur = async () => {
-    if (!window.confirm('Passer ton compte en restaurateur ? Tes listes, avis et préférences sont conservés. Tu ne pourras pas revenir en arrière toi-même.')) return
+    if (!(await ask('Passer ton compte en restaurateur ?', { text: 'Tes listes, avis et préférences sont conservés. Tu ne pourras pas revenir en arrière toi-même.', action: 'Devenir restaurateur' }))) return
     setError('')
     try {
       updateUser((await api.post('/users/me/restaurateur')).data.user)

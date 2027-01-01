@@ -13,6 +13,9 @@ import StarRating from './StarRating.jsx'
 import Stars from './Stars.jsx'
 import { memberPath } from '../utils/members.js'
 import Showcase from './Showcase.jsx'
+import { ask } from '../utils/ask.js'
+import LongText from './LongText.jsx'
+import { number } from '../utils/resto.js'
 
 const date = (d) => new Date(d).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })
 
@@ -34,7 +37,7 @@ function Scores({ scores }) {
 function Helpful({ restoId, review, canVote }) {
   const [state, setState] = useState({ count: review.helpful || 0, voted: Boolean(review.voted) })
   const [busy, setBusy] = useState(false)
-  const label = `Utile${state.count ? ` (${state.count})` : ''}`
+  const label = `Utile${state.count ? ` (${number(state.count)})` : ''}`
   if (!canVote) return state.count ? <span className="review__useful">{label}</span> : null
   const toggle = async () => {
     setBusy(true)
@@ -122,7 +125,7 @@ function Reply({ restoId, review, canReply, onChanged }) {
           <button type="button" className="btn btn--link" onClick={() => { setText(review.reply.text); setEditing(true) }}>
             Modifier
           </button>
-          <button type="button" className="btn btn--link" disabled={busy} onClick={() => window.confirm('Supprimer ta réponse ?') && run(() => api.delete(url))}>
+          <button type="button" className="btn btn--link" disabled={busy} onClick={async () => (await ask('Supprimer ta réponse ?', { action: 'Supprimer', danger: true })) && run(() => api.delete(url))}>
             Supprimer
           </button>
         </div>
@@ -168,7 +171,7 @@ function MyReview({ restoId, mine, onSaved }) {
   }
 
   const remove = async () => {
-    if (!window.confirm('Supprimer ton avis ?')) return
+    if (!(await ask('Supprimer ton avis ?', { action: 'Supprimer', danger: true }))) return
     setBusy(true)
     setError('')
     try {
@@ -207,7 +210,7 @@ function MyReview({ restoId, mine, onSaved }) {
   }
 
   return (
-    <form className="myreview" onSubmit={submit}>
+    <form data-guard className="myreview" onSubmit={submit}>
       <b>{mine ? 'Modifier ton avis' : 'Donne ton avis'}</b>
       <StarRating
         value={rating}
@@ -293,7 +296,7 @@ export default function ReviewsSection({ resto, onChange }) {
   const { status, items, page, pages, total } = state
   return (
     <section className="detail__sec" aria-labelledby="avis">
-      <h2 id="avis">Avis{total > 0 && ` (${total})`}</h2>
+      <h2 id="avis">Avis{total > 0 && ` (${number(total)})`}</h2>
 
       <CriteriaBars criteria={resto.criteria} />
 
@@ -334,7 +337,7 @@ export default function ReviewsSection({ resto, onChange }) {
               {r.user?._id !== userId && <ReportButton resto={resto} review={r} className="report-link review__report" />}
             </div>
             <Scores scores={r.scores} />
-            {r.comment && <p>{r.comment}</p>}
+            {r.comment && <LongText>{r.comment}</LongText>}
             <div>
               <Helpful key={`${r._id}${userId}`} restoId={resto._id} review={r} canVote={Boolean(user) && r.user?._id !== userId} />
             </div>

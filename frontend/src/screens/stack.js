@@ -6,11 +6,12 @@ const KEEP = 6 // écrans gardés en plus des onglets
 const OLD_MS = 30 * 60_000 // au-delà, on recharge : horaires et nouveautés ont pu changer
 
 const isTab = (path) => TABS.includes(path)
-const entry = (id, location) => ({ id, location, version: 0, left: null, back: false })
+// moved : on y est venu en naviguant (faux pour la page sur laquelle l'appli s'est ouverte)
+const entry = (id, location) => ({ id, location, version: 0, left: null, back: false, moved: true })
 
 export function start(location, who, now = { changes: 0, time: 0 }) {
   const id = isTab(location.pathname) ? location.pathname : location.key
-  return { location, who, now, id, index: 0, trail: [{ key: location.key, id, path: location.pathname }], screens: [entry(id, location)] }
+  return { location, who, now, id, index: 0, trail: [{ key: location.key, id, path: location.pathname }], screens: [{ ...entry(id, location), moved: false }] }
 }
 
 /**
@@ -53,7 +54,7 @@ export function advance(state, location, how, who, now) {
   if (!target) screens = isTab(path) ? [...screens, entry(id, location)] : [entry(id, location), ...screens]
   else {
     const stale = id !== from && (now.time - target.left.time > OLD_MS || (target.left.changes !== now.changes && !LIVE.includes(path)))
-    screens = screens.map((s) => (s.id === id ? { ...s, location, left: null, back: s.back || id !== from, version: s.version + (stale ? 1 : 0) } : s))
+    screens = screens.map((s) => (s.id === id ? { ...s, location, left: null, back: s.back || id !== from, moved: s.moved || id !== from, version: s.version + (stale ? 1 : 0) } : s))
   }
 
   // on garde les onglets, et les derniers écrans vers lesquels on peut revenir (le plus récent est toujours en premier)

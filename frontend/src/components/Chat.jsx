@@ -3,6 +3,7 @@ import api from '../api/client.js'
 import { errorMessage } from '../api/errors.js'
 import Avatar from './Avatar.jsx'
 import ReportButton from './ReportButton.jsx'
+import { ask } from '../utils/ask.js'
 
 const clock = new Intl.DateTimeFormat('fr', { hour: '2-digit', minute: '2-digit' })
 const day = new Intl.DateTimeFormat('fr', { weekday: 'long', day: 'numeric', month: 'long' })
@@ -81,7 +82,7 @@ export default function Chat({ group, me, messages, more, visible, onSent, onOld
                     <small>
                       <time dateTime={m.created_at}>{clock.format(new Date(m.created_at))}</time>
                       {mine ? (
-                        <button type="button" onClick={() => window.confirm('Supprimer ce message ?') && api.delete(`/groups/${group._id}/messages/${m._id}`).catch((err) => setError(errorMessage(err)))}>Supprimer</button>
+                        <button type="button" onClick={async () => (await ask('Supprimer ce message ?', { action: 'Supprimer', danger: true })) && api.delete(`/groups/${group._id}/messages/${m._id}`).catch((err) => setError(errorMessage(err)))}>Supprimer</button>
                       ) : (
                         <ReportButton message={{ _id: m._id, username: author?.username }} className="bubble__report" />
                       )}
