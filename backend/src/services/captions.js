@@ -5,7 +5,7 @@ const { normalize, fromCategories } = require('./placeMapping');
 const PICTO = /[\p{Extended_Pictographic}\p{Regional_Indicator}\u{1F3FB}-\u{1F3FF}\u200D\uFE0F\u20E3]/gu;
 const STATION = /^\s*Ⓜ️?[^\p{Extended_Pictographic}@]*/u; // « Ⓜ️ Gare de l'Est » après une adresse
 const squash = (s) => String(s || '').replace(/\s+/g, ' ').trim();
-const bare = (s) => squash(String(s || '').replace(PICTO, ' ').replace(/[•·|:]+/g, ' ')).replace(/^[\s,.\-–]+|[\s,\-–]+$/g, '');
+const bare = (s) => squash(String(s || '').replace(PICTO, ' ').replace(/[•·|:]+/g, ' ')).replace(/^[\s,.\-–]+|[\s,!\-–]+$/g, '');
 
 // « @mon_resto.paris » : un identifiant, pas un nom ; on en fait le meilleur nom possible
 const fromHandle = (name) => (/^[\w.]+$/.test(name) && /[_.]|^[a-z\d]+$/.test(name)
@@ -14,6 +14,7 @@ const fromHandle = (name) => (/^[\w.]+$/.test(name) && /[_.]|^[a-z\d]+$/.test(na
 
 const cleanName = (raw) => {
   const name = fromHandle(bare(raw).replace(/^@\s*/, ''));
+  if (/^\(|[€%@]|\b(halal|offerte?s?|menus?)\b/iu.test(name)) return null; // une promesse, pas un nom
   return name.length >= 2 && name.length <= 45 && name.split(' ').length <= 7 ? name : null;
 };
 
@@ -23,14 +24,18 @@ function readAddress(text) {
   return m ? { street: m[1].replace(/[\s,•]+$/, ''), zip: m[2] } : null;
 }
 
-const mentions = (text) => [...text.matchAll(/@\s*([^@📍💰\n]+)/gu)].map((m) => m[1].split(PICTO)[0]).filter((s) => s.trim());
+const mentions = (text) => [...text.matchAll(/@\s*([^@📍💰\n]+)/gu)].map((m) => m[1].split(PICTO)[0].split(/ (?:est|te|vous|nous|propose|jusqu|c['’]est|un|une|pour|avec)\b| \d+[.,€%]/u)[0]).filter((s) => s.trim());
 
 // Ce que la description dit du halal. Un mot-clé « #restohalal » suffit, mais les exceptions comptent autant.
 function readHalal(text) {
   if (!/halal/i.test(text)) return { halal: false };
   const body = text.split('#')[0];
   const except = body.match(/halal\s*(?:,|:|\()?\s*(?:sauf|hormis|à part|excepté)\s+([^!.#📍💰⚠\n]{3,90})/iu);
-  if (except) return { halal: true, note: `sauf ${bare(except[1]).replace(/\p{Lu}(?=\p{Ll})/gu, (c) => c.toLowerCase())}` };
+  if (except) {
+    // « SAUF LE WAGYU & FOIE GRAS un concept unique » : l'exception s'arrête où s'arrêtent les majuscules
+    const loud = except[1].match(/^(?:[\p{Lu}'’]{2,}[\s,&]*){2,}(?!\p{Ll})/u)?.[0];
+    return { halal: true, note: `sauf ${bare(loud || except[1]).replace(/&/g, 'et').replace(/\p{Lu}/gu, (c) => c.toLowerCase())}` };
+  }
   const meat = 'poulet|b(?:œ|oe)uf|agneau|veau|dinde|canard|wagyu|viande';
   const some = body.match(new RegExp(`((?:${meat})(?:\\s*(?:,|&|et)\\s*(?:${meat}))+)\\s+halal`, 'iu'));
   if (some) return { halal: true, note: `${squash(some[1]).replace(/&/g, 'et').toLowerCase()} seulement` };
@@ -60,35 +65,39 @@ function readKind(text) {
 
 const ABROAD = /#(alger|algiers|hydra|dubai|dubaï|istanbul|marrakech|casablanca|tunis|london|londres)\b|\bEl Biar\b/iu;
 const EVENT = /\b(festival|fest|salon de|march[ée] de no[ëe]l)\b/iu;
-const DOUBTS = [[/\b(porc|bacon|jambon|lardons?)\b/iu, 'parle de porc ou de bacon'], [/\b(vins?|cocktails? alcoolisés?|bières?|champagne)\b/iu, 'parle d’alcool'], [/\b(pop-?up|éphémère)\b/iu, 'lieu sans doute temporaire']];
+const DOUBTS = [[/\b(porc|bacon|jambon|lardons?)\b/iu, 'parle de porc ou de bacon'], [/\b(vins?|cocktails? alcoolisés?|bières?|champagne)\b/iu, 'parle d’alcool'], [/\b(pop-?up|éphémère)\b/iu, 'lieu sans doute temporaire'], [/^[^•📍]*(path[ée]|ugc|cin[ée]ma)/iu, 'un cinéma, pas un resto ?'], [/^[^•📍]*(boucherie|épicerie|association|\bspa\b|\bkart)/iu, 'pas un resto ?']];
+
+// « Chez Sam - 12 Rue des Lilas 75011 » : même présentation, sans l'épingle
+const pinned = (text) => text.replace(/^([^📍#•]{2,45}?)\s*[-–•]\s*(?:📍\s*)?(?=\d[^#📍]{3,90}?\b\d{5}\b)/u, '$1 • 📍');
 
 /**
  * @returns {{ restos: { name, street, zip }[], halal, note?, price?, cuisines, tags, doubts: string[], list: boolean, skip?: string }}
  * `list` : plusieurs restos différents dans la même vidéo, le mot-clé halal ne dit rien de chacun.
  */
 function readCaption(caption) {
-  const text = squash(caption);
+  const text = pinned(squash(caption).replace(/(\p{L})(\d{5})\b/gu, '$1 $2'));
   const about = { ...readHalal(text), price: readPrice(text), ...readKind(text), doubts: DOUBTS.filter(([re]) => re.test(text)).map(([, why]) => why), list: false };
   const none = (skip) => ({ ...about, restos: [], skip });
-  if (ABROAD.test(text)) return none('hors des pays du site');
+  if (ABROAD.test(text) && !/\b(?!16)\d{5}\b/.test(text)) return none('hors des pays du site');
 
-  if (EVENT.test(text.split('#')[0])) return none('événement, pas un resto');
+  if (EVENT.test(text.split('#')[0]) && !/^[^📍]*•/u.test(text)) return none('événement, pas un resto');
 
   const [intro, ...parts] = text.split('📍');
   const found = parts.map((part, i) => ({ address: readAddress(part), before: i ? parts[i - 1] : intro })).filter((p) => p.address);
   if (!found.length) return none('pas d’adresse complète');
 
   const key = ({ street, zip }) => `${normalize(street)} ${zip}`;
-  const titled = /•/.test(intro) || (/^\s*@/.test(intro) && found.length === 1) ? cleanName(intro.split('•')[0]) : null;
-  const names = [...new Set(mentions(text).map((m) => cleanName(m.split(/ (?:est|te|vous|propose|jusqu|c['’]est)\b/u)[0])).filter(Boolean))];
+  const titled = /^\s*@?[^@📍💰€#•]*•/u.test(intro) || (/^\s*@/.test(intro) && found.length === 1) ? cleanName(intro.split('•')[0]) : null;
+  const names = [...new Set(mentions(text).map((m) => cleanName(m)).filter(Boolean))];
   const restos = new Map();
   for (const { address, before } of found) {
     // dans une liste, le nom est juste avant chaque adresse : « Ⓜ️ République 🥪 @Chez Sam 📍… »
     const rest = before.replace(/^.*?\b\d{5}\b/u, '').replace(STATION, '');
-    const last = rest.split(PICTO).filter((s) => bare(s)).pop() || '';
-    const near = /\d ?€/.test(last) ? null : cleanName(last);
+    // sans dessin ni mention avant l'adresse, ce qui reste est la ville de la précédente : même enseigne
+    const last = rest.match(PICTO) || before === intro ? rest.split(PICTO).filter((s) => bare(s)).pop() || '' : '';
+    const near = cleanName(mentions(rest).pop() || '') || (/\d ?€/.test(last) ? null : cleanName(last));
     const only = names.length === 1 ? names[0] : null;
-    const name = titled || (found.length === 1 ? only || near : near || only);
+    const name = titled || (found.length === 1 ? only || near : near || only || [...restos.values()].pop()?.name);
     if (name && !restos.has(key(address))) restos.set(key(address), { name, ...address });
   }
   if (!restos.size) return none('nom introuvable');

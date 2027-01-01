@@ -40,5 +40,5 @@ it('un halal partiel n’est jamais affiché comme entier, et le compte qui l’
   expect(diet({ halal_certificate: true, halal_note: 'sauf le wagyu' })).toEqual(['Halal en partie'])
   const text = note({ halal_certificate: true, halal_note: 'sauf le wagyu', spotted })
   expect(text).toMatch(/^Halal en partie : sauf le wagyu\. Repéré par @bonnes\.adresses sur TikTok/)
-  expect(note({ halal_certificate: true, spotted })).toMatch(/^Halal à confirmer\. Repéré par/)
+  expect(note({ halal_certificate: true, spotted: { ...spotted, on: '2023-03-10T12:00:00Z' } })).toMatch(/^Halal à confirmer\. Repéré par @bonnes\.adresses sur TikTok en mars 2023/)
 })
