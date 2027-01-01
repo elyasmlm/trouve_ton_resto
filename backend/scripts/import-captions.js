@@ -5,6 +5,7 @@
  *   npm run import:captions -- .cache/tiktok/compte.json                 # montre la liste, n'enregistre rien
  *   npm run import:captions -- .cache/tiktok/compte.json --queue         # envoie les lignes « à voir » dans la vérification de l'équipe
  *   npm run import:captions -- .cache/tiktok/compte.json --save --skip 4,12    # publie les lignes prêtes, sauf la 4 et la 12
+ *   --since 2025 : les vidéos d'avant cette année sont « à voir », même si tout le reste est sûr
  *   --all-halal : le compte ne montre que du halal, même quand la description ne le dit pas
  *
  * Seuls des faits sont repris (nom, adresse, budget, type de cuisine, halal et ses exceptions), jamais le texte de l'auteur.
@@ -23,6 +24,7 @@ const args = process.argv.slice(2);
 const after = (flag) => (args.includes(flag) ? String(args[args.indexOf(flag) + 1] || '').split(',').map(Number).filter(Boolean) : []);
 const file = args.find((a) => a.endsWith('.json'));
 const [save, queue, allHalal, skip] = [args.includes('--save'), args.includes('--queue'), args.includes('--all-halal'), new Set(after('--skip'))];
+const [since = 0] = after('--since');
 
 const OLD = 365 * 86_400_000;
 
@@ -44,6 +46,7 @@ async function study(row) {
   }
   // le lieu n'est dans aucune base d'aujourd'hui et la vidéo date : il a peut-être fermé
   const old = row.on && Date.now() - row.on > OLD && !found.known && !found.place;
+  if (!old && row.on && row.on.getFullYear() < since) return { ...row, at, ...found, doubts: [`vidéo de ${row.on.getFullYear()} : halal à reconfirmer`, ...row.doubts] };
   return { ...row, at, ...found, ...(old && { doubts: [`vidéo de ${row.on.getFullYear()} et aucun lieu connu à cette adresse : peut-être fermé`, ...row.doubts] }) };
 }
 

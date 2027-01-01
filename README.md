@@ -68,6 +68,7 @@ Pour rafraîchir le catalogue : `npm run import:places`, puis `npm run import:re
 
 - `--save` publie les lignes sûres : adresse retrouvée au bon numéro, et « halal » écrit dans la description.
 - `--queue` envoie les autres dans l'espace admin, onglet « Repérés ». Elles restent hors du site tant que l'équipe ne les a pas ajoutées.
+- `--since 2025` range aussi parmi elles les restos des vidéos plus anciennes.
 
 Une exception (« sauf le wagyu ») est gardée et la fiche dit « Halal en partie ». Le compte est toujours cité, avec un lien vers sa vidéo ; son texte n'est jamais recopié.
 
