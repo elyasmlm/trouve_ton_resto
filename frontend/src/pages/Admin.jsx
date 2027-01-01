@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import api from '../api/client.js'
 import { errorMessage } from '../api/errors.js'
 import CampaignQueue from '../components/CampaignQueue.jsx'
+import FindQueue from '../components/FindQueue.jsx'
 import SuggestionQueue from '../components/SuggestionQueue.jsx'
 import { useAuth } from '../auth/useAuth.js'
 import Loader from '../components/Loader.jsx'
@@ -628,7 +629,7 @@ function FeedQuality() {
 export default function Admin() {
   const { user } = useAuth()
   const [tab, setTab] = useState('pending')
-  const [stats, setStats] = useState({ pending: 0, reports: 0, claims: 0, disputes: 0, suggestions: 0, campaigns: 0 })
+  const [stats, setStats] = useState({ pending: 0, reports: 0, claims: 0, disputes: 0, suggestions: 0, campaigns: 0, finds: 0 })
   const isAdmin = user?.role === 'admin'
 
   const refreshStats = useCallback(() => {
@@ -654,6 +655,7 @@ export default function Admin() {
 
   const tabs = [
     ['pending', 'À vérifier', stats.pending],
+    ['finds', 'Repérés', stats.finds],
     ['claims', 'Rattachements', stats.claims],
     ['disputes', 'Litiges', stats.disputes],
     ['suggestions', 'Corrections', stats.suggestions],
@@ -675,6 +677,8 @@ export default function Admin() {
       </div>
       {tab === 'campaigns' ? (
         <CampaignQueue onChange={refreshStats} />
+      ) : tab === 'finds' ? (
+        <FindQueue onChange={refreshStats} />
       ) : tab === 'feed' ? (
         <FeedQuality />
       ) : tab === 'suggestions' ? (

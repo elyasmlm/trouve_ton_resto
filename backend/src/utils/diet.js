@@ -7,6 +7,8 @@ const hasDiet = (resto) => DIET.some((field) => Boolean(resto[field]));
 /** Une personne a répondu sur une option : ce n'est plus une supposition (`vegan_likely`, `pescetarian_likely`). */
 const answered = (resto, field) => {
   if (field === 'vegan' || field === 'pescetarian') resto.set(`${field}_likely`, undefined);
+  // plus halal du tout : l'exception et le compte qui le disait n'ont plus de sens
+  if (field === 'halal_certificate' && !resto.halal_certificate) resto.set({ halal_note: undefined, spotted: undefined });
 };
 
 module.exports = { DIET, DIET_RULE, hasDiet, answered };
