@@ -4,7 +4,7 @@ import { useGeolocation } from '../hooks/useGeolocation.js'
 import { useAd, useWatched } from '../hooks/useSeen.js'
 import { dishOf } from '../utils/dish.js'
 import { openText } from '../utils/hours.js'
-import { distance, fmt } from '../utils/resto.js'
+import { diet, distance, fmt } from '../utils/resto.js'
 import { wayTo } from '../utils/way.js'
 import AdNote from './AdNote.jsx'
 import DishArt from './DishArt.jsx'
@@ -34,7 +34,7 @@ export default function RestoRow({ resto: r, cuisineNames = [], onAdHidden }) {
           {status && <span className={r.is_open ? 'fiche__open' : 'fiche__open is-closed'}>{status}</span>}
           <span className="rrow__sub">
             {r.rating_avg != null && <><StarIcon /> {fmt(r.rating_avg)} · </>}
-            {[...cuisineNames.slice(0, 2), r.price_range, r.halal_certificate && 'Halal', r.vegan && 'Option végé'].filter(Boolean).join(' · ')}
+            {[...cuisineNames.slice(0, 2), r.price_range, ...diet(r)].filter(Boolean).join(' · ')}
           </span>
         </span>
         {way ? (

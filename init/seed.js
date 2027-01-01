@@ -1,8 +1,6 @@
 // Données de départ pour le développement. Idempotent : peut être relancé sans créer de doublons.
-// ⚠️ Noms de restos, coordonnées et prix des abonnements sont des valeurs d'exemple.
+// Aucun resto ici : le catalogue vient de `npm run import:restos`. ⚠️ Les prix des abonnements sont des valeurs d'exemple.
 db = db.getSiblingDB('trouve_ton_resto');
-
-const now = new Date();
 
 //CUISINES
 const cuisineNames = [
@@ -29,10 +27,8 @@ const cuisineNames = [
   ["Crêperie", "Crêpes et galettes"],
   ["Méditerranéenne", "Cuisine méditerranéenne"]
 ];
-const cuisineId = {};
 cuisineNames.forEach(([cuisine_name, description]) => {
   db.cuisines.updateOne({ cuisine_name }, { $set: { description }, $setOnInsert: { cuisine_name } }, { upsert: true });
-  cuisineId[cuisine_name] = db.cuisines.findOne({ cuisine_name })._id;
 });
 
 //RANKS
@@ -62,60 +58,4 @@ cuisineNames.forEach(([cuisine_name, description]) => {
   db.badges.updateOne({ code }, { $set: { name, description, icon } }, { upsert: true });
 });
 
-//RESTOS d'exemple (coordonnées GeoJSON : [longitude, latitude])
-const weekdays = [{ open: "12:00", close: "14:30" }, { open: "19:00", close: "22:30" }];
-const template = { mon: [], tue: weekdays, wed: weekdays, thu: weekdays, fri: weekdays, sat: weekdays, sun: [] };
-
-[
-  {
-    name: "Le Bistrot d'Exemple",
-    street: "12 rue de Rivoli", zip: "75001", coords: [2.3412, 48.8606],
-    cuisines: ["Française"], price: "€€", tags: ["terrasse", "bistrot"], meals: ["lunch", "dinner"], verified: true, veggie: true
-  },
-  {
-    name: "Pizzeria Test",
-    street: "5 rue Oberkampf", zip: "75011", coords: [2.3790, 48.8650],
-    cuisines: ["Italienne"], price: "€", tags: ["pizza", "à emporter"], meals: ["lunch", "dinner"], verified: true, veggie: true
-  },
-  {
-    name: "Sushi Démo",
-    street: "30 rue Sainte-Anne", zip: "75002", coords: [2.3350, 48.8660],
-    cuisines: ["Japonaise"], price: "€€€", tags: ["sushi", "ramen"], meals: ["dinner"], verified: false, veggie: true
-  },
-  {
-    name: "Mezzé Exemple",
-    street: "8 rue Mouffetard", zip: "75005", coords: [2.3500, 48.8420],
-    cuisines: ["Libanaise", "Végétarienne"], price: "€€", tags: ["mezzé", "végétarien"], meals: ["lunch", "dinner"], verified: true, veggie: true, halal: true
-  }
-].forEach((r) => {
-  db.restos.updateOne(
-    { name: r.name },
-    {
-      $set: {
-        location: { street: r.street, city: "Paris", state: "Île-de-France", zip: r.zip, country: "FR" },
-        geo: { type: "Point", coordinates: r.coords },
-        cuisines: r.cuisines.map((c) => cuisineId[c]),
-        meal_types: r.meals,
-        price_range: r.price,
-        tags: r.tags,
-        verified: r.verified,
-        // règle de l'appli : chaque resto est halal ou propose une option végé
-        vegan: r.veggie === true || r.cuisines.includes("Végétarienne"),
-        halal_certificate: r.halal === true,
-        status: "open",
-        updated_at: now
-      },
-      $setOnInsert: { name: r.name, add_date: now, created_at: now }
-    },
-    { upsert: true }
-  );
-  const resto = db.restos.findOne({ name: r.name });
-  db.open_hours.updateOne(
-    { resto: resto._id },
-    { $set: { timezone: "Europe/Paris", weekly: template }, $setOnInsert: { resto: resto._id } },
-    { upsert: true }
-  );
-  db.restos.updateOne({ _id: resto._id }, { $set: { open_hours: db.open_hours.findOne({ resto: resto._id })._id } });
-});
-
-print("✅ Seed OK: cuisines, ranks, abonnements, badges et restos d'exemple.");
+print("✅ Seed OK: cuisines, ranks, abonnements, badges.");

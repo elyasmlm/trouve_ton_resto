@@ -2,6 +2,7 @@
  * Remplit le catalogue avec les restos halal ou proposant une option végétarienne, à partir de données ouvertes :
  *  - OpenStreetMap (France), via Overpass ; l'adresse manquante est retrouvée par le service d'adresses de l'État (data.geopf.fr) ;
  *  - la base locale de lieux (`npm run import:places`).
+ * Les pizzerias, italiens, indiens, libanais, crêperies... entrent avec une option végé « probable » (voir services/restoImport.js).
  *
  *   npm run import:restos              # ajoute les nouveaux restos
  *   npm run import:restos -- --dry     # compte sans rien enregistrer
@@ -18,7 +19,7 @@ const OpenHours = require('../src/models/OpenHours');
 const Place = require('../src/models/Place');
 const Resto = require('../src/models/Resto');
 const { openIndex } = require('../src/utils/openHours');
-const { fromOsm, fromPlace, mergeDuplicates, sameName, metres } = require('../src/services/restoImport');
+const { fromOsm, fromPlace, mergeDuplicates, createFinder, deniedByOsm, LIKELY_OSM, LIKELY_PLACE, LIKELY_NAME } = require('../src/services/restoImport');
 
 const CACHE = path.join(__dirname, '../.cache');
 const AGENT = { 'User-Agent': 'trouve-ton-resto-import/1.0' };
@@ -26,26 +27,29 @@ const args = process.argv.slice(2);
 const dry = args.includes('--dry');
 const recent = (file) => !args.includes('--fresh') && fs.existsSync(file) && Date.now() - fs.statSync(file).mtimeMs < 30 * 86_400_000;
 
-const QUERY = `[out:json][timeout:180];
-area["ISO3166-1"="FR"][admin_level=2]->.fr;
-(
-  nwr["amenity"~"^(restaurant|fast_food|cafe|food_court)$"]["name"]["diet:halal"~"^(yes|only)$"](area.fr);
-  nwr["amenity"~"^(restaurant|fast_food|cafe|food_court)$"]["name"]["diet:vegetarian"~"^(yes|only)$"](area.fr);
-  nwr["amenity"~"^(restaurant|fast_food|cafe|food_court)$"]["name"]["diet:vegan"~"^(yes|only)$"](area.fr);
-);
-out center tags;`;
+const FOOD = '["amenity"~"^(restaurant|fast_food|cafe|food_court)$"]["name"]';
+const query = (lines) => `[out:json][timeout:180];area["ISO3166-1"="FR"][admin_level=2]->.fr;(${lines.map((l) => `nwr${FOOD}${l}(area.fr);`).join('')});out center tags;`;
+const QUERIES = {
+  'osm-restos-FR.json': query(['["diet:halal"~"^(yes|only)$"]', '["diet:vegetarian"]', '["diet:vegan"~"^(yes|only)$"]']),
+  'osm-cuisines-FR.json': query([`["cuisine"~"(^|[;,]) ?(${LIKELY_OSM.join('|')})( ?[;,]|$)",i][!"diet:vegetarian"]`]),
+};
 
 async function osmElements() {
-  const file = path.join(CACHE, 'osm-restos-FR.json');
-  if (!recent(file)) {
-    const res = await fetch('https://overpass-api.de/api/interpreter', { method: 'POST', headers: { ...AGENT, 'Content-Type': 'application/x-www-form-urlencoded' }, body: `data=${encodeURIComponent(QUERY)}`, signal: AbortSignal.timeout(200_000) });
-    if (!res.ok) throw new Error(`Overpass a répondu ${res.status}`);
-    const text = await res.text();
-    JSON.parse(text); // une réponse coupée ne doit pas remplacer la copie
-    fs.mkdirSync(CACHE, { recursive: true });
-    fs.writeFileSync(file, text);
+  const found = new Map();
+  for (const [name, text] of Object.entries(QUERIES)) {
+    const file = path.join(CACHE, name);
+    if (!recent(file)) {
+      console.log(`Téléchargement d'OpenStreetMap (${name})…`);
+      const res = await fetch('https://overpass-api.de/api/interpreter', { method: 'POST', headers: { ...AGENT, 'Content-Type': 'application/x-www-form-urlencoded' }, body: `data=${encodeURIComponent(text)}`, signal: AbortSignal.timeout(200_000) });
+      if (!res.ok) throw new Error(`Overpass a répondu ${res.status}`);
+      const body = await res.text();
+      JSON.parse(body); // une réponse coupée ne doit pas remplacer la copie
+      fs.mkdirSync(CACHE, { recursive: true });
+      fs.writeFileSync(file, body);
+    }
+    for (const e of JSON.parse(fs.readFileSync(file, 'utf8')).elements) found.set(`${e.type}/${e.id}`, e);
   }
-  return JSON.parse(fs.readFileSync(file, 'utf8')).elements;
+  return [...found.values()];
 }
 
 // Une ligne CSV, guillemets compris
@@ -83,16 +87,20 @@ async function main() {
   const elements = await osmElements();
   const addressOf = await addresses(elements);
   const osm = elements.map((e) => fromOsm(e, addressOf(e)));
-  const places = (await Place.find({ $or: [{ halal: true }, { vegan: true }, { name_norm: /(^| )halal( |$)/ }] }).lean()).map(fromPlace);
+  const denied = createFinder(deniedByOsm(elements));
+  const places = (await Place.find({ $or: [{ halal: true }, { vegan: true }, { name_norm: /(^| )halal( |$)/ }, { category: { $in: [...LIKELY_PLACE] } }, { name_norm: LIKELY_NAME }] }).lean())
+    .map(fromPlace)
+    .filter((r) => r && !(r.vegan_likely && !r.halal_certificate && denied.find(r)));
   // OpenStreetMap d'abord : ses fiches ont les horaires, et le régime y est indiqué par des gens du coin
-  const found = mergeDuplicates([...osm, ...places].filter(Boolean));
+  const all = [...osm, ...places].filter(Boolean);
+  const found = mergeDuplicates([...all.filter((r) => !r.vegan_likely), ...all.filter((r) => r.vegan_likely)]);
 
-  const existing = await Resto.find({ geo: { $exists: true } }).select('name geo source.id').lean();
+  const existing = await Resto.find({ geo: { $exists: true } }).select('name geo phone_numbers location.zip source.id').lean();
   const ids = new Set(existing.map((r) => r.source?.id).filter(Boolean));
-  const members = existing.filter((r) => !r.source?.id);
-  const fresh = found.filter((r) => !ids.has(r.source.id) && !members.some((m) => metres(m.geo.coordinates, r.geo.coordinates) < 120 && sameName(m.name, r.name)));
+  const here = createFinder(existing);
+  const fresh = found.filter((r) => !ids.has(r.source.id) && !here.find(r));
   console.log(`OpenStreetMap : ${osm.filter(Boolean).length} fiches complètes sur ${elements.length}. Base locale : ${places.filter(Boolean).length}.`);
-  console.log(`Sans doublons : ${found.length}, dont ${found.filter((r) => r.halal_certificate).length} halal et ${found.filter((r) => r.hours).length} avec horaires. Nouvelles : ${fresh.length}.`);
+  console.log(`Sans doublons : ${found.length}, dont ${found.filter((r) => r.halal_certificate).length} halal, ${found.filter((r) => r.vegan_likely).length} avec une option végé probable et ${found.filter((r) => r.hours).length} avec horaires. Nouvelles : ${fresh.length}.`);
   if (dry) return;
 
   const cuisines = new Map((await Cuisine.find().lean()).map((c) => [c.cuisine_name, c._id]));

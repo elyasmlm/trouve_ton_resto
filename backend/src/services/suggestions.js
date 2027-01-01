@@ -31,6 +31,7 @@ const same = (a, b) => JSON.stringify(Array.isArray(a) ? [...a].sort() : a) === 
 function apply(resto, field, value) {
   if (field === 'location') for (const k of LOCATION) resto.set(`location.${k}`, value[k] || undefined);
   else resto.set(field, value === '' ? undefined : value);
+  if (field === 'vegan') resto.set('vegan_likely', undefined); // quelqu'un a répondu : ce n'est plus une supposition
 }
 
 /** Compare ce qui est proposé à la fiche actuelle et ne garde que les vraies différences, une fois vérifiées. */

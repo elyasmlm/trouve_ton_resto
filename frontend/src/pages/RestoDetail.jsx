@@ -30,7 +30,7 @@ import { hasHours, openText, todayText } from '../utils/hours.js'
 import { recall } from '../utils/known.js'
 import { memberPath } from '../utils/members.js'
 import { POST_LABEL } from '../utils/posts.js'
-import { canEditResto, distance, fmt, number, isVideo, mapsUrl, safeWebsite } from '../utils/resto.js'
+import { canEditResto, diet, distance, fmt, number, isVideo, mapsUrl, safeWebsite } from '../utils/resto.js'
 import { track } from '../utils/track.js'
 import { walkText, wayTo } from '../utils/way.js'
 import NotFound from './NotFound.jsx'
@@ -192,7 +192,7 @@ export default function RestoDetail() {
   const website = safeWebsite(r.website)
   const phone = r.phone_numbers?.[0]
   const cuisines = (r.cuisines || []).map((c) => c.cuisine_name).filter(Boolean)
-  const traits = [r.halal_certificate && 'Halal', r.vegan && 'Option végé'].filter(Boolean)
+  const traits = diet(r)
   const canEdit = canEditResto(user, r)
   const isOwner = Boolean(user && (user.restos || []).includes(r._id))
   const community = r.community || {}

@@ -43,7 +43,7 @@ const CUISINE_WORDS = {
   Africaine: ['african', 'senegalese', 'ethiopian'],
   Américaine: ['american', 'steak', 'steakhouse', 'steak house', 'bbq', 'barbecue'],
   'Fruits de mer': ['seafood', 'fish', 'oyster'],
-  Crêperie: ['creperie', 'crepe', 'crepes'],
+  Crêperie: ['creperie', 'crepe', 'crepes', 'pancake house'],
   Méditerranéenne: ['mediterranean'],
 };
 

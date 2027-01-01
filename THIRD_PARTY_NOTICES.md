@@ -7,7 +7,7 @@ Les mêmes mentions sont affichées dans l'appli, sur la page « Ajouter un rest
 
 ## OpenStreetMap
 
-- **Ce qu'on en tire :** adresses, coordonnées, et pour certains lieux téléphone, site web, horaires, type de cuisine, régimes, accessibilité (via l'API Nominatim). Depuis `npm run import:restos`, des fiches complètes de restos français halal ou avec option végétarienne (via Overpass), marquées `source.name = "osm"` et créditées sur leur page.
+- **Ce qu'on en tire :** adresses, coordonnées, et pour certains lieux téléphone, site web, horaires, type de cuisine, régimes, accessibilité (via l'API Nominatim). Depuis `npm run import:restos`, des fiches complètes de restos français halal, avec option végétarienne, ou d'une cuisine qui en propose presque toujours une (via Overpass), marquées `source.name = "osm"` et créditées sur leur page.
 - **Licence :** Open Database License (ODbL) 1.0 — <https://opendatacommons.org/licenses/odbl/1-0/>
 - **Obligation :** afficher « © les contributeurs d'OpenStreetMap » (<https://www.openstreetmap.org/copyright>).
 - **Point d'attention :** l'ODbL impose, pour une base de données *dérivée* qu'on rend publique, de la partager sous la même licence. Les informations d'OpenStreetMap recopiées dans la base de l'appli doivent être suivies (le champ `sources` des lieux et `source` des restos le permettent). **Avec l'import du catalogue, ce point devient important : à faire confirmer avant la mise en ligne.**
@@ -24,7 +24,7 @@ Les mêmes mentions sont affichées dans l'appli, sur la page « Ajouter un rest
 - **Source :** <https://overturemaps.org/> — jeu de données multi-licences, chaque enregistrement porte sa licence (`sources.license`).
 - **Licences rencontrées :**
   - données **Foursquare Open Source Places** : Apache License 2.0 — <https://www.apache.org/licenses/LICENSE-2.0>
-  - données **Meta** et autres sources : Community Data License Agreement – Permissive 2.0 (CDLA-Permissive-2.0) — <https://cdla.dev/permissive-2-0/>
+  - données **Meta**, **Microsoft**, **BrightQuery**, **Uberall**, **PinMeTo** et autres sources : Community Data License Agreement – Permissive 2.0 (CDLA-Permissive-2.0) — <https://cdla.dev/permissive-2-0/>
 - **Obligations (Apache 2.0, données Foursquare) :** conserver la mention de copyright de Foursquare Labs, Inc. et le texte de la licence, et indiquer les modifications. Les modifications sont : sélection (restaurants, cafés, bars de 4 pays), normalisation des noms, téléphones, sites et réseaux sociaux, traduction des catégories en cuisines et mots-clés.
 
   > Foursquare Open Source Places — Copyright 2024 Foursquare Labs, Inc. All rights reserved. Licensed under the Apache License, Version 2.0.

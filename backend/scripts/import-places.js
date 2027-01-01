@@ -6,7 +6,7 @@
  *   npm run import:places                          # France, Belgique, Suisse, Luxembourg (version la plus récente)
  *   npm run import:places -- --countries FR,BE
  *   npm run import:places -- --bbox 2.34,48.85,2.37,48.87 --countries FR     # petite zone, pour essayer
- *   npm run import:places -- --from-file .cache/places-xxx.ndjson            # réimporter sans retélécharger
+ *   npm run import:places -- --from-file .cache/places-xxx.ndjson --release xxx   # réimporter sans retélécharger
  *
  * DuckDB ne lit sur le réseau que les colonnes et les zones utiles (quelques centaines de Mo, pas les 11 Go).
  * L'import est répétable : les lieux sont mis à jour, et ceux qui ont disparu d'Overture sont supprimés
@@ -15,7 +15,6 @@
 require('dotenv').config();
 const fs = require('fs');
 const path = require('path');
-const readline = require('readline');
 const mongoose = require('mongoose');
 const Place = require('../src/models/Place');
 const { toPlaceDoc } = require('../src/services/placeImport');
@@ -24,6 +23,7 @@ const BUCKET = 'https://overturemaps-us-west-2.s3.amazonaws.com';
 // zones approximatives (xmin, ymin, xmax, ymax) servant à éviter de lire toute la planète ; le pays exact est filtré ensuite
 const COUNTRY_BBOX = { FR: [-5.6, 41.2, 9.8, 51.3], BE: [2.5, 49.4, 6.5, 51.6], LU: [5.7, 49.4, 6.6, 50.2], CH: [5.9, 45.8, 10.6, 47.9] };
 const BATCH = 1000;
+const WRITERS = 4; // paquets enregistrés en même temps
 
 function args() {
   const out = {};
@@ -80,16 +80,29 @@ async function extract({ release, countries, bbox, limit, file }) {
   await conn.run(sql);
 }
 
+// Une ligne par lieu. Pas `readline` : il coupe aussi sur U+2028, qu'on trouve dans de vraies adresses.
+async function* lines(file) {
+  let rest = '';
+  for await (const chunk of fs.createReadStream(file, { encoding: 'utf8' })) {
+    const parts = (rest + chunk).split('\n');
+    rest = parts.pop();
+    yield* parts;
+  }
+  yield rest;
+}
+
 async function load(file, release) {
-  const rl = readline.createInterface({ input: fs.createReadStream(file), crlfDelay: Infinity });
   let batch = [];
+  const writing = new Set();
   const stats = { read: 0, kept: 0, phone: 0, website: 0, social: 0, email: 0, cuisine: 0 };
   const flush = async () => {
     if (!batch.length) return;
-    await Place.bulkWrite(batch.map((doc) => ({ replaceOne: { filter: { _id: doc._id }, replacement: doc, upsert: true } })), { ordered: false });
+    const write = Place.bulkWrite(batch.map((doc) => ({ replaceOne: { filter: { _id: doc._id }, replacement: doc, upsert: true } })), { ordered: false }).finally(() => writing.delete(write));
+    writing.add(write);
     batch = [];
+    if (writing.size >= WRITERS) await Promise.race(writing);
   };
-  for await (const line of rl) {
+  for await (const line of lines(file)) {
     if (!line.trim()) continue;
     stats.read += 1;
     const doc = toPlaceDoc(JSON.parse(line), release);
@@ -107,6 +120,7 @@ async function load(file, release) {
     }
   }
   await flush();
+  await Promise.all(writing);
   process.stdout.write('\n');
   return stats;
 }
@@ -137,7 +151,7 @@ async function load(file, release) {
   const stats = await load(file, release);
 
   let removed = 0;
-  if (!bbox && !opts.limit && !opts['from-file']) {
+  if (!bbox && !opts.limit && (!opts['from-file'] || opts.release)) { // fichier relu : seulement si sa version est donnée
     removed = (await Place.deleteMany({ country: { $in: countries }, release: { $ne: release } })).deletedCount;
   }
   const pct = (n) => `${Math.round((n / Math.max(1, stats.kept)) * 100)} %`;

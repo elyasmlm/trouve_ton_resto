@@ -4,7 +4,7 @@ import { useGeolocation } from '../hooks/useGeolocation.js'
 import { useAd, useWatched } from '../hooks/useSeen.js'
 import { dishOf } from '../utils/dish.js'
 import { openText } from '../utils/hours.js'
-import { distance, fmt, isVideo, mapsUrl } from '../utils/resto.js'
+import { dietText, distance, fmt, isVideo, mapsUrl } from '../utils/resto.js'
 import { track } from '../utils/track.js'
 import { wayTo } from '../utils/way.js'
 import { whyText } from '../utils/why.js'
@@ -47,7 +47,7 @@ export default function RestoCard({ resto: r, cuisineNames = [], f, extra = null
         </h2>
         {status && <p className={r.is_open ? 'fiche__open' : 'fiche__open is-closed'}>{status}</p>}
         <p className="rcard__sub">{[cuisineNames.slice(0, 2).join(', '), r.price_range, way ? distance(way.meters) : r.location.city].filter(Boolean).join(' · ')}</p>
-        <p className="rcard__sub">{[r.halal_certificate && 'Halal', r.vegan && 'Option végé', !r.verified && 'à confirmer'].filter(Boolean).join(', ')}</p>
+        <p className="rcard__sub">{dietText(r)}</p>
       </div>
       <div className="rcard__acts">
         <a href={mapsUrl(r)} onClick={track(r._id, 'directions')} target="_blank" rel="noopener noreferrer"><Dial bearing={way?.bearing} /> Y aller</a>

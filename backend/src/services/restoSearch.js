@@ -141,7 +141,7 @@ async function readFilters(query) {
     if (Number.isNaN(openAt.getTime())) throw httpError(400, 'open must be "now" or an ISO date');
   }
   if (openAt) {
-    const timezones = await Resto.distinct('open_index.tz');
+    const timezones = (await Resto.distinct('open_index.tz')).filter(Boolean); // null : les fiches sans horaires
     and.push(timezones.length ? openFilter(openAt, timezones) : { _id: { $in: [] } });
   }
   if (minRating !== undefined) and.push({ $expr: { $gte: [RATING_AVG, minRating] } });
@@ -194,20 +194,24 @@ async function searchRestos(query, user, groupTastes) {
   const page = Math.max(parseInt(query.page, 10) || 1, 1);
 
   const about = read && { understood: intent.labels, corrected: read.corrected, ignored: read.ignored, ...(intent.near && { near: true }) };
-  const total = await Resto.countDocuments(plain);
+  const counting = Resto.countDocuments(plain).exec();
+  counting.catch(() => {}); // attendu plus bas, en même temps que la page
 
   const zoom = num(query.zoom, 'zoom', 0, 22);
-  if (mapView && zoom !== undefined && total > CLUSTER_ABOVE) {
+  if (mapView && zoom !== undefined && (await counting) > CLUSTER_ABOVE) {
+    const total = await counting;
     return { ...(await clusterPoints(plain, zoom)), page: 1, limit, total, pages: 1, ...about };
   }
 
-  const pipeline = [
-    start,
-    { $addFields: { rating_avg: RATING_AVG, price_level: { $strLenCP: { $ifNull: ['$price_range', ''] } } } },
-  ];
+  const details = { $addFields: { rating_avg: RATING_AVG, price_level: { $strLenCP: { $ifNull: ['$price_range', ''] } } } };
+  const cut = [{ $skip: (page - 1) * limit }, { $limit: limit }];
+  const pipeline = [start];
+  const quick = sort === 'distance' || (sort === 'recent' && !hasGeo);
+  // $geoNear rend déjà les plus proches d'abord, et un index donne les plus récents : pas besoin de lire tout le catalogue
+  if (quick) pipeline.push(...(sort === 'recent' ? [{ $sort: { created_at: -1, _id: 1 } }] : []), ...cut);
+  pipeline.push(details);
   if (sort === 'for_you') pipeline.push({ $addFields: { for_you_score: scoreOf(groupTastes || (await tastesOf(user)), { hasGeo, text: read?.text, cheap: intent.cheap }) } });
   const sortStage = {
-    distance: { distance: 1 },
     rating: { rating_avg: -1 },
     recent: { created_at: -1 },
     name: { name: 1 },
@@ -215,14 +219,11 @@ async function searchRestos(query, user, groupTastes) {
     price_desc: { price_level: -1 },
     for_you: { for_you_score: -1 },
   }[sort];
-  pipeline.push(
-    { $sort: { ...sortStage, _id: 1 } },
-    { $skip: (page - 1) * limit },
-    { $limit: limit },
-    ...PAGE_DETAILS
-  );
+  if (!quick) pipeline.push({ $sort: { ...sortStage, _id: 1 } }, ...cut);
+  pipeline.push(...PAGE_DETAILS);
 
-  let items = (await Resto.aggregate(pipeline)).map((r) => present(r, openAt));
+  const [found, total] = await Promise.all([Resto.aggregate(pipeline), counting]);
+  let items = found.map((r) => present(r, openAt));
 
   if (mapView) {
     items = items.map(mapPoint);
@@ -235,7 +236,7 @@ async function searchRestos(query, user, groupTastes) {
 
 const mapPoint = (r) => ({
   _id: r._id, name: r.name, geo: r.geo, price_range: r.price_range, rating_avg: r.rating_avg, is_open: r.is_open, open_change: r.open_change,
-  verified: r.verified, vegan: r.vegan, halal_certificate: r.halal_certificate, cuisines: r.cuisines, distance: r.distance,
+  verified: r.verified, vegan: r.vegan, vegan_likely: r.vegan_likely, halal_certificate: r.halal_certificate, cuisines: r.cuisines, distance: r.distance,
   location: r.location && { street: r.location.street, city: r.location.city, zip: r.location.zip },
 });
 
