@@ -11,6 +11,9 @@ export const FriendsIcon = (p) => (
 export const SaveIcon = (p) => (
   <svg {...base} {...p}><path className="f" d="M6.5 4h11a1 1 0 0 1 1 1v15.5L12 15.7l-6.5 4.8V5a1 1 0 0 1 1-1z" /></svg>
 )
+export const LocateIcon = (p) => (
+  <svg {...base} {...p}><path className="f" d="M20 4 4 10.5l6.5 3 3 6.5z" /></svg>
+)
 export const CloseIcon = (p) => (
   <svg {...base} {...p} strokeWidth="2.6"><path d="M6 6l12 12M18 6 6 18" /></svg>
 )

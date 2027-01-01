@@ -4,13 +4,14 @@ import { onDrag, scrolledIn } from '../utils/drag.js'
 const GRAB_PX = 24
 const THROW_MS = 200 // un geste vif emporte la feuille un peu plus loin
 const WHEEL_MS = 500
+const NONE = () => 0
 
 /**
  * Feuille posée sur une page, qui s'arrête à plusieurs hauteurs (téléphone).
  * `snaps(hauteur)` : { nom: distance du haut }, « full » étant la plus haute. `at` : où elle doit être ; `onSnap(nom)` : où on l'a tirée.
- * `onMove(haut, hauteur)` suit chaque mouvement. `bottom` : place laissée en bas (barre d'onglets).
+ * `onMove(haut, hauteur)` suit chaque mouvement. `bottom()` : place laissée en bas (barre d'onglets).
  */
-export default function SnapSheet({ snaps, at, onSnap, onMove, bottom = 0, className = '', label, header, children }) {
+export default function SnapSheet({ snaps, at, onSnap, onMove, bottom = NONE, className = '', label, header, children }) {
   const root = useRef(null)
   const body = useRef(null)
   const now = useRef({})
@@ -26,8 +27,8 @@ export default function SnapSheet({ snaps, at, onSnap, onMove, bottom = 0, class
   useLayoutEffect(() => {
     const put = () => {
       const stops = snaps(window.innerHeight)
-      root.current.style.setProperty('--snap-h', `${window.innerHeight - bottom - stops.full}px`)
-      if (at !== 'full') body.current.scrollTop = 0
+      root.current.style.setProperty('--snap-h', `${window.innerHeight - bottom() - stops.full}px`)
+      if (at !== 'full' && at !== 'gone') body.current.scrollTop = 0
       y.current = stops[at] ?? stops.half
       place.current(y.current)
     }

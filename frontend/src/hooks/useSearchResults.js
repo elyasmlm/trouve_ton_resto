@@ -7,12 +7,13 @@ import { apiParams } from '../utils/searchParams.js'
 const PAGE_SIZE = 12
 
 // Résultats en liste : se recharge à chaque changement de filtre (réponses périmées ignorées), « voir plus » pour la suite
-export function useSearchResults(filters, coords) {
+// `zone` : la partie visible de la carte (ouest,sud,est,nord), ou null pour chercher partout ; undefined : la carte n'est pas encore prête
+export function useSearchResults(filters, coords, zone) {
   const [state, setState] = useState({ status: 'loading', items: [], total: 0, page: 1, pages: 1, meta: null })
   const [loadingMore, setLoadingMore] = useState(false)
   const request = useRef(0)
 
-  const fetchPage = useCallback((page) => api.get('/restos', { params: { ...apiParams(filters, coords), ads: 1, ...adParams(), page, limit: PAGE_SIZE } }).then((r) => remember(r.data.items) || r.data), [filters, coords])
+  const fetchPage = useCallback((page) => api.get('/restos', { params: { ...apiParams(filters, coords), ...(zone && { bbox: zone }), ads: 1, ...adParams(), page, limit: PAGE_SIZE } }).then((r) => remember(r.data.items) || r.data), [filters, coords, zone])
 
   const load = useCallback(() => {
     const id = ++request.current
@@ -23,8 +24,8 @@ export function useSearchResults(filters, coords) {
   }, [fetchPage])
 
   useEffect(() => {
-    load()
-  }, [load])
+    if (zone !== undefined) load()
+  }, [load, zone])
 
   const loadMore = useCallback(async () => {
     const id = request.current

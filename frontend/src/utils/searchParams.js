@@ -1,4 +1,4 @@
-// Les filtres de recherche vivent dans l'adresse de la page (?q=pizza&price=1,2&view=map) : on peut partager un lien.
+// Les filtres de recherche vivent dans l'adresse de la page (?q=pizza&price=1,2) : on peut partager un lien.
 export const SORTS = [
   ['for_you', 'Pertinence'],
   ['distance', 'Distance'],
@@ -30,7 +30,6 @@ export function readFilters(params) {
     minRating: number(params.get('minRating')) || 0,
     radius: number(params.get('radius')),
     sort: SORTS.some(([k]) => k === params.get('sort')) ? params.get('sort') : 'for_you',
-    view: params.get('view') === 'map' ? 'map' : 'list',
   }
 }
 
@@ -48,7 +47,6 @@ export function writeFilters(f) {
   if (f.minRating) p.set('minRating', String(f.minRating))
   if (f.radius) p.set('radius', String(f.radius))
   if (f.sort !== 'for_you') p.set('sort', f.sort)
-  if (f.view === 'map') p.set('view', 'map')
   return p
 }
 

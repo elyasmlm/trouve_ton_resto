@@ -34,8 +34,8 @@ function useTypewriter(active) {
   return text
 }
 
-// Champ de recherche avec suggestions (restos, cuisines, mots-clés). `onCommit(q)` valide le texte, `onPickCuisine(name)` ajoute un filtre.
-export default function SearchBar({ value, onCommit, onPickCuisine, onPickTag, autoFocus }) {
+// Champ de recherche avec suggestions (restos, cuisines, mots-clés). `onCommit(q)` valide le texte, `onPickCuisine(name)` ajoute un filtre, `onPickResto` ouvre la fiche.
+export default function SearchBar({ value, onCommit, onPickCuisine, onPickTag, onPickResto, autoFocus }) {
   const input = useRef(null)
   const listId = useId()
   const [text, setText] = useState(value)
@@ -78,7 +78,7 @@ export default function SearchBar({ value, onCommit, onPickCuisine, onPickTag, a
   }, [text])
 
   const options = [
-    ...suggest.restos.map((r) => ({ key: `r${r._id}`, label: r.name, hint: r.city, kind: 'Resto', run: () => commit(r.name) })),
+    ...suggest.restos.map((r) => ({ key: `r${r._id}`, label: r.name, hint: r.city, kind: 'Resto', run: () => onPickResto(r) })),
     ...suggest.cuisines.map((c) => ({ key: `c${c.name}`, label: c.name, hint: '', kind: 'Cuisine', run: () => pickCuisine(c.name) })),
     ...suggest.tags.map((t) => ({ key: `t${t}`, label: t, hint: '', kind: 'Mot-clé', run: () => pickTag(t) })),
   ]

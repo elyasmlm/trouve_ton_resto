@@ -11,7 +11,7 @@ const { scoreOf } = require('./ranking');
 const { tastesOf } = require('./tastes');
 const vocabulary = require('./vocabulary');
 
-const CLUSTER_ABOVE = 150; // carte : au-delà, les points proches sont regroupés
+const CLUSTER_ABOVE = 60; // carte : au-delà, les points proches sont regroupés
 const CLUSTER_PX = 64;
 const RATING_AVG = { $avg: ['$rating.google_rating', '$rating.tripadvisor_rating', '$rating.inside_rating'] };
 const SORTS = ['for_you', 'distance', 'rating', 'recent', 'name', 'price_asc', 'price_desc'];
@@ -226,6 +226,7 @@ async function searchRestos(query, user, groupTastes) {
 
   if (mapView) {
     items = items.map(mapPoint);
+    await attachThumbs(items);
   } else {
     await attachPhotos(items);
   }
@@ -251,10 +252,24 @@ async function clusterPoints(filter, zoom) {
   const alone = groups.filter((g) => g.count === 1).map((g) => g.first);
   const restos = alone.length ? await Resto.find({ _id: { $in: alone } }).lean() : [];
   const hours = new Map((alone.length ? await OpenHours.find({ resto: { $in: alone } }).lean() : []).map((h) => [String(h.resto), h]));
+  const items = restos.map((r) => mapPoint({ ...r, ...openState(hours.get(String(r._id))) }));
+  await attachThumbs(items);
   return {
-    items: restos.map((r) => mapPoint({ ...r, ...openState(hours.get(String(r._id))) })),
+    items,
     clusters: groups.filter((g) => g.count > 1).map((g) => ({ lng: g.lng, lat: g.lat, count: g.count })),
   };
+}
+
+// Carte : une petite photo par point, la plus récente
+async function attachThumbs(items) {
+  if (!items.length) return;
+  const rows = await Photo.aggregate([
+    { $match: { resto: { $in: items.map((r) => r._id) }, thumb: { $exists: true } } },
+    { $sort: { created_at: -1 } },
+    { $group: { _id: '$resto', thumb: { $first: '$thumb' } } },
+  ]);
+  const thumbs = new Map(rows.map((r) => [String(r._id), r.thumb]));
+  for (const r of items) r.thumb = thumbs.get(String(r._id));
 }
 
 // Joint à chaque resto de la page ses 5 photos les plus récentes (une seule requête pour toute la page)

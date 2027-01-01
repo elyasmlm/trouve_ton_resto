@@ -259,7 +259,7 @@ export default function RestoDetail() {
               {p.caption && <figcaption>{p.caption}</figcaption>}
             </figure>
           ))}
-          {!photos.length && <DishArt kind={dishOf(cuisines, r.tags)} />}
+          {!photos.length && <DishArt kind={dishOf(r, cuisines)} />}
           {user && (
             <button type="button" className="shots__add" onClick={() => showPhotos(true)}>
               <CameraIcon /> {photos.length ? 'Ajouter' : 'Ajouter la première photo'}

@@ -1,22 +1,20 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Link, useLocation } from 'react-router-dom'
+import { useNavigate } from 'react-router-dom'
 import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
-import { CircleMarker, MapContainer, Marker, TileLayer, ZoomControl, useMap, useMapEvents } from 'react-leaflet'
+import { MapContainer, Marker, TileLayer, ZoomControl, useMap, useMapEvents } from 'react-leaflet'
 import api from '../api/client.js'
-import { useAuth } from '../auth/useAuth.js'
-import { useLists } from '../lists/useLists.js'
+import { useScreen } from '../screens/ScreenContext.js'
+import { dishOf } from '../utils/dish.js'
+import { recall, remember } from '../utils/known.js'
 import { apiParams } from '../utils/searchParams.js'
-import { useActive } from '../screens/ScreenContext.js'
-import { remember } from '../utils/known.js'
-import { distance, fmt, mapsUrl } from '../utils/resto.js'
-import { track } from '../utils/track.js'
-import { ListPlusIcon, MapIcon } from './Icons.jsx'
-import SearchHints from './SearchHints.jsx'
+import { DishSymbols } from './DishArt.jsx'
 
 // Fond de carte OpenStreetMap (usage modéré). Pour un fort trafic, mettre son propre fournisseur dans VITE_TILE_URL.
 const TILE_URL = import.meta.env.VITE_TILE_URL || 'https://tile.openstreetmap.org/{z}/{x}/{y}.png'
 const FRANCE = [46.6, 2.4]
+const CLOSE_ZOOM = 15 // à partir de là, les repères grandissent
+const FOCUS = { duration: 0.5 }
 
 // cadrage de départ : l'outre-mer ne doit pas faire dézoomer sur le monde entier
 const inFrance = ([lat, lng]) => lat > 41 && lat < 52 && lng > -6 && lng < 11
@@ -30,13 +28,28 @@ const frame = (points) => {
   const [[south, north], [west, east]] = [middle(points.map((p) => p[0])), middle(points.map((p) => p[1]))]
   return [[south, west], [north, east]]
 }
+const pointOf = (r) => (r?.geo?.coordinates ? [r.geo.coordinates[1], r.geo.coordinates[0]] : null)
 
-const pin = (cls) => L.divIcon({ className: 'pin-wrap', html: `<span class="pin ${cls}"></span>`, iconSize: [30, 36], iconAnchor: [15, 34] })
-const ICONS = { normal: pin(''), selected: pin('pin--on') }
-
+const escape = (s) => s.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`)
+// Un resto : sa photo ronde, ou son dessin. Grisé s'il est fermé.
+function restoIcon(r, kind, selected) {
+  const inside = r.thumb ? `<img src="${escape(r.thumb)}" alt="">` : `<svg aria-hidden="true"><use href="#dish-${kind}"/></svg>`
+  return L.divIcon({ className: `mk ${selected ? 'is-selected' : ''} ${r.is_open === false ? 'is-closed' : ''}`, html: `<span class="mk__pic">${inside}</span><span class="mk__name">${escape(r.name)}</span>`, iconSize: [44, 44] })
+}
+const ME = L.divIcon({
+  className: 'me',
+  iconSize: [30, 30],
+  html: '<svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="22" fill="#5B4035" stroke="#FFFCF3" stroke-width="4"/><circle cx="24" cy="24" r="14" fill="#F4C94A"/><path d="M24 12l4 12-4 12-4-12z" fill="#432D25"/></svg>',
+})
 const clusterIcon = (count) => {
-  const size = count < 10 ? 34 : count < 100 ? 42 : count < 1000 ? 50 : 58
+  const size = count < 10 ? 36 : count < 100 ? 42 : count < 1000 ? 50 : 58
   return L.divIcon({ className: 'cluster-wrap', html: `<span class="cluster">${count < 1000 ? count : `${Math.round(count / 100) / 10} k`.replace('.', ',')}</span>`, iconSize: [size, size] })
+}
+
+// Centre à donner à la carte pour qu'un point soit au milieu de sa partie visible, au-dessus de la feuille
+function placed(map, { lat, lng }, covered) {
+  const zoom = Math.max(map.getZoom(), CLOSE_ZOOM)
+  return [map.unproject(map.project([lat, lng], zoom).add([0, covered / 2]), zoom), zoom]
 }
 
 function Clusters({ clusters }) {
@@ -53,167 +66,161 @@ function Clusters({ clusters }) {
   ))
 }
 
-// Recharge les restos de la zone visible quand la carte s'arrête de bouger (ou quand les filtres changent)
-function Loader({ filters, coords, onData, onState }) {
+// Recharge les restos de la zone visible quand la carte s'arrête de bouger, ou quand les filtres changent.
+// `everywhere` change quand on demande à chercher partout ; `covered` : hauteur cachée par la feuille, pour bien cadrer.
+function Zone({ filters, coords, everywhere, covered, onData, onZone }) {
   const map = useMap()
+  const { state } = useScreen()
   const request = useRef(0)
-  const first = useRef(true)
-  const query = useRef(filters.q)
+  const wide = useRef(!coords) // chercher partout, puis cadrer les résultats
+  const asked = useRef({ q: filters.q, everywhere })
+  const loaded = useRef(null) // dernière zone demandée
+  const front = useRef(true)
+  front.current = state === 'front'
 
   const load = useCallback(() => {
-    if (!map.getSize().x) return // carte cachée : rien à chercher
+    if (!front.current || !map.getSize().x) return // carte cachée ou derrière une fiche : on garde ce qu'elle montre
     const id = ++request.current
     // un autre texte peut viser une autre ville : la carte suit les nouveaux résultats
-    if (query.current !== filters.q) first.current = Boolean(filters.q)
-    query.current = filters.q
+    if (asked.current.q !== filters.q) wide.current = Boolean(filters.q)
+    if (asked.current.everywhere !== everywhere) wide.current = true
+    asked.current = { q: filters.q, everywhere }
     const b = map.getBounds()
+    loaded.current = wide.current ? null : b
     const clamp = (n, max) => Math.max(-max, Math.min(max, n))
-    // à la première ouverture sans position, on cherche partout pour cadrer les résultats
-    const bbox = first.current && !coords ? {} : { bbox: [clamp(b.getWest(), 180), clamp(b.getSouth(), 85), clamp(b.getEast(), 180), clamp(b.getNorth(), 85)].map((n) => n.toFixed(5)).join(',') }
-    onState('loading')
+    const bbox = wide.current ? null : [clamp(b.getWest(), 180), clamp(b.getSouth(), 85), clamp(b.getEast(), 180), clamp(b.getNorth(), 85)].map((n) => n.toFixed(4)).join(',')
+    // la liste ne montre que ce qui dépasse de la feuille ; la carte, elle, est prête tout autour
+    const south = map.containerPointToLatLng([0, map.getSize().y - covered()]).lat
+    onZone(bbox && [b.getWest(), south, b.getEast(), b.getNorth()].map((n, i) => clamp(n, i % 2 ? 85 : 180).toFixed(4)).join(','))
     api
-      .get('/restos', { params: { ...apiParams(filters, coords), ...bbox, view: 'map', zoom: map.getZoom() } })
+      .get('/restos', { params: { ...apiParams(filters, coords), ...(bbox && { bbox }), view: 'map', zoom: map.getZoom() } })
       .then(({ data }) => {
         if (id !== request.current) return
-        remember(data.items)
+        remember(data.items.filter((r) => !recall(r._id)))
         onData(data)
-        onState('ok')
-        // première ouverture sans position : on cadre les résultats
-        if (first.current && !coords && data.total) {
-          const pts = [...data.items.filter((r) => r.geo).map((r) => [r.geo.coordinates[1], r.geo.coordinates[0]]), ...(data.clusters || []).map((c) => [c.lat, c.lng])].filter(inFrance)
-          if (pts.length) map.fitBounds(frame(pts), { padding: [40, 40], maxZoom: 14 })
+        if (wide.current && data.total) {
+          const pts = [...data.items.map(pointOf).filter(Boolean), ...(data.clusters || []).map((c) => [c.lat, c.lng])].filter(inFrance)
+          if (pts.length) map.fitBounds(frame(pts), { paddingTopLeft: [40, 60], paddingBottomRight: [40, covered() + 30], maxZoom: 15 })
         }
-        first.current = false
+        wide.current = false
       })
-      .catch(() => id === request.current && onState('error'))
-  }, [map, filters, coords, onData, onState])
+      .catch(() => {}) // la liste, elle, dit ce qui ne va pas et propose de réessayer
+  }, [map, filters, coords, everywhere, covered, onData, onZone])
 
   useEffect(() => {
-    const t = setTimeout(load, 250)
+    const t = setTimeout(load, 200)
     return () => clearTimeout(t)
   }, [load])
 
-  useMapEvents({ moveend: () => !first.current && load() })
+  useMapEvents({
+    moveend: () => {
+      if (wide.current) return
+      // retour d'une fiche : la carte est revenue où elle était, rien à rechercher
+      const b = map.getBounds()
+      const was = loaded.current
+      const near = was && Math.abs(b.getWest() - was.getWest()) + Math.abs(b.getNorth() - was.getNorth()) + Math.abs(b.getEast() - was.getEast()) < (b.getEast() - b.getWest()) * 0.01
+      if (!near) load()
+    },
+  })
   return null
 }
 
 // La carte était cachée pendant que l'écran tournait ou changeait de taille : on la recale, sans la déplacer
 function Refit() {
   const map = useMap()
-  const active = useActive()
+  const shown = useScreen().state !== 'hidden'
   useEffect(() => {
-    if (active) map.invalidateSize({ pan: false })
-  }, [active, map])
+    if (shown) map.invalidateSize({ pan: false })
+  }, [shown, map])
   return null
 }
 
-function Deselect({ onClear }) {
-  useMapEvents({ click: onClear })
-  return null
-}
-
-function Recenter({ coords }) {
+// Pendant qu'une fiche est ouverte, son resto se place au-dessus de la feuille ; ensuite la carte revient exactement où elle était
+function Focus({ target }) {
   const map = useMap()
-  const done = useRef(false)
+  const before = useRef(null)
+  const point = pointOf(target)
+  const [lat, lng] = point || []
   useEffect(() => {
-    if (coords && !done.current) {
-      done.current = true
-      map.setView([coords.lat, coords.lng], Math.max(map.getZoom(), 13))
+    if (lat === undefined) {
+      if (before.current) map.flyTo(...before.current, FOCUS)
+      before.current = null
+      return
     }
-  }, [coords, map])
+    before.current ||= [map.getCenter(), map.getZoom()]
+    const zoom = Math.max(map.getZoom(), CLOSE_ZOOM)
+    const shift = map.getSize().y / 2 - window.innerHeight * 0.22
+    map.flyTo(map.unproject(map.project([lat, lng], zoom).add([0, shift]), zoom), zoom, FOCUS)
+  }, [lat, lng, map])
   return null
 }
 
-function Preview({ resto: r, cuisineNames, onClose }) {
-  const { user } = useAuth()
-  const { isSaved, openSheet } = useLists()
-  const location = useLocation()
-  const cuisines = (r.cuisines || []).map((id) => cuisineNames[id]).filter(Boolean)
-  const dist = distance(r.distance)
-  const traits = [r.halal_certificate && 'Halal', r.vegan && 'Végé', r.verified && 'Vérifié', r.is_open === true && 'Ouvert', r.is_open === false && 'Fermé'].filter(Boolean)
-  return (
-    <aside className="mapcard" aria-label={`Aperçu : ${r.name}`}>
-      <button type="button" className="mapcard__close" onClick={onClose} aria-label="Fermer l’aperçu">
-        ✕
-      </button>
-      <h3>
-        <Link to={`/restos/${r._id}`} className="resto__link">{r.name}</Link>
-      </h3>
-      <p className="mapcard__meta">
-        {[cuisines.join(', '), r.price_range, r.rating_avg != null && `★ ${fmt(r.rating_avg)}`, dist].filter(Boolean).join(' · ')}
-      </p>
-      <p className="mapcard__meta">{[r.location?.street, [r.location?.zip, r.location?.city].filter(Boolean).join(' ')].filter(Boolean).join(', ')}</p>
-      {traits.length > 0 && (
-        <div className="traits">
-          {traits.map((t) => (
-            <span className="trait" key={t}>
-              {t}
-            </span>
-          ))}
-        </div>
-      )}
-      <div className="actions">
-        <a href={mapsUrl(r)} onClick={track(r._id, 'directions')} target="_blank" rel="noopener noreferrer">
-          <MapIcon /> Itinéraire
-        </a>
-        {user ? (
-          <button type="button" onClick={() => openSheet(r)}>
-            <ListPlusIcon /> {isSaved(r._id) ? 'Dans mes listes' : 'Garder'}
-          </button>
-        ) : (
-          <Link to="/connexion" state={{ from: location.pathname + location.search, notice: 'Connecte-toi pour utiliser tes listes.' }}>
-            <ListPlusIcon /> Garder
-          </Link>
-        )}
-      </div>
-    </aside>
-  )
+function Me({ coords, covered }) {
+  const map = useMap()
+  const at = useRef(null)
+  useEffect(() => {
+    if (coords && at.current !== coords) {
+      // première position connue : on y va
+      if (!at.current) map.setView(...placed(map, coords, covered()))
+      at.current = coords
+    }
+  }, [coords, map, covered])
+  return coords ? <Marker position={[coords.lat, coords.lng]} icon={ME} interactive={false} keyboard={false} /> : null
 }
 
-export default function SearchMap({ filters, coords, cuisineNames, onStatus, onLocate }) {
-  const [data, setData] = useState({ items: [], total: 0 })
-  const [state, setState] = useState('loading')
-  const [selected, setSelected] = useState(null)
+function Recenter({ to, coords, covered }) {
+  const map = useMap()
+  useEffect(() => {
+    to.current = () => map.flyTo(...placed(map, coords, covered()), FOCUS)
+  })
+  return null
+}
+
+// De près, les repères grandissent ; leur nom ne s'affiche que s'il reste lisible
+function CloseUp({ count }) {
+  const map = useMap()
+  useEffect(() => {
+    const mark = () => {
+      const [el, zoom] = [map.getContainer(), map.getZoom()]
+      el.classList.toggle('is-close', zoom >= CLOSE_ZOOM)
+      el.classList.toggle('is-named', zoom >= CLOSE_ZOOM + 2 || (zoom >= CLOSE_ZOOM && count <= 25))
+    }
+    mark()
+    map.on('zoomend', mark)
+    return () => map.off('zoomend', mark)
+  }, [map, count])
+  return null
+}
+
+/** `selected` : identifiant du resto dont la fiche est ouverte par-dessus. `recenter` : ref où l'on pose de quoi revenir à sa position. */
+export default function SearchMap({ filters, coords, cuisineNames, selected, everywhere, covered, onZone, recenter, zoomButtons }) {
+  const navigate = useNavigate()
+  const [data, setData] = useState({ items: [] })
   const onData = useCallback((d) => setData(d), [])
-  const onState = useCallback((s) => setState(s), [])
-  const points = useMemo(() => data.items.filter((r) => r.geo?.coordinates), [data])
-  const current = points.find((r) => r._id === selected)
-
-  const status =
-    state === 'error'
-        ? 'La carte n’a pas pu charger les restos.'
-        : state === 'loading'
-          ? 'Chargement…'
-          : !data.clusters && data.total > data.items.length
-            ? `${data.items.length} restos affichés sur ${data.total} : zoome pour tout voir.`
-            : `${data.total} resto${data.total > 1 ? 's' : ''} dans cette zone`
-
-  useEffect(() => onStatus?.(status), [status, onStatus])
+  const target = selected ? data.items.find((r) => r._id === selected) || recall(selected) : null
+  const points = useMemo(() => {
+    const items = data.items.filter(pointOf)
+    return target && pointOf(target) && !items.some((r) => r._id === target._id) ? [...items, target] : items
+  }, [data, target])
+  const kindOf = (r) => dishOf(r, (r.cuisines || []).map((c) => cuisineNames[c]).filter(Boolean))
 
   return (
     <div className="searchmap">
-      <SearchHints meta={data} hasPosition={!!coords} onLocate={onLocate} />
-      <MapContainer center={coords ? [coords.lat, coords.lng] : FRANCE} zoom={coords ? 13 : 6} minZoom={4} scrollWheelZoom zoomControl={false} className="searchmap__map" attributionControl>
-        <ZoomControl position="bottomright" />
+      <DishSymbols />
+      <MapContainer center={coords ? [coords.lat, coords.lng] : FRANCE} zoom={coords ? CLOSE_ZOOM : 6} minZoom={4} scrollWheelZoom zoomControl={false} className="searchmap__map" attributionControl>
+        {zoomButtons && <ZoomControl position="bottomright" />}
         <Refit />
-        <Deselect onClear={() => setSelected(null)} />
+        <CloseUp count={data.items.length + (data.clusters || []).length} />
         <TileLayer url={TILE_URL} maxZoom={19} attribution='&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">les contributeurs d’OpenStreetMap</a>' />
-        <Loader filters={filters} coords={coords} onData={onData} onState={onState} />
-        <Recenter coords={coords} />
-        {coords && <CircleMarker center={[coords.lat, coords.lng]} radius={8} pathOptions={{ color: '#fff', weight: 3, fillColor: '#2b6cb0', fillOpacity: 1 }} interactive={false} />}
+        <Zone filters={filters} coords={coords} everywhere={everywhere} covered={covered} onData={onData} onZone={onZone} />
+        <Recenter to={recenter} coords={coords} covered={covered} />
+        <Me coords={coords} covered={covered} />
+        <Focus target={target} />
         <Clusters clusters={data.clusters || []} />
         {points.map((r) => (
-          <Marker
-            key={r._id}
-            position={[r.geo.coordinates[1], r.geo.coordinates[0]]}
-            icon={r._id === selected ? ICONS.selected : ICONS.normal}
-            title={r.name}
-            keyboard
-            eventHandlers={{ click: () => setSelected(r._id) }}
-          />
+          <Marker key={r._id} position={pointOf(r)} icon={restoIcon(r, kindOf(r), r._id === selected)} title={r.name} zIndexOffset={r._id === selected ? 1000 : 0} keyboard eventHandlers={{ click: () => navigate(`/restos/${r._id}`) }} />
         ))}
       </MapContainer>
-      {current && <Preview resto={current} cuisineNames={cuisineNames} onClose={() => setSelected(null)} />}
     </div>
   )
 }

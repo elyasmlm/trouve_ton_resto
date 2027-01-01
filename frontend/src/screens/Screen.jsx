@@ -66,13 +66,13 @@ function Over({ close, children }) {
   )
 }
 
-function Provider({ state, close, inside, children }) {
-  const value = useMemo(() => ({ state, close, inside }), [state, close, inside])
+function Provider({ state, close, inside, opened, children }) {
+  const value = useMemo(() => ({ state, close, inside, opened }), [state, close, inside, opened])
   return <ScreenContext.Provider value={value}>{children}</ScreenContext.Provider>
 }
 
 /** Une page ouverte. Cachée, elle garde son adresse, son contenu et sa place. */
-export default memo(function Screen({ id, routes, location, state, back, onIdle, onClose, inside }) {
+export default memo(function Screen({ id, routes, location, state, back, onIdle, onClose, inside, opened }) {
   const root = useRef(null)
   const inner = useRef(new Map()) // zones qui défilent dans la page (fil, liste de résultats, photos)
   const page = useRoutes(routes, location)
@@ -120,7 +120,7 @@ export default memo(function Screen({ id, routes, location, state, back, onIdle,
   }, [id, active, onIdle])
 
   const content = (close) => (
-    <Provider state={state} close={close} inside={inside}>
+    <Provider state={state} close={close} inside={inside} opened={opened}>
       <Suspense fallback={<Loader kind={over ? 'fiche' : 'page'} />}>{page}</Suspense>
     </Provider>
   )

@@ -135,13 +135,13 @@ function PhoneBar({ location, canGoBack }) {
 
 function TabBar({ pathname, tab, places, onPlus }) {
   const { unread } = useNotifications()
-  const item = ({ to, first, label, icon: Icon }) => {
+  const item = ({ to, label, icon: Icon }) => {
     const here = pathname === to
     const fresh = to === '/compte' && unread > 0
     return (
       <li key={to}>
         <Link
-          to={places[to] || first || to}
+          to={places[to] || to}
           className={tab === to ? 'tab active' : 'tab'}
           aria-current={here ? 'page' : undefined}
           aria-label={fresh ? `${label}, du nouveau` : undefined}
@@ -227,7 +227,7 @@ export default function Layout({ routes }) {
       <div className="bars" inert={Boolean(below)}>{phone ? <PhoneBar location={shown} canGoBack={stack.index > 0} /> : <Header />}</div>
       <main id="contenu" className="main">
         {screens.map((s) => (
-          <Screen key={`${s.id} ${s.version} ${reloads[s.id] || 0}`} id={s.id} routes={routes} location={s.location} state={s.id === current ? 'front' : s.id === below ? 'behind' : 'hidden'} back={s.back} onIdle={reload} inside={s.id === current ? inside : 0} onClose={s.id === current && below ? close : null} />
+          <Screen key={`${s.id} ${s.version} ${reloads[s.id] || 0}`} id={s.id} routes={routes} location={s.location} state={s.id === current ? 'front' : s.id === below ? 'behind' : 'hidden'} back={s.back} onIdle={reload} inside={s.id === current ? inside : 0} opened={s.id === below ? stack.location.pathname.split('/')[2] : null} onClose={s.id === current && below ? close : null} />
         ))}
       </main>
       <Footer />
