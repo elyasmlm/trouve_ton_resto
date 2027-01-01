@@ -70,11 +70,11 @@ export default function RestoFields({ form, set, setForm, cuisines, dietError, s
     </fieldset>
 
     <fieldset className="fieldset diet" id="diet" aria-describedby="diet-help">
-      <legend>{suggest ? 'Halal ou option végé' : 'Halal ou option végé (obligatoire)'}</legend>
+      <legend>{suggest ? 'Régime' : 'Régime (obligatoire)'}</legend>
       <p id="diet-help" className="field__hint">
         {suggest
-          ? 'Si le resto n’est ni halal ni végé, décoche tout : après vérification, il ne sera plus affiché.'
-          : 'Chaque resto est halal ou propose au moins une option végétarienne. Coche ce qui correspond.'}
+          ? 'Si le resto n’est ni halal, ni végé, ni pescétarien, décoche tout : après vérification, il ne sera plus affiché.'
+          : 'Chaque resto est halal, ou propose au moins une option végétarienne ou pescétarienne. Coche ce qui correspond.'}
       </p>
       <div className="manage">
         <label className="switch">
@@ -85,10 +85,14 @@ export default function RestoFields({ form, set, setForm, cuisines, dietError, s
           <input type="checkbox" checked={form.vegan} onChange={set('vegan')} aria-invalid={dietError || undefined} />
           <span>Option végétarienne / vegan</span>
         </label>
+        <label className="switch">
+          <input type="checkbox" checked={form.pescetarian} onChange={set('pescetarian')} aria-invalid={dietError || undefined} />
+          <span>Option pescétarienne (du poisson, sans viande)</span>
+        </label>
       </div>
       {dietError && (
         <p className="alert" role="alert">
-          Un resto doit être halal ou proposer une option végétarienne. Coche au moins l’une des deux cases.
+          Un resto doit être halal, ou proposer une option végétarienne ou pescétarienne. Coche au moins une case.
         </p>
       )}
     </fieldset>

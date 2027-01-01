@@ -32,7 +32,7 @@ router.get('/todo', async (req, res, next) => {
     const p = pageParams(req.query);
     const filter = await queueFilter(req.user, moderator);
     const [items, total, cuisines] = await Promise.all([
-      Suggestion.find(filter).sort({ created_at: 1, _id: 1 }).skip(p.skip).limit(p.limit).populate('user', 'username').populate('resto', 'name location.city halal_certificate vegan').lean(),
+      Suggestion.find(filter).sort({ created_at: 1, _id: 1 }).skip(p.skip).limit(p.limit).populate('user', 'username').populate('resto', 'name location.city halal_certificate vegan pescetarian').lean(),
       Suggestion.countDocuments(filter),
       Cuisine.find().select('cuisine_name').lean(),
     ]);

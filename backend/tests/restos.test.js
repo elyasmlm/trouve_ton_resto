@@ -281,14 +281,26 @@ describe('halal or vegetarian rule', () => {
     for (const extra of [{}, { vegan: false, halal_certificate: false }, { vegan: false }, { halal_certificate: false }]) {
       const res = await request(app).post('/api/restos').set(as(user)).send({ ...base, ...extra });
       expect(res.status).toBe(400);
-      expect(res.body.error).toMatch(/halal or offer a vegetarian option/);
+      expect(res.body.error).toMatch(/halal or offer a vegetarian or pescetarian option/);
     }
   });
 
   it('accepts a halal resto, a vegetarian-friendly one, or both', async () => {
-    for (const extra of [{ halal_certificate: true }, { vegan: true }, { halal_certificate: true, vegan: true }]) {
+    for (const extra of [{ halal_certificate: true }, { vegan: true }, { pescetarian: true }, { halal_certificate: true, vegan: true }]) {
       expect((await request(app).post('/api/restos').set(as(user)).send({ ...base, ...extra })).status).toBe(201);
     }
+  });
+
+  it('finds pescetarian restos, and an answer replaces the guess', async () => {
+    const [fish] = await Resto.create([{ ...base, name: 'La Cabane', pescetarian: true, pescetarian_likely: true, added_by: undefined }, { ...base, name: 'Roma', vegan: true }]);
+    for (const query of ['pescetarian=true', 'q=pescétarien']) {
+      const { items } = (await request(app).get(`/api/restos?${encodeURI(query)}`)).body;
+      expect(items.map((r) => r.name)).toContain('La Cabane');
+      expect(items.every((r) => r.pescetarian)).toBe(true);
+    }
+    const res = await request(app).patch(`/api/restos/${fish.id}`).set(as(tokens.admin)).send({ pescetarian: true });
+    expect(res.status).toBe(200);
+    expect((await Resto.findById(fish.id).lean()).pescetarian_likely).toBeUndefined();
   });
 
   it('also applies to admins when they add a resto', async () => {

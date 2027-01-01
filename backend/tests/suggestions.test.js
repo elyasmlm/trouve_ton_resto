@@ -112,6 +112,8 @@ describe('deciding', () => {
     expect(await todo('root', '?all=1')).toHaveLength(1);
     await act(id, 'accept', 'root');
     expect(await now()).toMatchObject({ halal_certificate: false, vegan: true, status: 'active' });
+    const fish = (await send({ vegan: false, pescetarian: true }, { note: 'Que du poisson à la carte' })).body.suggestion;
+    expect(fish).toMatchObject({ diet: true, changes: { pescetarian: { from: false, to: true } } });
   });
 
   it('hides a resto that is neither halal nor vegetarian friendly', async () => {

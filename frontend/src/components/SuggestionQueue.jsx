@@ -5,7 +5,7 @@ import { errorMessage } from '../api/errors.js'
 import { COUNTRIES, MEALS, WEEK } from '../utils/restoForm.js'
 
 const LABELS = {
-  name: 'Nom', location: 'Adresse', cuisines: 'Cuisine', price_range: 'Budget', meal_types: 'On y mange', halal_certificate: 'Halal', vegan: 'Option végé',
+  name: 'Nom', location: 'Adresse', cuisines: 'Cuisine', price_range: 'Budget', meal_types: 'On y mange', halal_certificate: 'Halal', vegan: 'Option végé', pescetarian: 'Option pescétarienne',
   phone_numbers: 'Téléphone', website: 'Site web', tags: 'Mots-clés', weekly: 'Horaires',
 }
 
@@ -45,7 +45,7 @@ function SuggestionItem({ item, cuisines, onDone }) {
 
   // ce que deviendrait le régime si on acceptait les champs cochés
   const after = (field) => (chosen.includes(field) ? item.changes[field].to : item.resto[field])
-  const hides = item.diet && !after('halal_certificate') && !after('vegan')
+  const hides = item.diet && !after('halal_certificate') && !after('vegan') && !after('pescetarian')
 
   return (
     <article className="mod">
@@ -71,7 +71,7 @@ function SuggestionItem({ item, cuisines, onDone }) {
         ))}
       </ul>
       {item.note && <blockquote className="mod__quote">{item.note}</blockquote>}
-      {hides && <p className="alert">Ni halal ni option végé : la fiche ne sera plus affichée.</p>}
+      {hides && <p className="alert">Ni halal, ni option végé ou pescétarienne : la fiche ne sera plus affichée.</p>}
       {refusing ? (
         <form
           className="mod__refuse"

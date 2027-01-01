@@ -1,5 +1,5 @@
 // Transforme un lieu de données ouvertes en fiche de resto. Fonctions pures, utilisées par scripts/import-restos.js.
-// Parti pris de l'appli : seuls les restos halal ou avec une option végétarienne sont publiés.
+// Parti pris de l'appli : seuls les restos halal, ou avec une option végétarienne ou pescétarienne, sont publiés.
 // Le halal n'est jamais déduit : il faut que quelqu'un l'ait écrit.
 const { normalize, searchWords, fromOsmTags, cleanWebsites, cleanPhones } = require('./placeMapping');
 
@@ -47,6 +47,9 @@ const FOOD_KINDS = new Set(['restaurant', 'casual_eatery', 'fast_food_restaurant
 const LIKELY_OSM = ['pizza', 'italian', 'italian_pizza', 'pasta', 'crepe', 'indian', 'lebanese', 'moroccan', 'poke', 'salad', 'falafel'];
 const LIKELY_PLACE = new Set(['pizza_restaurant', 'italian_restaurant', 'pancake_house', 'indian_restaurant', 'lebanese_restaurant', 'moroccan_restaurant', 'poke_restaurant', 'salad_bar', 'falafel_restaurant']);
 const LIKELY_NAME = /(^| )(pizza|pizzas|pizzeria|creperie|falafel|falafels)( |$)/;
+// Un resto de poisson ou de sushi sert du poisson sans viande : c'est sa définition. L'option pescétarienne reste dite « probable » tant que personne ne l'a confirmée.
+const FISH_OSM = ['fish', 'seafood', 'fish_and_chips', 'sushi', 'oyster', 'oysters'];
+const FISH_PLACE = new Set(['seafood_restaurant', 'fish_restaurant', 'fish_and_chips_restaurant', 'sushi_restaurant']);
 const osmCuisines = (t) => String(t.cuisine || '').toLowerCase().split(/[;,]/).map((c) => c.trim().replace(/ /g, '_'));
 
 const clean = (s, max) => {
@@ -55,10 +58,10 @@ const clean = (s, max) => {
 };
 
 // Une fiche n'est publiée que si on sait où elle est, comment elle s'appelle et ce qu'on peut y manger
-function build({ source, name, street, zip, city, state, country, lng, lat, halal, vegan, likely, cuisines, tags, phones, websites, socials, hours }) {
+function build({ source, name, street, zip, city, state, country, lng, lat, halal, vegan, likely, pescetarian, fish, cuisines, tags, phones, websites, socials, hours }) {
   const title = clean(name, 120);
   const region = state || ((country || 'FR') === 'FR' && regionOf(zip)) || calm(city);
-  if (!title || !clean(street, 200) || !clean(zip, 12) || !clean(city, 100) || (!halal && !vegan && !likely)) return null;
+  if (!title || !clean(street, 200) || !clean(zip, 12) || !clean(city, 100) || !(halal || vegan || likely || pescetarian || fish)) return null;
   const resto = {
     name: title,
     location: { street: calm(clean(street, 200)), zip: clean(zip, 12), city: calm(clean(city, 100)), state: region, country: country || 'FR' },
@@ -68,6 +71,8 @@ function build({ source, name, street, zip, city, state, country, lng, lat, hala
     halal_certificate: Boolean(halal),
     vegan: Boolean(vegan || likely),
     ...(!vegan && likely && { vegan_likely: true }),
+    ...((pescetarian || fish) && { pescetarian: true }),
+    ...(!pescetarian && fish && { pescetarian_likely: true }),
     phone_numbers: cleanPhones(phones).slice(0, 2),
     website: cleanWebsites(websites)[0],
     social_networks: socials || {},
@@ -85,6 +90,7 @@ function fromOsm(element, address) {
   const info = fromOsmTags(t, 'FR');
   // quelqu'un a répondu pour ce resto (oui, non, peu) : on ne devine plus rien
   const likely = !t['diet:vegetarian'] && !t['diet:vegan'] && osmCuisines(t).some((c) => LIKELY_OSM.includes(c));
+  const fish = !t['diet:pescetarian'] && osmCuisines(t).some((c) => FISH_OSM.includes(c));
   const own = t['addr:street'] && [t['addr:housenumber'], t['addr:street']].filter(Boolean).join(' ');
   return build({
     source: { name: 'osm', id: `osm:${element.type}/${element.id}` },
@@ -92,20 +98,21 @@ function fromOsm(element, address) {
     street: own || address?.street,
     zip: t['addr:postcode'] || address?.zip,
     city: t['addr:city'] || address?.city,
-    lng, lat, ...info, likely,
+    lng, lat, ...info, likely, fish, pescetarian: /^(yes|only)$/.test(t['diet:pescetarian'] || ''),
   });
 }
 
 function fromPlace(p) {
   if (!FOOD_KINDS.has(p.kind) || (p.confidence ?? 0) < 0.7) return null;
   // pour une option seulement probable, il faut au moins un lieu sûr et joignable
-  const likely = (p.confidence ?? 0) >= 0.8 && Boolean(p.phones?.length || p.websites?.length) && (LIKELY_PLACE.has(p.category) || LIKELY_NAME.test(p.name_norm));
+  const safe = (p.confidence ?? 0) >= 0.8 && Boolean(p.phones?.length || p.websites?.length);
+  const likely = safe && (LIKELY_PLACE.has(p.category) || LIKELY_NAME.test(p.name_norm));
   return build({
     source: { name: 'overture', id: `overture:${p._id}` },
     name: p.name, street: p.street, zip: p.zip, city: p.city, state: regionAbroad(p.country, p.region), country: p.country,
     lng: p.geo.coordinates[0], lat: p.geo.coordinates[1],
     // « halal » écrit dans le nom du resto compte aussi
-    halal: p.halal || /(^| )halal( |$)/.test(p.name_norm), vegan: p.vegan, likely,
+    halal: p.halal || /(^| )halal( |$)/.test(p.name_norm), vegan: p.vegan, likely, fish: safe && FISH_PLACE.has(p.category),
     cuisines: p.cuisines, tags: p.tags, phones: p.phones, websites: p.websites, socials: p.socials,
   });
 }
@@ -168,10 +175,13 @@ function mergeDuplicates(restos) {
       known.add(r);
       continue;
     }
-    if (r.vegan && !r.vegan_likely) delete twin.vegan_likely; // confirmé par l'autre source
-    else if (r.vegan && !twin.vegan) twin.vegan_likely = true;
     twin.halal_certificate ||= r.halal_certificate;
-    twin.vegan ||= r.vegan;
+    for (const option of ['vegan', 'pescetarian']) {
+      if (!r[option]) continue;
+      if (!r[`${option}_likely`]) delete twin[`${option}_likely`]; // confirmé par l'autre source
+      else if (!twin[option]) twin[`${option}_likely`] = true;
+      twin[option] = true;
+    }
     twin.website ||= r.website;
     twin.hours ||= r.hours;
     if (!twin.phone_numbers.length) twin.phone_numbers = r.phone_numbers;
@@ -181,10 +191,17 @@ function mergeDuplicates(restos) {
   return kept;
 }
 
-/** Restos dont OpenStreetMap dit qu'ils n'ont pas (ou presque pas) d'option végé : aucune autre source ne doit la supposer. */
-const deniedByOsm = (elements) =>
+/** Retire d'une fiche ce qui n'était que supposé. Renvoie null s'il ne reste plus rien à y manger. */
+function withoutGuess(r, option) {
+  if (!r[`${option}_likely`]) return r;
+  const { [`${option}_likely`]: guess, ...rest } = { ...r, [option]: false };
+  return rest.halal_certificate || rest.vegan || rest.pescetarian ? rest : null;
+}
+
+/** Restos dont OpenStreetMap dit qu'ils n'ont pas (ou presque pas) cette option : aucune autre source ne doit la supposer. */
+const deniedByOsm = (elements, diet = 'vegetarian') =>
   elements
-    .filter((e) => /^(no|limited)$/.test(e.tags?.['diet:vegetarian'] || '') && e.tags.name && Number.isFinite(e.lat ?? e.center?.lat))
+    .filter((e) => /^(no|limited)$/.test(e.tags?.[`diet:${diet}`] || '') && e.tags.name && Number.isFinite(e.lat ?? e.center?.lat))
     .map((e) => ({ name: e.tags.name, phone_numbers: cleanPhones([e.tags.phone || e.tags['contact:phone']]), geo: { coordinates: [e.lon ?? e.center.lon, e.lat ?? e.center.lat] } }));
 
-module.exports = { fromOsm, fromPlace, mergeDuplicates, createFinder, deniedByOsm, LIKELY_OSM, LIKELY_PLACE, LIKELY_NAME, ZONES, regionAbroad, regionOf, sameName, metres };
+module.exports = { fromOsm, fromPlace, mergeDuplicates, createFinder, deniedByOsm, withoutGuess, LIKELY_OSM, LIKELY_PLACE, LIKELY_NAME, FISH_OSM, FISH_PLACE, ZONES, regionAbroad, regionOf, sameName, metres };

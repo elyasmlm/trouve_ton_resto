@@ -7,7 +7,7 @@ Les mêmes mentions sont affichées dans l'appli, sur la page « Ajouter un rest
 
 ## OpenStreetMap
 
-- **Ce qu'on en tire :** adresses, coordonnées, et pour certains lieux téléphone, site web, horaires, type de cuisine, régimes, accessibilité (via l'API Nominatim). Depuis `npm run import:restos`, des fiches complètes de restos français halal, avec option végétarienne, ou d'une cuisine qui en propose presque toujours une (via Overpass), marquées `source.name = "osm"` et créditées sur leur page.
+- **Ce qu'on en tire :** adresses, coordonnées, et pour certains lieux téléphone, site web, horaires, type de cuisine, régimes, accessibilité (via l'API Nominatim). Depuis `npm run import:restos`, des fiches complètes de restos français halal, avec option végétarienne ou pescétarienne, ou d'une cuisine qui en propose presque toujours une (via Overpass), marquées `source.name = "osm"` et créditées sur leur page.
 - **Licence :** Open Database License (ODbL) 1.0 — <https://opendatacommons.org/licenses/odbl/1-0/>
 - **Obligation :** afficher « © les contributeurs d'OpenStreetMap » (<https://www.openstreetmap.org/copyright>).
 - **Point d'attention :** l'ODbL impose, pour une base de données *dérivée* qu'on rend publique, de la partager sous la même licence. Les informations d'OpenStreetMap recopiées dans la base de l'appli doivent être suivies (le champ `sources` des lieux et `source` des restos le permettent). **Avec l'import du catalogue, ce point devient important : à faire confirmer avant la mise en ligne.**

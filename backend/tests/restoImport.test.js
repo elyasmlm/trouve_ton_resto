@@ -1,4 +1,4 @@
-const { fromOsm, fromPlace, mergeDuplicates, createFinder, deniedByOsm, regionOf } = require('../src/services/restoImport');
+const { fromOsm, fromPlace, mergeDuplicates, createFinder, deniedByOsm, withoutGuess, regionOf } = require('../src/services/restoImport');
 
 const osm = (tags, extra = {}) => ({ type: 'node', id: 1, lat: 48.86, lon: 2.35, tags: { name: 'Chez Sam', amenity: 'restaurant', ...tags }, ...extra });
 const address = { street: '12 Rue des Lilas', zip: '75011', city: 'Paris' };
@@ -33,10 +33,32 @@ describe('open data to resto', () => {
   it('supposes a vegetarian option only where it is almost always true, and says so', () => {
     expect(fromOsm(osm({ cuisine: 'pizza' }), address)).toMatchObject({ vegan: true, vegan_likely: true, halal_certificate: false });
     expect(fromOsm(osm({ cuisine: 'kebab; pizza' }), address)).toMatchObject({ vegan_likely: true });
-    for (const cuisine of ['kebab', 'sushi', 'french', 'chicken']) expect(fromOsm(osm({ cuisine }), address)).toBeNull();
+    for (const cuisine of ['kebab', 'french', 'chicken']) expect(fromOsm(osm({ cuisine }), address)).toBeNull();
     // quelqu'un a répondu : sa réponse l'emporte
     expect(fromOsm(osm({ cuisine: 'pizza', 'diet:vegetarian': 'no' }), address)).toBeNull();
     expect(fromOsm(osm({ cuisine: 'pizza', 'diet:vegetarian': 'yes' }), address)).not.toHaveProperty('vegan_likely');
+  });
+
+  it('supposes a pescetarian option for fish and sushi restos only, and says so', () => {
+    const fish = fromOsm(osm({ cuisine: 'seafood;french', 'diet:vegetarian': 'no' }), address);
+    expect(fish).toMatchObject({ pescetarian: true, pescetarian_likely: true, vegan: false, halal_certificate: false });
+    expect(fromOsm(osm({ cuisine: 'sushi' }), address)).toMatchObject({ pescetarian_likely: true, vegan: false });
+    expect(fromOsm(osm({ cuisine: 'french', 'diet:pescetarian': 'yes' }), address)).toMatchObject({ pescetarian: true });
+    expect(fromOsm(osm({ cuisine: 'french', 'diet:pescetarian': 'yes' }), address)).not.toHaveProperty('pescetarian_likely');
+    expect(fromOsm(osm({ cuisine: 'sushi', 'diet:pescetarian': 'no' }), address)).toBeNull();
+    expect(fromOsm(osm({ cuisine: 'burger', 'diet:halal': 'yes' }), address)).not.toHaveProperty('pescetarian'); // personne n'a répondu
+    const place = { _id: 'x', name: 'La Cabane', name_norm: 'la cabane', kind: 'restaurant', category: 'seafood_restaurant', confidence: 0.9, phones: ['+33102030405'], street: '1 rue A', zip: '33120', city: 'Arcachon', country: 'FR', geo: { coordinates: [-1.1, 44.6] } };
+    expect(fromPlace(place)).toMatchObject({ pescetarian: true, pescetarian_likely: true, vegan: false });
+    expect(fromPlace({ ...place, confidence: 0.75 })).toBeNull();
+    expect(fromPlace({ ...place, category: 'restaurant', name_norm: 'le poisson rouge' })).toBeNull(); // un nom ne suffit pas
+  });
+
+  it('drops a guess that OpenStreetMap contradicts, and keeps the rest of the page', () => {
+    const pizza = fromOsm(osm({ cuisine: 'pizza' }), address);
+    expect(withoutGuess(pizza, 'vegan')).toBeNull();
+    const both = fromOsm(osm({ cuisine: 'pizza;seafood' }), address);
+    expect(withoutGuess(both, 'vegan')).toMatchObject({ vegan: false, pescetarian: true });
+    expect(withoutGuess(both, 'vegan')).not.toHaveProperty('vegan_likely');
   });
 
   it('never supposes halal, and wants a sure and reachable place to suppose anything', () => {

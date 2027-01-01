@@ -84,7 +84,7 @@ async function readQuery(q) {
 /**
  * Traduit les paramètres en conditions MongoDB (recherche et fil).
  * Paramètres : q (texte libre, voir searchIntent.js), city, country, cuisine (noms ou ids, séparés par des virgules),
- * price (1-4 ou €…), meal, tags, vegan, halal, verified, minRating (0-5),
+ * price (1-4 ou €…), meal, tags, vegan, pescetarian, halal, verified, minRating (0-5),
  * lat + lng (+ radius en km) pour la proximité, open (now | date ISO), bbox.
  */
 async function readFilters(query) {
@@ -97,6 +97,7 @@ async function readFilters(query) {
   if (read?.nothing) filter._id = { $in: [] };
   if (intent.halal) filter.halal_certificate = true;
   if (intent.vegan) filter.vegan = true;
+  if (intent.pescetarian) filter.pescetarian = true;
   // « pas cher » écarte les adresses chères sans cacher celles dont on ignore le prix (les moins chères passent devant)
   if (intent.cheap) and.push({ price_range: { $nin: ['€€€', '€€€€'] } });
   if (intent.prices) and.push({ price_range: { $in: intent.prices } });
@@ -114,7 +115,7 @@ async function readFilters(query) {
   if (meals.length) filter.meal_types = { $in: meals };
   const tags = list(query.tags);
   if (tags.length) filter.tags = { $in: tags.map((t) => new RegExp(`^${escapeRegex(t)}$`, 'i')) };
-  for (const [param, field] of [['vegan', 'vegan'], ['halal', 'halal_certificate'], ['verified', 'verified']]) {
+  for (const [param, field] of [['vegan', 'vegan'], ['pescetarian', 'pescetarian'], ['halal', 'halal_certificate'], ['verified', 'verified']]) {
     const b = bool(query[param]);
     if (b !== undefined) filter[field] = b;
   }
@@ -236,7 +237,7 @@ async function searchRestos(query, user, groupTastes) {
 
 const mapPoint = (r) => ({
   _id: r._id, name: r.name, geo: r.geo, price_range: r.price_range, rating_avg: r.rating_avg, is_open: r.is_open, open_change: r.open_change,
-  verified: r.verified, vegan: r.vegan, vegan_likely: r.vegan_likely, halal_certificate: r.halal_certificate, cuisines: r.cuisines, distance: r.distance,
+  verified: r.verified, vegan: r.vegan, vegan_likely: r.vegan_likely, pescetarian: r.pescetarian, pescetarian_likely: r.pescetarian_likely, halal_certificate: r.halal_certificate, cuisines: r.cuisines, distance: r.distance,
   location: r.location && { street: r.location.street, city: r.location.city, zip: r.location.zip },
 });
 

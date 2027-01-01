@@ -6,6 +6,7 @@ import CampaignQueue from '../components/CampaignQueue.jsx'
 import SuggestionQueue from '../components/SuggestionQueue.jsx'
 import { useAuth } from '../auth/useAuth.js'
 import Loader from '../components/Loader.jsx'
+import { diet } from '../utils/resto.js'
 import { REASON_LABEL, TYPE_LABEL } from '../utils/reports.js'
 import { formatSiret } from '../utils/siret.js'
 import { WHY_LABELS } from '../utils/why.js'
@@ -55,7 +56,7 @@ function RestoCard({ resto: r, refused, onDone }) {
         {r.price_range && ` · ${r.price_range}`}
       </p>
       <p className="mod__line mod__meta">
-        {[r.halal_certificate && 'Halal', r.vegan && 'Option végé', r.phone_numbers?.[0], r.website, r.geo ? 'Position GPS' : 'Sans position GPS'].filter(Boolean).join(' · ')}
+        {[...diet(r), r.phone_numbers?.[0], r.website, r.geo ? 'Position GPS' : 'Sans position GPS'].filter(Boolean).join(' · ')}
       </p>
       {r.tags?.length > 0 && <p className="mod__line mod__meta">{r.tags.map((t) => `#${t}`).join(' ')}</p>}
       {r.photos?.length > 0 && (

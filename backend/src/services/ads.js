@@ -29,7 +29,7 @@ const guestViews = createLimiter({ max: MAX_PER_WEEK, windowMs: WEEK }); // visi
 const guestKey = (ip, resto) => `${ip} ${resto}`;
 
 const list = (v) => (v === undefined || v === '' ? [] : [].concat(v).join(',').split(',').filter(Boolean));
-const CRITERIA = ['cuisine', 'tags', 'price', 'meal', 'halal', 'vegan', 'open', 'minRating'];
+const CRITERIA = ['cuisine', 'tags', 'price', 'meal', 'halal', 'vegan', 'pescetarian', 'open', 'minRating'];
 
 function km([lng1, lat1], [lng2, lat2]) {
   const rad = Math.PI / 180;
