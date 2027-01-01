@@ -1,4 +1,4 @@
-const { fromOsm, fromPlace, mergeDuplicates, regionOf } = require('../src/services/restoImport');
+const { fromOsm, fromPlace, mergeDuplicates, createFinder, deniedByOsm, regionOf } = require('../src/services/restoImport');
 
 const osm = (tags, extra = {}) => ({ type: 'node', id: 1, lat: 48.86, lon: 2.35, tags: { name: 'Chez Sam', amenity: 'restaurant', ...tags }, ...extra });
 const address = { street: '12 Rue des Lilas', zip: '75011', city: 'Paris' };
@@ -30,6 +30,42 @@ describe('open data to resto', () => {
     expect(fromPlace({ ...place, name_norm: 'le coin' })).toBeNull();
   });
 
+  it('supposes a vegetarian option only where it is almost always true, and says so', () => {
+    expect(fromOsm(osm({ cuisine: 'pizza' }), address)).toMatchObject({ vegan: true, vegan_likely: true, halal_certificate: false });
+    expect(fromOsm(osm({ cuisine: 'kebab; pizza' }), address)).toMatchObject({ vegan_likely: true });
+    for (const cuisine of ['kebab', 'sushi', 'french', 'chicken']) expect(fromOsm(osm({ cuisine }), address)).toBeNull();
+    // quelqu'un a répondu : sa réponse l'emporte
+    expect(fromOsm(osm({ cuisine: 'pizza', 'diet:vegetarian': 'no' }), address)).toBeNull();
+    expect(fromOsm(osm({ cuisine: 'pizza', 'diet:vegetarian': 'yes' }), address)).not.toHaveProperty('vegan_likely');
+  });
+
+  it('never supposes halal, and wants a sure and reachable place to suppose anything', () => {
+    const place = { _id: 'x', name: 'Roma', name_norm: 'roma', kind: 'restaurant', category: 'pizza_restaurant', confidence: 0.9, phones: ['+33102030405'], street: '1 rue A', zip: '69001', city: 'Lyon', country: 'FR', geo: { coordinates: [4.8, 45.7] } };
+    expect(fromPlace(place)).toMatchObject({ vegan: true, vegan_likely: true, halal_certificate: false });
+    expect(fromPlace({ ...place, phones: [] })).toBeNull();
+    expect(fromPlace({ ...place, confidence: 0.75 })).toBeNull();
+    expect(fromPlace({ ...place, category: 'doner_kebab_restaurant' })).toBeNull();
+    expect(fromPlace({ ...place, category: 'restaurant', name_norm: 'creperie du port' })).toMatchObject({ vegan_likely: true });
+  });
+
+  it('recognises the same resto under another name or by its phone, and a confirmation wins over a guess', () => {
+    const at = (name, tags, lat = 48.86) => fromOsm(osm({ name, cuisine: 'pizza', ...tags }, { lat }), address);
+    expect(mergeDuplicates([at('Pizzeria Chez Roma'), at('Roma Pizza')])).toHaveLength(1);
+    expect(mergeDuplicates([at('Da Mario', { phone: '01 02 03 04 05' }), at('La Dolce Vita', { phone: '+33 1 02 03 04 05' }, 48.861)])).toHaveLength(1);
+    expect(mergeDuplicates([at('Da Mario', { phone: '01 02 03 04 05' }), at('Chez Mario', { phone: '01 02 03 04 05' }, 48.87)])).toHaveLength(1); // position mal placée, même code postal
+    expect(mergeDuplicates([at('Da Mario'), at('La Dolce Vita')])).toHaveLength(2);
+    expect(mergeDuplicates([at('Pizzeria'), at('Pizza')])).toHaveLength(2); // trop vague pour conclure
+    const [one] = mergeDuplicates([at('Da Mario'), at('Da Mario', { 'diet:vegetarian': 'yes' })]);
+    expect(one).toMatchObject({ vegan: true });
+    expect(one).not.toHaveProperty('vegan_likely');
+  });
+
+  it('remembers the restos known to have no vegetarian option', () => {
+    const denied = createFinder(deniedByOsm([osm({ name: 'Da Mario', 'diet:vegetarian': 'no' }), osm({ name: 'Roma', 'diet:vegetarian': 'yes' })]));
+    expect(denied.find({ name: 'Da Mario', geo: { coordinates: [2.35, 48.86] } })).toBeTruthy();
+    expect(denied.find({ name: 'Roma', geo: { coordinates: [2.35, 48.86] } })).toBeNull();
+  });
+
   it('merges the same place seen twice, not two branches', () => {
     const a = fromOsm(osm({ 'diet:halal': 'yes' }), address);
     const b = { ...fromOsm(osm({ 'diet:vegetarian': 'yes', website: 'https://chezsam.fr' }), address), geo: { coordinates: [2.3503, 48.8602] } };
@@ -39,9 +75,24 @@ describe('open data to resto', () => {
     expect(merged[0]).toMatchObject({ halal_certificate: true, vegan: true, website: 'https://chezsam.fr/' });
   });
 
+  it('reads opening hours in the local time, overseas too', () => {
+    const hours = { 'diet:halal': 'yes', opening_hours: 'Mo-Sa 12:00-14:00' };
+    expect(fromOsm(osm(hours), address).hours.timezone).toBe('Europe/Paris');
+    expect(fromOsm(osm(hours), { street: '1 Rue de Paris', zip: '97400', city: 'Saint-Denis' }).hours.timezone).toBe('Indian/Reunion');
+  });
+
+  it('puts neighbours in their own region, and calms shouting addresses', () => {
+    const place = { _id: 'x', name: 'Roma', name_norm: 'roma', kind: 'restaurant', category: 'pizza_restaurant', confidence: 0.9, phones: ['+3265000000'], street: "RUE DU CHÂTEAU D'EAU 2", zip: '7380', city: 'DOUR', region: 'BE-WAL', country: 'BE', geo: { coordinates: [3.7, 50.4] } };
+    expect(fromPlace(place).location).toEqual({ street: "Rue du Château D'Eau 2", zip: '7380', city: 'Dour', state: 'Wallonie', country: 'BE' });
+    expect(fromPlace({ ...place, region: undefined }).location.state).toBe('Dour'); // jamais « Auvergne-Rhône-Alpes »
+    expect(fromPlace({ ...place, country: 'CH', region: 'VD' }).location.state).toBe('Vaud');
+  });
+
   it('knows the regions', () => {
     expect(regionOf('29200')).toBe('Bretagne');
     expect(regionOf('97410')).toBe('La Réunion');
+    expect(regionOf('97150')).toBe('Saint-Martin');
+    expect(regionOf('98800')).toBe('Nouvelle-Calédonie');
     expect(regionOf('')).toBeNull();
   });
 });

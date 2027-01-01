@@ -7,6 +7,11 @@ export const fmt = (n) => n.toFixed(1).replace('.', ',')
 export const distance = (m) =>
   m == null ? null : m < 1000 ? `${Math.round(m / 10) * 10} m` : m < 10_000 ? `${(m / 1000).toFixed(1).replace('.', ',')} km` : `${Math.round(m / 1000)} km`
 
+/** Régime du resto : ['Halal', 'Option végé probable']. « Probable » = déduit de sa cuisine, personne ne l'a encore confirmé. */
+export const diet = (r) => [r.halal_certificate && 'Halal', r.vegan && (r.vegan_likely && !r.verified ? 'Option végé probable' : 'Option végé')].filter(Boolean)
+/** Le même, avec « à confirmer » quand la fiche n'est pas vérifiée. */
+export const dietText = (r) => [...diet(r), !r.verified && !(r.vegan_likely && !r.halal_certificate) && 'à confirmer'].filter(Boolean).join(', ')
+
 export function mapsUrl(r) {
   const dest = r.geo ? `${r.geo.coordinates[1]},${r.geo.coordinates[0]}` : `${r.name} ${r.location.street} ${r.location.city}`
   return `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(dest)}`

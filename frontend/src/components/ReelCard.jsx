@@ -6,7 +6,7 @@ import { useAd, useWatched } from '../hooks/useSeen.js'
 import { adOpened } from '../utils/ads.js'
 import { dishOf } from '../utils/dish.js'
 import { openText } from '../utils/hours.js'
-import { distance, isVideo, mapsUrl } from '../utils/resto.js'
+import { dietText, distance, isVideo, mapsUrl } from '../utils/resto.js'
 import { track } from '../utils/track.js'
 import { wayTo } from '../utils/way.js'
 import { whyText } from '../utils/why.js'
@@ -106,7 +106,7 @@ export default function ReelCard({ resto: r, cuisineNames = [], f, onSeen }) {
           <h2>{r.name} {r.verified && <BadgeCheckIcon className="badge" role="img" aria-label="Resto vérifié" />}</h2>
           {status && <span className={r.is_open ? 'reel__open' : 'reel__open is-closed'}>{status}</span>}
           <span>{[cuisineNames.slice(0, 2).join(', '), r.price_range, way ? distance(way.meters) : r.location.city].filter(Boolean).join(' · ')}</span>
-          <span>{[r.halal_certificate && 'Halal', r.vegan && 'Option végé', !r.verified && 'à confirmer'].filter(Boolean).join(', ')}</span>
+          <span>{dietText(r)}</span>
         </Link>
         <div className="reel__rail">
           <KeepButton resto={r} className="reel__act" />

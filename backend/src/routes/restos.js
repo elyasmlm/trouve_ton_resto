@@ -61,6 +61,7 @@ function applyBody(resto, body, isAdmin) {
     // une chaîne vide retire la valeur (vider le site web, le budget ou la description depuis « Modifier la fiche »)
     if (body[key] !== undefined) resto.set(key, body[key] === '' ? undefined : body[key]);
   }
+  if (body.vegan !== undefined) resto.set('vegan_likely', undefined); // quelqu'un a répondu : ce n'est plus une supposition
   if (body.location && typeof body.location === 'object') {
     for (const key of LOCATION_FIELDS) {
       if (body.location[key] !== undefined) resto.set(`location.${key}`, body.location[key]);

@@ -47,6 +47,7 @@ const restoSchema = new mongoose.Schema(
     open_hours: { type: mongoose.Schema.Types.ObjectId, ref: 'OpenHours' },
     halal_certificate: { type: Boolean, default: false },
     vegan: { type: Boolean, default: false },
+    vegan_likely: Boolean, // option végé déduite de la cuisine (pizzeria, indien...) : affichée « probable » tant que personne ne l'a confirmée
     added_by: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
     social_networks: { facebook: link, instagram: link, twitter: link, tiktok: link, youtube: link, google_maps: link, tripadvisor: link },
     phone_numbers: [{ type: String, trim: true, maxlength: 30 }],
@@ -70,7 +71,8 @@ restoSchema.index({ siret: 1 }, { unique: true, partialFilterExpression: { siret
 
 restoSchema.index({ search_words: 1 });
 restoSchema.index({ cuisines: 1 });
-restoSchema.index({ created_at: -1 });
+restoSchema.index({ created_at: -1, _id: 1 });
+restoSchema.index({ 'open_index.tz': 1 }); // « ouvert maintenant » ne lit que les fiches qui ont des horaires
 restoSchema.index({ 'source.id': 1 }, { unique: true, partialFilterExpression: { 'source.id': { $type: 'string' } } });
 
 // Texte utilisé par la recherche : « Café de l'Été, Paris 75001, terrasse » -> « cafe de l ete paris 75001 terrasse »

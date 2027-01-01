@@ -65,7 +65,7 @@ function Ideas({ groupId, when, exclude, onPick }) {
 function Choice({ choice, names, meId, canRemove, busy, onVote, onRemove, onPick }) {
   const { resto, votes, mine } = choice
   if (!resto) return null
-  const facts = [resto.cuisines.join(', '), resto.price_range, resto.halal ? 'Halal' : 'Option végé', resto.unsure && 'à confirmer'].filter(Boolean).join(' · ')
+  const facts = [resto.cuisines.join(', '), resto.price_range, resto.halal ? 'Halal' : resto.vegan_likely ? 'Option végé probable' : 'Option végé', resto.unsure && (resto.halal || !resto.vegan_likely) && 'à confirmer'].filter(Boolean).join(' · ')
   const who = VOTES.map(([key, label]) => votes[key].length > 0 && `${label} : ${votes[key].map((id) => (id === meId ? 'toi' : names.get(id) || 'ancien membre')).join(', ')}`).filter(Boolean)
   return (
     <li className="choice">
