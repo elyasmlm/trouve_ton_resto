@@ -133,6 +133,15 @@ const DISHES = {
   ),
 }
 
+/** Les mêmes dessins à réutiliser par leur nom (<use href="#dish-pizza">) : les repères de la carte sont du HTML, pas du React. */
+export function DishSymbols() {
+  return (
+    <svg width="0" height="0" style={{ position: 'absolute' }} aria-hidden="true">
+      {Object.entries(DISHES).map(([kind, art]) => <symbol key={kind} id={`dish-${kind}`} viewBox="0 0 200 200">{art}</symbol>)}
+    </svg>
+  )
+}
+
 export default function DishArt({ kind = 'plate', ...props }) {
   return (
     <svg viewBox="0 0 200 200" aria-hidden="true" {...props}>

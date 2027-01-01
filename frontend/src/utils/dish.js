@@ -1,4 +1,4 @@
-// Quel plat dessiner pour un resto sans photo : d'après ses cuisines, puis ses mots-clés
+// Quel plat dessiner pour un resto sans photo : d'après son nom s'il est clair, ses cuisines, puis ses mots-clés
 const KINDS = [
   ['pizza', /pizz/],
   ['burger', /burger|americain|fast.?food/],
@@ -14,10 +14,12 @@ const KINDS = [
 ]
 const plain = (s) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
 
-export function dishOf(names = [], tags = []) {
-  for (const words of [names, tags]) {
+const VAGUE = ['cake', 'salad', 'pasta', 'fish'] // « Café de la Gare » n'est pas forcément un salon de thé
+
+export function dishOf({ name = '', tags = [] }, cuisines = []) {
+  for (const words of [[name], cuisines, tags]) {
     for (const word of words) {
-      const kind = KINDS.find(([, re]) => re.test(plain(word)))
+      const kind = KINDS.find(([key, re]) => re.test(plain(word)) && !(words[0] === name && VAGUE.includes(key)))
       if (kind) return kind[0]
     }
   }

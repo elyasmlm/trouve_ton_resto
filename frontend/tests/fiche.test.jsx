@@ -29,8 +29,8 @@ it('pointe vers le resto et donne le temps de marche', () => {
   expect([walkText(wayTo(here, at(2.35, 48.87)).meters), walkText(9000), wayTo(null, at(2, 48))]).toEqual(['17 min à pied', null, null])
 })
 
-it('choisit le dessin d’après la cuisine, puis les mots-clés', () => {
-  expect([dishOf(['Française', 'Italienne'], ['pizza']), dishOf([], ['pizza']), dishOf(['Algérienne']), dishOf(['Française'])]).toEqual(['pasta', 'pizza', 'tajine', 'plate'])
+it('choisit le dessin d’après le nom, la cuisine, puis les mots-clés', () => {
+  expect([dishOf({ name: 'Pizza Momo' }, ['Italienne']), dishOf({ tags: ['pizza'] }, ['Française', 'Italienne']), dishOf({ name: 'X', tags: ['pizza'] }), dishOf({}, ['Algérienne']), dishOf({ name: 'Café de la Gare' }, ['Française'])]).toEqual(['pizza', 'pasta', 'pizza', 'tajine', 'plate'])
 })
 
 it('ouvre les avis dans la fiche, garde le resto en un toucher et montre l’avis d’un ami', async () => {
