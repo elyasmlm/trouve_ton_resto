@@ -18,7 +18,7 @@ const mongoose = require('mongoose');
 const Find = require('../src/models/Find');
 const Place = require('../src/models/Place');
 const Resto = require('../src/models/Resto');
-const { normalize } = require('../src/services/placeMapping');
+const { normalize, escapeRegex } = require('../src/services/placeMapping');
 const { metres } = require('../src/services/restoImport');
 const { readCaption, closeName } = require('../src/services/captions');
 const { locateAddress, knownAt, publishFind } = require('../src/services/finds');
@@ -111,17 +111,18 @@ async function main() {
       if (list && !allHalal) doubts.push('liste de plusieurs restos : halal à vérifier pour celui-ci');
       if (!about.halal && !allHalal) doubts.push('« halal » n’est pas écrit');
       // dans une liste, le prix et la cuisine ne sont pas ceux de chaque resto
-      rows.push({ ...r, halal_note: about.note, doubts, ...(!list && { price_range: about.price, cuisines: about.cuisines, tags: about.tags }), by: m[1], url: lien, on, key: `tiktok:${m[2]}${restos.length > 1 ? `:${restos.findIndex((o) => o.street === r.street && o.zip === r.zip) + 1}` : ''}` });
+      rows.push({ ...r, halal_note: about.note, doubts, ...(!list && { vegan: about.vegan, dry: about.dry, price_range: about.price, cuisines: about.cuisines, tags: about.tags }), by: m[1], url: lien, on, key: `tiktok:${m[2]}${restos.length > 1 ? `:${restos.findIndex((o) => o.street === r.street && o.zip === r.zip) + 1}` : ''}` });
     }
   }
   const ready = [];
   for (const r of (await inGroups(rows, 5, study)).map(rename)) {
     // la même adresse écrite autrement dans deux vidéos : la plus récente suffit
-    if (!r.at || !ready.some((o) => o.at && metres(o.at.coordinates, r.at.coordinates) < 60 && closeName(o.name, r.name))) ready.push(r);
+    if (!r.at || !ready.some((o) => o.at && metres(o.at.coordinates, r.at.coordinates) < 60 && closeName(o.name, r.name, r.at.city))) ready.push(r);
   }
 
   const counts = { add: 0, complete: 0, done: 0, see: 0 };
   const chosen = [];
+  const more = []; // fiches déjà publiées, à qui la vidéo apprend une option végé ou « sans alcool »
   const notes = []; // fiches déjà publiées « halal », qu'une autre vidéo nuance
   const unsure = [];
   const handled = new Set(await Find.distinct('key', { key: { $in: ready.map((r) => r.key) } }));
@@ -130,6 +131,7 @@ async function main() {
     const done = handled.has(r.key) || r.known?.spotted || r.known?.verified || r.known?.status === 'rejected';
     const sure = r.at && !done && !r.doubts.length;
     if (r.halal_note && r.known?.spotted && !r.known.halal_note && !r.known.verified) notes.push(r);
+    if (r.known?.spotted && !r.known.verified && ((r.vegan && (!r.known.vegan || r.known.vegan_likely)) || (r.dry && !r.known.tags?.includes('sans alcool')))) more.push(r);
     const state = done ? 'déjà traité' : !sure ? 'À VOIR' : r.known ? 'complète' : 'NOUVEAU';
     counts[done ? 'done' : !sure ? 'see' : r.known ? 'complete' : 'add'] += 1;
     if (sure && !skip.has(n)) chosen.push(r);
@@ -144,6 +146,7 @@ async function main() {
   for (const [why, link] of left) console.log(`écartée | ${why} | ${link}`);
   console.log(`\n${videos.length} vidéos : ${counts.add} nouveaux restos, ${counts.complete} à compléter, ${counts.see} à voir, ${counts.done} déjà traités, ${left.length} vidéos écartées.`);
   for (const r of notes) console.log(`à nuancer | ${r.known.name} | halal ${r.halal_note} | ${r.url}`);
+  if (more.length) console.log(`à enrichir (option végé, sans alcool) : ${more.length} fiches déjà publiées`);
   if (queue) {
     await Find.init();
     for (const { at, known, place, ...r } of unsure) await Find.updateOne({ key: r.key }, { $setOnInsert: { ...r, ...(at && { street: at.street, zip: at.zip, city: at.city }) } }, { upsert: true });
@@ -153,7 +156,19 @@ async function main() {
 
   for (const r of chosen) await publishFind(r);
   for (const r of notes) await Resto.updateOne({ _id: r.known._id }, { $set: { halal_note: r.halal_note, spotted: { by: r.by, url: r.url, on: r.on } } });
-  console.log(`Publiés : ${chosen.length}. Fiches nuancées : ${notes.length}.`);
+  for (const r of more) {
+    const resto = await Resto.findById(r.known._id); // enregistré en entier : les mots de la recherche suivent
+    if (r.vegan) resto.set({ vegan: true, vegan_likely: undefined });
+    if (r.dry && !resto.tags.includes('sans alcool')) resto.tags.push('sans alcool');
+    await resto.save();
+  }
+  // un resto publié n'a plus rien à faire dans la file, même repéré par un autre compte
+  let settled = 0;
+  for (const f of await Find.find({ status: 'pending' }).lean()) {
+    const twin = await Resto.findOne({ spotted: { $exists: true }, 'location.zip': f.zip, 'location.street': new RegExp(`^${escapeRegex(f.street || '-')}$`, 'i') }).select('name').lean();
+    if (twin && closeName(twin.name, f.name, f.city)) settled += (await Find.updateOne({ _id: f._id }, { $set: { status: 'added', resto: twin._id } })).modifiedCount;
+  }
+  console.log(`Publiés : ${chosen.length}. Fiches nuancées : ${notes.length}, enrichies : ${more.length}. Retirés de la file, déjà publiés : ${settled}.`);
 }
 
 main()

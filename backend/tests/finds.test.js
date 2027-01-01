@@ -9,7 +9,7 @@ const Find = require('../src/models/Find');
 const Place = require('../src/models/Place');
 const Resto = require('../src/models/Resto');
 const User = require('../src/models/User');
-const { publishFind } = require('../src/services/finds');
+const { publishFind, locateAddress, sameKind } = require('../src/services/finds');
 
 let mongod;
 const tokens = {};
@@ -86,6 +86,18 @@ describe('restos spotted in videos', () => {
     const resto = await publishFind({ key: 'tiktok:3', name: 'Chez Sam', at, by: 'bonnes.adresses', url });
     expect(resto).toMatchObject({ website: 'https://chezsam.fr/', halal_note: undefined });
     expect(resto.phone_numbers[0]).toBe('+33102030405');
+  });
+
+  it('never mistakes a boulevard for a street of the same name', async () => {
+    const asked = jest.spyOn(global, 'fetch').mockResolvedValue({ ok: true, json: async () => ({ features: [{ ...hit, properties: { ...hit.properties, name: '42 Rue des Batignolles' } }] }) });
+    expect(await locateAddress({ street: '42 Bd des Batignolles', zip: '75017' }, {})).toBeNull();
+    expect(decodeURIComponent(asked.mock.calls[0][0])).toContain('42+boulevard+des+Batignolles');
+    expect(sameKind('1 Av. Foch', '1 Avenue Foch')).toBe(true);
+  });
+
+  it('adds what the video says about vegetarian options and alcohol', async () => {
+    const resto = await publishFind({ key: 'tiktok:5', name: 'Chez Sam', at, vegan: true, dry: true, by: 'bonnes.adresses', url });
+    expect(resto).toMatchObject({ vegan: true, tags: ['sans alcool'] });
   });
 
   it('forgets who said halal once the resto is no longer halal', async () => {

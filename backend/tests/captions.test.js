@@ -55,6 +55,12 @@ describe('restos found in a video caption', () => {
     expect(said('poulet halal (tout est bien séparé en cuisine)').note).toBe('poulet seulement, cuisiné à part');
     expect(said('⚠️ attention, ce n’est pas halal')).toMatchObject({ restos: [], skip: 'la vidéo dit que ce n’est pas halal' });
     expect(said('⚠️Gyoza Poulet pas halal⚠️ 💰 6-36€ #restohalal').note).toBe('sauf gyoza poulet');
+    expect(said('💰 9-15€ 🍃 Option veggie 📄 Halal sans alcool 👫 Convivial')).toMatchObject({ halal: true, vegan: true, dry: true, price: '€' });
+    expect(said('🍃 Option veggie 📄 Halal').note).toBeUndefined();
+    expect(said('⚠️ Halal sauf bacon 🍃 Option Veggie 👫 Décontracté ————').note).toBe('sauf bacon');
+    expect(said('⚠️ Halal avec vente d’alcool')).toMatchObject({ halal: true, vegan: false, dry: false });
+    expect(said('⚠️ De nombreux plats sont Halal mais pas tous').note).toBe('tout ne l’est pas');
+    expect(read('UN KEBAB 🔥 ———————— Chez Lou 📍 35 Av. A, 95500 Le Thillay #halal')).toEqual(['Chez Lou | 35 Av. A | 95500']);
     expect(said('Halal et sans porc, 100% halal').note).toBeUndefined();
     expect(said('Y’a pas énormément de choses halal ici, mais lui si').restos).toHaveLength(1);
     expect(readCaption('Chez Sam •📍1 Rue A 69001 leurs pancakes bacon #halal').doubts).toHaveLength(1);
@@ -74,7 +80,10 @@ describe('restos found in a video caption', () => {
   });
 
   it('recognises the same name written another way, not two different restos', () => {
-    for (const [a, b] of [['C Roll sushi', "C'Roll Sushi"], ['Clint', 'Clint Batignolles'], ['BK Restaurant', 'Le Bk Restaurant'], ['Raffine', 'Raffiné']]) expect(closeName(a, b)).toBe(true);
+    for (const [a, b] of [['C Roll sushi', "C'Roll Sushi"], ['Clint', 'Clint Batignolles'], ['BK Restaurant', 'Le Bk Restaurant'], ['Raffine', 'Raffiné'], ['Hot Pot Lou', 'Lou Hotpot Paris'], ['CUT', 'Cut Street Food']]) expect(closeName(a, b)).toBe(true);
+    expect(closeName('BigBang Sèvres', 'Au buffet de Sèvres', 'Sèvres')).toBe(false);
+    expect(closeName('Boulangerie Lou Convention', 'Pizzeria Le Convention', 'Paris 2 Rue de la Convention')).toBe(false);
+    expect(closeName('Pacific Sèvres', 'Pacific', 'Sèvres')).toBe(true);
     for (const [a, b] of [['Sushi Mina', 'Sushi Kyo'], ['Le Grill', 'Grill House'], ['Chez Sam', 'Chez Léa'], ['', 'Chez Léa'], ['Tiger Opera', 'Burger Opera']]) expect(closeName(a, b)).toBe(false);
   });
 });
