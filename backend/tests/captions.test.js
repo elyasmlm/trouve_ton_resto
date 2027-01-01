@@ -35,6 +35,11 @@ describe('restos found in a video caption', () => {
     expect(read('UN BON PLAN 🔥 ☎️ 01 02 03 04 05 📍1 Rue A 75010')).toEqual([]); // un téléphone n'est pas un nom
     expect(readCaption('DES VIANDES 🥩 @Boucherie Sam 📍1 Rue A 75010').restos[0].odd).toBe(true);
     expect(read('LE SOIR @Chez Lou (sur réservation) 📍1 Rue A 75010')).toEqual(['Chez Lou | 1 Rue A | 75010']);
+    expect(read('À découvrir chez ANAR – 29 rue Taitbout, 75009 Paris Abonne-toi ! #halal')).toEqual(['ANAR | 29 rue Taitbout | 75009']);
+    expect(read('🥟 Un nouveau resto. 📍 Red Lou – 50 rue Dauphine, Paris 6e #halal')).toEqual(['Red Lou | 50 rue Dauphine | 75006']);
+    expect(read('NOUVEAU BRUNCH À DEUX PAS 📍30 rue A 75001 Paris')).toEqual([]);
+    expect(readCaption('UN RESTO 🔥 abonne-toi à @le.compte 📍8 Av. A, 94000 Créteil', 'le.compte').restos).toEqual([]);
+    expect(readCaption('J’ai testé @Chez Lou 🍜 L’adresse est à la fin de la vidéo ! #halal')).toMatchObject({ restos: [], maybe: 'Chez Lou' });
     expect(read('Une recette - 4 oeufs et 200 g de farine #recette')).toEqual([]);
   });
 
@@ -43,6 +48,7 @@ describe('restos found in a video caption', () => {
     expect(readCaption('Chez Sam •📍1 Rue A 69001 ⚠️Tout est halal sauf le Wagyu et le foie gras !⚠️ #sushi')).toMatchObject({ halal: true, note: 'sauf le wagyu et le foie gras' });
     expect(readCaption('Chez Sam •📍1 Rue A 69001 TOUT EST HALAL SAUF LE WAGYU & FOIE GRAS un lieu unique').note).toBe('sauf le wagyu et foie gras');
     expect(readCaption('Chez Sam •📍1 Rue A 69001 Bœuf & Poulet halal 😍')).toMatchObject({ halal: true, note: 'bœuf et poulet seulement' });
+    expect(readCaption('Chez Sam •📍1 Rue A 69001 avec des options sans gluten, vegan et halal !').note).toBe('en option, pas toute la carte');
     expect(readCaption('Chez Sam •📍1 Rue A 69001 leurs pancakes bacon #halal').doubts).toHaveLength(1);
   });
 

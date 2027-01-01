@@ -16,6 +16,8 @@ const fs = require('fs');
 const path = require('path');
 const mongoose = require('mongoose');
 const Find = require('../src/models/Find');
+const Place = require('../src/models/Place');
+const { normalize } = require('../src/services/placeMapping');
 const { metres } = require('../src/services/restoImport');
 const { readCaption, closeName } = require('../src/services/captions');
 const { locateAddress, knownAt, publishFind } = require('../src/services/finds');
@@ -59,6 +61,18 @@ async function study(row) {
   return { ...row, at, ...found, ...(old && { doubts: [`vidéo de ${row.on.getFullYear()} et aucun lieu connu à cette adresse : peut-être fermé`, ...row.doubts] }) };
 }
 
+// Une vidéo qui nomme un resto sans son adresse : on la propose s'il n'y en a qu'un de ce nom exact en Île-de-France. Toujours « à voir ».
+async function placesNamed(names) {
+  const wanted = [...new Set(names.map((n) => normalize(n || '')).filter((n) => n.length >= 4))];
+  const found = await Place.find({ name_norm: { $in: wanted }, country: 'FR', zip: /^(75|77|78|9[1-5])/, street: { $exists: true }, confidence: { $gte: 0.6 } }).select('name name_norm street zip geo').lean();
+  const out = new Map();
+  for (const name of wanted) {
+    const same = found.filter((p) => p.name_norm === name);
+    if (same.length && same.every((p) => metres(p.geo.coordinates, same[0].geo.coordinates) < 150)) out.set(name, same[0]);
+  }
+  return out;
+}
+
 async function main() {
   if (!file) throw new Error('Donne le fichier : npm run import:captions -- .cache/tiktok/compte.json');
   const videos = JSON.parse(fs.readFileSync(path.resolve(file), 'utf8'));
@@ -67,18 +81,22 @@ async function main() {
   const rows = [];
   const left = [];
   const seen = new Set();
-  const read = videos.map(({ lien, date, description }) => ({ lien, on: Number(date) ? new Date(date * 1000) : undefined, caption: readCaption(description) }));
+  const read = videos.map(({ lien, date, description }) => ({ lien, on: Number(date) ? new Date(date * 1000) : undefined, caption: readCaption(description, String(lien).match(/@([\w.]+)/)?.[1]) }));
   // les vidéos sur un seul resto d'abord : elles en disent plus que les listes
+  const named = await placesNamed(read.filter((v) => v.caption.skip && !/hors|événement/.test(v.caption.skip)).map((v) => v.caption.maybe));
   for (const { lien, on, caption } of [...read.filter((v) => !v.caption.list), ...read.filter((v) => v.caption.list)]) {
     const m = String(lien).match(/^https:\/\/www\.tiktok\.com\/@([\w.]+)\/video\/(\d+)$/);
     if (!m) { left.push(['lien illisible', lien]); continue; }
-    const { restos, skip: why, list, ...about } = caption;
-    if (why) left.push([why, lien]);
-    for (const { odd, ...r } of restos) {
+    const { skip: why, list, maybe, ...about } = caption;
+    const place = why && named.get(normalize(maybe || ''));
+    const restos = place ? [{ name: place.name, street: place.street, zip: place.zip, guessed: true }] : caption.restos;
+    if (why && !place) left.push([why, lien]);
+    for (const { odd, guessed, ...r } of restos) {
       const key = `${r.street} ${r.zip}`.toLowerCase();
       if (seen.has(key)) continue; // même adresse dans une autre vidéo
       seen.add(key);
       const doubts = about.doubts.filter((d) => !allHalal || !/^parle de porc|^parle d’alcool/.test(d));
+      if (guessed) doubts.push('adresse absente de la vidéo, trouvée par le nom');
       if (odd) doubts.push('pas un resto ?');
       // « Les 5 meilleures galettes de Paris » : un classement général, qui ne promet rien
       if (list && !about.halal && allHalal) doubts.push('classement de plusieurs lieux, sans le mot halal');
