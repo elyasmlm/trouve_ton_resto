@@ -27,7 +27,14 @@ describe('restos found in a video caption', () => {
     expect(read('2 BRUNCHS 💛 1. @Mama Lou💚 💰16• 22€ 📍2 Rue A, 75001 Paris 2. @Le Bol🧡 💰16 • 22€ 📍10 Av. B 75008')).toEqual(['Mama Lou | 2 Rue A | 75001', 'Le Bol | 10 Av. B | 75008']);
     expect(read('Un menu à 9.50€ @chezlea 9.50€ 📍6 Rue A 75010 #halal')).toEqual(['Chezlea | 6 Rue A | 75010']);
     expect(read('Chez Sam • 126 Rue A 75011 -20% #halal #alger')).toEqual(['Chez Sam | 126 Rue A | 75011']);
-    expect(read('Un poulet braisé 🍗 @Mama Lou @Tom 📍1 Rue A 75001 📍2 Rue B, 94200 Ivry-sur-Seine 📍3 Rue C, 92000 Nanterre #halal').map((r) => r.split(' | ')[0])).toEqual(['Tom', 'Tom', 'Tom']);
+    expect(read('Un poulet braisé 🍗 @Tom . Avec @Mama Lou 📍1 Rue A 75001 📍2 Rue B, 94200 Ivry-sur-Seine 📍3 Rue C, 92000 Nanterre #halal').map((r) => r.split(' | ')[0])).toEqual(['Tom', 'Tom', 'Tom']);
+    expect(read('DES BURGERS XL 🍔 @Chez Sam . Ici, tout est bon, merci @unecollab 📍1 Rue A, 93000 Bobigny')).toEqual(['Chez Sam | 1 Rue A | 93000']);
+    expect(read('UN JAPONAIS CACHÉ "Mamie Lou" 🇯🇵 . 🗓️ Tous les jours de 12h à 22h 📍4 rue B, 75003 Paris')).toEqual(['Mamie Lou | 4 rue B | 75003']);
+    expect(read('UN RESTO 🔥 @sam  Chez Sam, tout est bon 📍 Chez Sam — 98 quai C, 75019 Paris')).toEqual(['Chez Sam | 98 quai C | 75019']);
+    expect(read('LE TOP @Chez Léa 😍 ☎️ 01 02 03 04 05 📍17 rue D, Paris 11 📍8 rue E, Paris 5')).toEqual(['Chez Léa | 17 rue D | 75011', 'Chez Léa | 8 rue E | 75005']);
+    expect(read('UN BON PLAN 🔥 ☎️ 01 02 03 04 05 📍1 Rue A 75010')).toEqual([]); // un téléphone n'est pas un nom
+    expect(readCaption('DES VIANDES 🥩 @Boucherie Sam 📍1 Rue A 75010').restos[0].odd).toBe(true);
+    expect(read('LE SOIR @Chez Lou (sur réservation) 📍1 Rue A 75010')).toEqual(['Chez Lou | 1 Rue A | 75010']);
     expect(read('Une recette - 4 oeufs et 200 g de farine #recette')).toEqual([]);
   });
 
@@ -54,6 +61,6 @@ describe('restos found in a video caption', () => {
 
   it('recognises the same name written another way, not two different restos', () => {
     for (const [a, b] of [['C Roll sushi', "C'Roll Sushi"], ['Clint', 'Clint Batignolles'], ['BK Restaurant', 'Le Bk Restaurant'], ['Raffine', 'Raffiné']]) expect(closeName(a, b)).toBe(true);
-    for (const [a, b] of [['Sushi Mina', 'Sushi Kyo'], ['Le Grill', 'Grill House'], ['Chez Sam', 'Chez Léa'], ['', 'Chez Léa']]) expect(closeName(a, b)).toBe(false);
+    for (const [a, b] of [['Sushi Mina', 'Sushi Kyo'], ['Le Grill', 'Grill House'], ['Chez Sam', 'Chez Léa'], ['', 'Chez Léa'], ['Tiger Opera', 'Burger Opera']]) expect(closeName(a, b)).toBe(false);
   });
 });

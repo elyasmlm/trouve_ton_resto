@@ -12,19 +12,33 @@ const fromHandle = (name) => (/^[\w.]+$/.test(name) && /[_.]|^[a-z\d]+$/.test(na
   ? squash(name.replace(/[_.]+/g, ' ').replace(/\b(officiel|official|restaurant|resto|paris|france)\b/gi, ' ')).replace(/(^| )\p{Ll}/gu, (c) => c.toUpperCase()) || name
   : name);
 
+const TIMES = /^(tous les|toute la|ouvert|du (?:lun|mar|mer|jeu|ven|sam|dim)|lun|mar(?:di|\b)|mer(?:credi|\b)|jeu(?:di|\b)|ven(?:dredi|\b)|sam(?:edi|\b)|dim|\d ?j|tu |ajoute)|\d ?h(?:\d\d)?\b/iu;
+// Là où la phrase reprend après un nom : « @Chez Sam Découvrez… », « @Chez Sam . Ici… »
+const GOES_ON = /\s+[.—–]|\.\s|\s(?:est|te|vous|nous|propose|jusqu|un|une|pour|avec|on|ici|ce|ces|il|ils|elle|leur|tu|tout|toute|sur|dans|si|quand|où|après|déjà|découvrez|débarque|une?)(?![\p{L}'’])|\s[cj]['’]|\sÀ\s|\s\d+(?:[.,€%]|\s\p{Ll})|\s[\p{Lu}][\p{Ll}]+\s(?:est|te|propose)\s/iu;
+
+const AREA = /^(ch[âa]telet|op[ée]ra|bastille|r[ée]publique|montmartre|paris(?: \d+)?)$/iu;
+
 const cleanName = (raw) => {
-  const name = fromHandle(bare(raw).replace(/^@\s*/, ''));
-  if (/^\(|[€%@]|\b(halal|offerte?s?|menus?)\b/iu.test(name)) return null; // une promesse, pas un nom
+  const name = bare(fromHandle(bare(raw).replace(/^@\s*/, '')).replace(/(?<=\S)\s*[(（].*$/u, '').replace(/\s+-\s+Paris$|\s\d{5}$/iu, ''));
+  if (AREA.test(name)) return null; // un quartier
+  if (/^\(|[€%@]|\b(halal|offerte?s?|menus?|meilleure?s?|moins chère?s?)\b/iu.test(name)) return null; // une promesse, pas un nom
+  if ((name.match(/\p{L}/gu) || []).length < 2 || TIMES.test(name)) return null; // un téléphone, un trait, des horaires
   return name.length >= 2 && name.length <= 45 && name.split(' ').length <= 7 ? name : null;
 };
 
 /** « 📍12 Rue A 75011 Paris Goûte ça » -> { street: '12 Rue A', zip: '75011' } */
 function readAddress(text) {
   const m = squash(text.split('#')[0]).match(/^(.{3,140}?)[\s,]*\b(\d{5})\b/);
-  return m ? { street: m[1].replace(/[\s,•]+$/, ''), zip: m[2] } : null;
+  // « 17 rue Sedaine, Paris 11 »
+  const paris = !m && squash(text.split('#')[0]).match(/^(\d[^📍]{3,80}?)[\s,]*\bParis\s+(\d{1,2})(?:er|e|ème)?\b/iu);
+  if (paris && Number(paris[2]) >= 1 && Number(paris[2]) <= 20) return { street: paris[1].replace(/[\s,•]+$/, ''), zip: `750${paris[2].padStart(2, '0')}` };
+  if (!m) return null;
+  // « 📍 Chez Sam — 98 quai de la Loire, 75019 » : le nom est avec l'adresse
+  const named = m[1].match(/^(\D{2,45}?)\s+[—–-]\s+(\d.*)$/u);
+  return { street: (named ? named[2] : m[1]).replace(/[\s,•]+$/, ''), zip: m[2], ...(named && { name: named[1] }) };
 }
 
-const mentions = (text) => [...text.matchAll(/@\s*([^@📍💰\n]+)/gu)].map((m) => m[1].split(PICTO)[0].split(/ (?:est|te|vous|nous|propose|jusqu|c['’]est|un|une|pour|avec)\b| \d+[.,€%]/u)[0]).filter((s) => s.trim());
+const mentions = (text) => [...text.matchAll(/@\s*([^@📍💰\n\u2003]+)/gu)].map((m) => m[1].split(PICTO)[0].split(GOES_ON)[0]).filter((s) => s.trim());
 
 // Ce que la description dit du halal. Un mot-clé « #restohalal » suffit, mais les exceptions comptent autant.
 function readHalal(text) {
@@ -65,7 +79,8 @@ function readKind(text) {
 
 const ABROAD = /#(alger|algiers|hydra|dubai|dubaï|istanbul|marrakech|casablanca|tunis|london|londres)\b|\bEl Biar\b/iu;
 const EVENT = /\b(festival|fest|salon de|march[ée] de no[ëe]l)\b/iu;
-const DOUBTS = [[/\b(porc|bacon|jambon|lardons?)\b/iu, 'parle de porc ou de bacon'], [/\b(vins?|cocktails? alcoolisés?|bières?|champagne)\b/iu, 'parle d’alcool'], [/\b(pop-?up|éphémère)\b/iu, 'lieu sans doute temporaire'], [/^[^•📍]*(path[ée]|ugc|cin[ée]ma)/iu, 'un cinéma, pas un resto ?'], [/^[^•📍]*(boucherie|épicerie|association|\bspa\b|\bkart)/iu, 'pas un resto ?']];
+const NOT_RESTO = /path[ée]\b|pathe|\bugc\b|cin[ée]ma|boucher|[ée]picerie|association|\bspa\b|kart|mosqu|librairie|secours|destock|tapis|agency|agence|salon(?! de th)|vuitton|\bdior\b|march[ée]\b|colis|deco\b|online|muslim/iu;
+const DOUBTS = [[/\b(porc|bacon|jambon|lardons?)\b/iu, 'parle de porc ou de bacon'], [/\b(vins?|cocktails? alcoolisés?|bières?|champagne)\b/iu, 'parle d’alcool'], [/\b(pop-?up|éphémère)\b/iu, 'lieu sans doute temporaire'], [/escape ?game|laser ?game|bowling/iu, 'pas un resto ?']];
 
 // « Chez Sam - 12 Rue des Lilas 75011 » : même présentation, sans l'épingle
 const pinned = (text) => text.replace(/^([^📍#•]{2,45}?)\s*[-–•]\s*(?:📍\s*)?(?=\d[^#📍]{3,90}?\b\d{5}\b)/u, '$1 • 📍');
@@ -75,7 +90,8 @@ const pinned = (text) => text.replace(/^([^📍#•]{2,45}?)\s*[-–•]\s*(?:�
  * `list` : plusieurs restos différents dans la même vidéo, le mot-clé halal ne dit rien de chacun.
  */
 function readCaption(caption) {
-  const text = pinned(squash(caption).replace(/(\p{L})(\d{5})\b/gu, '$1 $2'));
+  // deux espaces ou un retour à la ligne séparent des phrases : on garde cette limite (espace large) pour savoir où finit un nom
+  const text = pinned(String(caption || '').trim().replace(/\s{2,}|\n/g, '\u2003').replace(/ +/g, ' ').replace(/(\p{L})(\d{5})\b/gu, '$1 $2'));
   const about = { ...readHalal(text), price: readPrice(text), ...readKind(text), doubts: DOUBTS.filter(([re]) => re.test(text)).map(([, why]) => why), list: false };
   const none = (skip) => ({ ...about, restos: [], skip });
   if (ABROAD.test(text) && !/\b(?!16)\d{5}\b/.test(text)) return none('hors des pays du site');
@@ -88,6 +104,12 @@ function readCaption(caption) {
 
   const key = ({ street, zip }) => `${normalize(street)} ${zip}`;
   const titled = /^\s*@?[^@📍💰€#•]*•/u.test(intro) || (/^\s*@/.test(intro) && found.length === 1) ? cleanName(intro.split('•')[0]) : null;
+  const quoted = cleanName(intro.match(/["«“]\s?([^"»”]{2,40}?)\s?["»”]/u)?.[1] || '');
+  // plusieurs adresses à la suite, sans nom entre elles : c'est une seule enseigne, la première citée
+  const oneBrand = !parts.slice(0, -1).some((p) => mentions(p).length || /Ⓜ/u.test(p));
+  const first = cleanName(mentions(intro)[0] || '');
+  // noms tirés d'un simple identifiant : « @chez_sam75 »
+  const handles = new Set(mentions(text).map((m) => m.trim()).filter((m) => /^[\w.]+$/.test(m) && (m === m.toLowerCase() || /[_\d]/.test(m))).map(cleanName).filter(Boolean));
   const names = [...new Set(mentions(text).map((m) => cleanName(m)).filter(Boolean))];
   const restos = new Map();
   for (const { address, before } of found) {
@@ -97,8 +119,11 @@ function readCaption(caption) {
     const last = rest.match(PICTO) || before === intro ? rest.split(PICTO).filter((s) => bare(s)).pop() || '' : '';
     const near = cleanName(mentions(rest).pop() || '') || (/\d ?€/.test(last) ? null : cleanName(last));
     const only = names.length === 1 ? names[0] : null;
-    const name = titled || (found.length === 1 ? only || near : near || only || [...restos.values()].pop()?.name);
-    if (name && !restos.has(key(address))) restos.set(key(address), { name, ...address });
+    const { name: written, ...place } = address;
+    const name = cleanName(written || '') || titled || (oneBrand ? first || quoted || only || near : near || only) || [...restos.values()].pop()?.name;
+    // « @chezsam.paris » : lisible, mais ce n'est pas l'enseigne telle qu'elle s'écrit
+    const handle = !titled && handles.has(name);
+    if (name && !restos.has(key(place))) restos.set(key(place), { name, ...place, ...(handle && { handle }), ...(NOT_RESTO.test(name) && { odd: true }) });
   }
   if (!restos.size) return none('nom introuvable');
   const list = [...restos.values()];
@@ -106,7 +131,7 @@ function readCaption(caption) {
 }
 
 // « C Roll sushi » et « C'Roll », « Brunch Clint Paris » et « Clint » : le même nom, sans les mots que tout le monde emploie
-const COMMON = new Set('le la les l de du des d et a au aux chez the restaurant resto brunch sushi ramen burger grill steakhouse coffee cafe shop wok buffet food house paris korean coreen barbecue bbq pizza pizzeria kebab snack officiel france'.split(' '));
+const COMMON = new Set('le la les l de du des d et a au aux chez the restaurant resto brunch sushi ramen burger grill steakhouse coffee cafe shop wok buffet food house paris korean coreen barbecue bbq pizza pizzeria kebab snack officiel france opera chatelet bastille republique montmartre'.split(' '));
 function closeName(a, b) {
   const [x, y] = [a, b].map((s) => normalize(s).replace(/ /g, ''));
   if (!x || !y) return false;
