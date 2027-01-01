@@ -47,7 +47,7 @@ async function knownAt(name, coordinates) {
 }
 
 /** Ajoute le resto, ou complète la fiche qui existe déjà. Le compte qui l'a fait connaître est toujours cité. */
-async function publishFind({ key, name, at, halal_note, price_range, cuisines = [], tags = [], by, url }) {
+async function publishFind({ key, name, at, halal_note, price_range, cuisines = [], tags = [], by, url, on }) {
   const { known, place } = await knownAt(name, at.coordinates);
   const resto = known && known.status !== 'rejected' ? await Resto.findById(known._id) : new Resto({
     name, geo: { type: 'Point', coordinates: at.coordinates },
@@ -56,7 +56,7 @@ async function publishFind({ key, name, at, halal_note, price_range, cuisines = 
     phone_numbers: (place?.phones || []).slice(0, 2), website: place?.websites?.[0], social_networks: place?.socials || {},
     source: { name: 'tiktok', id: key, imported_at: new Date() },
   });
-  resto.set({ halal_certificate: true, halal_note, spotted: { by, url } });
+  resto.set({ halal_certificate: true, halal_note, spotted: { by, url, on } });
   if (!resto.price_range && price_range) resto.price_range = price_range;
   if (!resto.cuisines.length) resto.cuisines = await Cuisine.find({ cuisine_name: { $in: place?.cuisines?.length ? place.cuisines : cuisines } }).distinct('_id');
   return resto.save();

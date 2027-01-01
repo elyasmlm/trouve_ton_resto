@@ -1,6 +1,6 @@
 /*
  * Ajoute des restos à partir des descriptions de vidéos d'un compte qui fait connaître des adresses halal, avec son accord.
- * Le fichier : une liste JSON [{ "lien": "https://www.tiktok.com/@compte/video/123", "description": "…" }].
+ * Le fichier : une liste JSON [{ "lien": "https://www.tiktok.com/@compte/video/123", "date": 1700000000, "description": "…" }].
  *
  *   npm run import:captions -- .cache/tiktok/compte.json                 # montre la liste, n'enregistre rien
  *   npm run import:captions -- .cache/tiktok/compte.json --queue         # envoie les lignes « à voir » dans la vérification de l'équipe
@@ -15,13 +15,16 @@ const fs = require('fs');
 const path = require('path');
 const mongoose = require('mongoose');
 const Find = require('../src/models/Find');
-const { readCaption } = require('../src/services/captions');
+const { metres } = require('../src/services/restoImport');
+const { readCaption, closeName } = require('../src/services/captions');
 const { locateAddress, knownAt, publishFind } = require('../src/services/finds');
 
 const args = process.argv.slice(2);
 const after = (flag) => (args.includes(flag) ? String(args[args.indexOf(flag) + 1] || '').split(',').map(Number).filter(Boolean) : []);
 const file = args.find((a) => a.endsWith('.json'));
 const [save, queue, allHalal, skip] = [args.includes('--save'), args.includes('--queue'), args.includes('--all-halal'), new Set(after('--skip'))];
+
+const OLD = 365 * 86_400_000;
 
 // Par petits paquets, pour ne pas surcharger le service d'adresses
 async function inGroups(items, size, work) {
@@ -39,7 +42,9 @@ async function study(row) {
     found = at && (await knownAt(row.name, at.coordinates));
     if (!found?.known && !found?.place) return { ...row, doubts: ['adresse introuvable ou sans numéro', ...row.doubts] };
   }
-  return { ...row, at, ...found };
+  // le lieu n'est dans aucune base d'aujourd'hui et la vidéo date : il a peut-être fermé
+  const old = row.on && Date.now() - row.on > OLD && !found.known && !found.place;
+  return { ...row, at, ...found, ...(old && { doubts: [`vidéo de ${row.on.getFullYear()} et aucun lieu connu à cette adresse : peut-être fermé`, ...row.doubts] }) };
 }
 
 async function main() {
@@ -50,9 +55,9 @@ async function main() {
   const rows = [];
   const left = [];
   const seen = new Set();
-  const read = videos.map(({ lien, description }) => ({ lien, caption: readCaption(description) }));
+  const read = videos.map(({ lien, date, description }) => ({ lien, on: Number(date) ? new Date(date * 1000) : undefined, caption: readCaption(description) }));
   // les vidéos sur un seul resto d'abord : elles en disent plus que les listes
-  for (const { lien, caption } of [...read.filter((v) => !v.caption.list), ...read.filter((v) => v.caption.list)]) {
+  for (const { lien, on, caption } of [...read.filter((v) => !v.caption.list), ...read.filter((v) => v.caption.list)]) {
     const m = String(lien).match(/^https:\/\/www\.tiktok\.com\/@([\w.]+)\/video\/(\d+)$/);
     if (!m) { left.push(['lien illisible', lien]); continue; }
     const { restos, skip: why, list, ...about } = caption;
@@ -65,10 +70,14 @@ async function main() {
       if (list && !allHalal) doubts.push('liste de plusieurs restos : halal à vérifier pour celui-ci');
       if (!about.halal && !allHalal) doubts.push('« halal » n’est pas écrit');
       // dans une liste, le prix et la cuisine ne sont pas ceux de chaque resto
-      rows.push({ ...r, halal_note: about.note, doubts, ...(!list && { price_range: about.price, cuisines: about.cuisines, tags: about.tags }), by: m[1], url: lien, key: `tiktok:${m[2]}${restos.length > 1 ? `:${restos.indexOf(r) + 1}` : ''}` });
+      rows.push({ ...r, halal_note: about.note, doubts, ...(!list && { price_range: about.price, cuisines: about.cuisines, tags: about.tags }), by: m[1], url: lien, on, key: `tiktok:${m[2]}${restos.length > 1 ? `:${restos.indexOf(r) + 1}` : ''}` });
     }
   }
-  const ready = await inGroups(rows, 5, study);
+  const ready = [];
+  for (const r of await inGroups(rows, 5, study)) {
+    // la même adresse écrite autrement dans deux vidéos : la plus récente suffit
+    if (!r.at || !ready.some((o) => o.at && metres(o.at.coordinates, r.at.coordinates) < 60 && closeName(o.name, r.name))) ready.push(r);
+  }
 
   const counts = { add: 0, complete: 0, done: 0, see: 0 };
   const chosen = [];
@@ -84,6 +93,11 @@ async function main() {
     if (!sure && !done) unsure.push(r);
     console.log([n, state, r.name, r.at ? `${r.at.street}, ${r.at.zip} ${r.at.city}${r.at.zip === r.zip ? '' : ' (code postal corrigé)'}` : `${r.street} ${r.zip}`, r.halal_note && `halal ${r.halal_note}`, r.price_range, r.cuisines?.join(' + '), r.known && `sur le site : ${r.known.name}${r.known.halal_certificate ? ' (déjà halal)' : ''}`, !r.known && r.place && `connu : ${r.place.name}`, r.doubts.length && `[${r.doubts.join(' ; ')}]`].filter(Boolean).join(' | '));
   });
+  // la même liste, à relire tranquillement à côté du fichier
+  const line = (r) => `| ${[r.name, `${r.at.street}, ${r.at.zip} ${r.at.city}`, r.halal_note || 'oui', r.price_range || '', r.on ? `${r.on.getMonth() + 1}/${r.on.getFullYear()}` : '', `[vidéo](${r.url})`].map((v) => String(v).replace(/\|/g, '/')).join(' | ')} |`;
+  const table = (list) => ['| Resto | Adresse | Halal | Budget | Vidéo de | |', '| --- | --- | --- | --- | --- | --- |', ...list.map(line)].join('\n');
+  const [fresh, known] = [chosen.filter((r) => !r.known), chosen.filter((r) => r.known)];
+  fs.writeFileSync(path.resolve(file).replace(/\.json$/, '-prets.md'), `# Restos prêts à publier\n\n## Nouveaux (${fresh.length})\n\n${table(fresh)}\n\n## Déjà sur le site, à compléter (${known.length})\n\n${table(known)}\n`);
   for (const [why, link] of left) console.log(`écartée | ${why} | ${link}`);
   console.log(`\n${videos.length} vidéos : ${counts.add} nouveaux restos, ${counts.complete} à compléter, ${counts.see} à voir, ${counts.done} déjà traités, ${left.length} vidéos écartées.`);
   if (queue) {

@@ -32,6 +32,7 @@ function Item({ find, onDone }) {
       <p className="mod__line mod__meta">
         {[...(find.cuisines || []), find.price_range].filter(Boolean).map((t) => `${t} · `)}
         <a href={find.url} target="_blank" rel="noopener noreferrer">Voir la vidéo de @{find.by}</a>
+        {find.on && ` (${new Date(find.on).toLocaleDateString('fr', { month: 'long', year: 'numeric' })})`}
       </p>
       <form className="form" onSubmit={(e) => { e.preventDefault(); decide('add', form) }}>
         <Field label="Nom">{(id) => <input id={id} value={form.name} onChange={set('name')} required minLength={2} maxLength={120} />}</Field>

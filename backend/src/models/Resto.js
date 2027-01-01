@@ -64,7 +64,7 @@ const restoSchema = new mongoose.Schema(
     // Fiche venue de données ouvertes (scripts/import-restos.js) : ses infos restent « à confirmer » tant qu'elle n'est pas vérifiée
     source: { _id: false, name: { type: String, enum: ['osm', 'overture', 'tiktok'] }, id: String, imported_at: Date },
     // Compte qui a fait connaître ce resto et dit qu'il est halal (scripts/import-captions.js) : toujours cité, avec un lien vers sa vidéo
-    spotted: { _id: false, by: { ...str, maxlength: 60 }, url: { ...str, maxlength: 300, match: /^https:\/\/www\.tiktok\.com\// } },
+    spotted: { _id: false, on: Date, by: { ...str, maxlength: 60 }, url: { ...str, maxlength: 300, match: /^https:\/\/www\.tiktok\.com\// } },
   },
   {
     collection: 'restos',

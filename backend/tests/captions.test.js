@@ -21,9 +21,20 @@ describe('restos found in a video caption', () => {
     expect(read('🍣 TON JAP À VOLONTÉ 🍣 @sushi_lou_restaurant est un buffet 📍27 Quai A 75015 #halal')).toEqual(['Sushi Lou | 27 Quai A | 75015']);
   });
 
+  it('reads an address without a pin, and a list with prices', () => {
+    expect(read('Chez Sam - 17 Rue Jean Jaurès, 94500 Champigny-sur-Marne #restohalal')).toEqual(['Chez Sam | 17 Rue Jean Jaurès | 94500']);
+    expect(read('Chez Sam - 📍 6 Av. Bosquet 75007 Un salon de thé 📍6 Av. Bosquet, 75007 Paris #halal')).toEqual(['Chez Sam | 6 Av. Bosquet | 75007']);
+    expect(read('2 BRUNCHS 💛 1. @Mama Lou💚 💰16• 22€ 📍2 Rue A, 75001 Paris 2. @Le Bol🧡 💰16 • 22€ 📍10 Av. B 75008')).toEqual(['Mama Lou | 2 Rue A | 75001', 'Le Bol | 10 Av. B | 75008']);
+    expect(read('Un menu à 9.50€ @chezlea 9.50€ 📍6 Rue A 75010 #halal')).toEqual(['Chezlea | 6 Rue A | 75010']);
+    expect(read('Chez Sam • 126 Rue A 75011 -20% #halal #alger')).toEqual(['Chez Sam | 126 Rue A | 75011']);
+    expect(read('Un poulet braisé 🍗 @Mama Lou @Tom 📍1 Rue A 75001 📍2 Rue B, 94200 Ivry-sur-Seine 📍3 Rue C, 92000 Nanterre #halal').map((r) => r.split(' | ')[0])).toEqual(['Tom', 'Tom', 'Tom']);
+    expect(read('Une recette - 4 oeufs et 200 g de farine #recette')).toEqual([]);
+  });
+
   it('never supposes halal, and keeps what is not', () => {
     expect(readCaption('Chez Sam •📍1 Rue A 69001 #sushi').halal).toBe(false);
     expect(readCaption('Chez Sam •📍1 Rue A 69001 ⚠️Tout est halal sauf le Wagyu et le foie gras !⚠️ #sushi')).toMatchObject({ halal: true, note: 'sauf le wagyu et le foie gras' });
+    expect(readCaption('Chez Sam •📍1 Rue A 69001 TOUT EST HALAL SAUF LE WAGYU & FOIE GRAS un lieu unique').note).toBe('sauf le wagyu et foie gras');
     expect(readCaption('Chez Sam •📍1 Rue A 69001 Bœuf & Poulet halal 😍')).toMatchObject({ halal: true, note: 'bœuf et poulet seulement' });
     expect(readCaption('Chez Sam •📍1 Rue A 69001 leurs pancakes bacon #halal').doubts).toHaveLength(1);
   });

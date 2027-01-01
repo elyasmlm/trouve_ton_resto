@@ -18,6 +18,7 @@ const findSchema = new mongoose.Schema(
     doubts: [String],
     by: { ...str, maxlength: 60 },
     url: { ...str, maxlength: 300 },
+    on: Date, // jour de la vidéo
     status: { type: String, enum: ['pending', 'added', 'dismissed'], default: 'pending' },
     resto: { type: mongoose.Schema.Types.ObjectId, ref: 'Resto' },
   },

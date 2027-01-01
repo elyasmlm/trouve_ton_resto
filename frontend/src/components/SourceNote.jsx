@@ -1,6 +1,8 @@
 import { Link } from 'react-router-dom'
 import { onlyGuessed } from '../utils/resto.js'
 
+const month = new Intl.DateTimeFormat('fr', { month: 'long', year: 'numeric' })
+
 // Fiche issue de données ouvertes, pas encore vérifiée : on le dit clairement, surtout pour le régime
 export default function SourceNote({ resto }) {
   if ((!resto.source?.name && !resto.spotted) || resto.verified) return null
@@ -9,7 +11,7 @@ export default function SourceNote({ resto }) {
     return (
       <p className="notice source-note">
         {resto.halal_note ? <>Halal <b>en partie</b> : {resto.halal_note}.</> : <>Halal <b>à confirmer</b>.</>} Repéré par{' '}
-        <a href={resto.spotted.url} target="_blank" rel="noopener noreferrer">@{resto.spotted.by} sur TikTok</a>, l’info ne vient pas du resto. Demande sur place, et {fix} si besoin.
+        <a href={resto.spotted.url} target="_blank" rel="noopener noreferrer">@{resto.spotted.by} sur TikTok</a>{resto.spotted.on && ` en ${month.format(new Date(resto.spotted.on))}`}, l’info ne vient pas du resto. Demande sur place, et {fix} si besoin.
       </p>
     )
   }
