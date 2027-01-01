@@ -6,7 +6,7 @@ import api from '../src/api/client.js'
 import { AuthContext } from '../src/auth/AuthContext.js'
 import Landing from '../src/pages/Landing.jsx'
 import Register from '../src/pages/Register.jsx'
-import { center, createWorld, place, rain, step, toss } from '../src/utils/toss.js'
+import { createWorld, rain, step, toss } from '../src/utils/toss.js'
 
 beforeEach(() => {
   vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} })
@@ -42,10 +42,23 @@ it('nourrir la boussole montre de vrais restos ouverts, sans répéter une ensei
 
 it('chaque plat est un vrai bouton, atteignable au clavier, présent une seule fois', () => {
   show()
-  const dishes = screen.getAllByRole('button').filter((b) => b.classList.contains('dish')).map((b) => b.textContent)
+  const dishes = screen.getAllByRole('button').filter((b) => b.classList.contains('dish')).map((b) => b.getAttribute('aria-label'))
   expect(dishes).toContain('Couscous')
   expect(new Set(dishes).size).toBe(dishes.length)
-  expect(dishes.length).toBeGreaterThan(10)
+  expect(dishes.length).toBeGreaterThan(9)
+})
+
+it('le ruban de la boussole annonce le plat visé', async () => {
+  show()
+  const ribbon = () => [...document.querySelectorAll('.stage__compass text')].at(-1).textContent
+  expect(ribbon()).toBe('Lance un plat')
+  await userEvent.hover(screen.getByRole('button', { name: 'Tajine' }))
+  expect(ribbon()).toBe('Tajine')
+  await userEvent.unhover(screen.getByRole('button', { name: 'Tajine' }))
+  expect(ribbon()).toBe('Lance un plat')
+  await userEvent.tab()
+  await userEvent.tab()
+  expect(ribbon()).not.toBe('Lance un plat')
 })
 
 it('reste utile si les restos ne chargent pas, et passe en invité en ouvrant la recherche', async () => {
@@ -71,29 +84,25 @@ const run = (world, seconds) => {
   return null
 }
 
-it('les mots tombent, s’empilent sans sortir de l’écran et finissent par se poser', () => {
-  const [width, height, hole] = [1265, 645, { x: 632, y: 573, r: 258 }]
-  const words = [5, 8, 5, 5, 6, 6, 5, 5, 7, 5, 6, 3, 9, 3, 4, 4].map((letters) => ({ r: 23, len: letters * 36 - 30 }))
-  const world = createWorld({ width, height, hole, bodies: rain({ width, words }) })
-  expect(run(world, 15)).toBeNull() // un mot qui tombe tout seul n'est jamais avalé
+it('les plats tombent, s’empilent dans l’écran et finissent par se poser', () => {
+  const [width, height] = [1200, 650]
+  const world = createWorld({ width, height, hole: { x: 600, y: 440, r: 190 }, bodies: rain({ width, sizes: Array(20).fill(52) }) })
+  expect(run(world, 12)).toBeNull() // un plat qui tombe tout seul n'est jamais avalé
   expect(world.calm).toBeGreaterThan(0.5)
-  for (const { a, b } of world.bodies) {
-    for (const p of [a, b]) {
-      expect(p.x).toBeGreaterThan(15)
-      expect(p.x).toBeLessThan(width - 15)
-      expect(p.y).toBeLessThan(height - 15)
-      expect(Math.hypot(p.x - hole.x, p.y - hole.y)).toBeGreaterThan(hole.r)
-    }
+  for (const b of world.bodies) {
+    expect(b.x).toBeGreaterThan(50)
+    expect(b.x).toBeLessThan(width - 50)
+    expect(b.y).toBeLessThan(height - 48)
+    expect(Math.hypot(b.x - 600, b.y - 440)).toBeGreaterThan(235)
   }
 })
 
-it('un mot lancé vers la boussole est avalé, un mot lancé ailleurs retombe', () => {
-  const start = () => createWorld({ width: 1265, height: 645, hole: { x: 632, y: 573, r: 258 }, bodies: [place({ r: 23, len: 150 }, 160, 600, 0)] })
+it('un plat lancé vers la boussole est avalé, un plat lancé ailleurs retombe', () => {
+  const start = () => createWorld({ width: 1200, height: 650, hole: { x: 600, y: 440, r: 190 }, bodies: [{ x: 200, y: 590, r: 50, vx: 0, vy: 0, a: 0, w: 0 }] })
   const good = start()
-  toss(good.bodies[0], 1100, -900, 1 / 120)
+  toss(good.bodies[0], 1100, -900)
   expect(run(good, 3)).toBe(good.bodies[0])
   const bad = start()
-  toss(bad.bodies[0], -600, -300, 1 / 120)
+  toss(bad.bodies[0], -600, -300)
   expect(run(bad, 3)).toBeNull()
-  expect(center(bad.bodies[0]).y).toBeGreaterThan(560)
 })

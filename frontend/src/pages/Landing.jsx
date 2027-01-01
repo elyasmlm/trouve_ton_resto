@@ -1,9 +1,10 @@
-import { startTransition, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { startTransition, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import api from '../api/client.js'
 import { useAuth } from '../auth/useAuth.js'
+import { Trophy } from '../components/Emblem.jsx'
 import FeedCompass from '../components/FeedCompass.jsx'
-import { MapPinIcon } from '../components/Icons.jsx'
+import { BellIcon, ClockIcon, FeedIcon, FriendsIcon, MapIcon, MapPinIcon, SaveIcon } from '../components/Icons.jsx'
 import { useGeolocation } from '../hooks/useGeolocation.js'
 import { useMediaQuery } from '../hooks/useMediaQuery.js'
 import { openText } from '../utils/hours.js'
@@ -21,20 +22,26 @@ const DISHES = [
   ['tajine', 'Tajine', 'de tajines'],
   ['sushi', 'Sushi', 'de sushis'],
   ['tacos', 'Tacos', 'de tacos'],
-  ['falafel', 'Falafel', 'de falafels'],
   ['curry', 'Curry', 'de curry'],
+  ['falafel', 'Falafel', 'de falafels'],
   ['brunch', 'Brunch', 'pour bruncher'],
-  ['wok', 'Wok', 'de wok'],
   ['grillades', 'Grillades', 'de grillades'],
-  ['pho', 'Pho', 'de pho'],
-  ['naan', 'Naan', 'de naans'],
-  ['poke', 'Poke', 'de poke'],
 ]
-const ON_PHONE = 11
+const ON_PHONE = 10
 const SHOWN = 3
 
-const FREE = ['Ce qui est ouvert autour de toi', 'Les horaires, les photos, les avis', 'Le chemin jusqu’à la porte']
-const MEMBER = ['Un fil qui apprend tes goûts', 'Un vote pour décider à plusieurs', 'Tes envies et tes repas, gardés', 'Les nouvelles de tes restos préférés']
+const FREE = [
+  [MapIcon, 'Ce qui est ouvert autour de toi'],
+  [ClockIcon, 'Les horaires, les photos, les avis'],
+  [MapPinIcon, 'Le chemin jusqu’à la porte'],
+]
+const MEMBER = [
+  [FeedIcon, 'Un fil qui apprend tes goûts'],
+  [FriendsIcon, 'Un vote pour décider à plusieurs'],
+  [SaveIcon, 'Tes envies et tes repas, gardés'],
+  [BellIcon, 'Les nouvelles de tes restos préférés'],
+]
+const BADGES = ['review_1', 'cuisine_burger', 'review_100', 'cuisine_moroccan', 'night_owl', 'added_50', 'cuisine_japanese', 'cities_10', 'vegan_5', 'paris_5']
 
 const byName = (items) => items.filter((r, i) => items.findIndex((x) => x.name === r.name) === i)
 
@@ -65,20 +72,6 @@ function useDish(query, coords) {
   return found[key]
 }
 
-// Un mot qui prend toute la largeur, quelle que soit sa longueur
-function Huge({ children }) {
-  const ref = useRef(null)
-  useLayoutEffect(() => {
-    const el = ref.current
-    const fit = () => el.style.setProperty('--fit', el.clientWidth / (el.firstChild.offsetWidth / Number.parseFloat(getComputedStyle(el).fontSize) || 1))
-    fit()
-    const sizes = new ResizeObserver(fit)
-    sizes.observe(el)
-    return () => sizes.disconnect()
-  }, [])
-  return <h2 ref={ref}><span>{children}</span></h2>
-}
-
 // Le plat avalé : son nom en énorme, et trois vrais restos pour le manger tout de suite
 function Served({ dish: [query, name, phrase], from, onAgain }) {
   const { continueAsGuest } = useAuth()
@@ -90,7 +83,7 @@ function Served({ dish: [query, name, phrase], from, onAgain }) {
   const line = !found ? 'On cherche les meilleures adresses…' : found.failed ? 'Les restos n’ont pas pu charger.' : found.open > 0 ? `${number(found.open)} ${found.open > 1 ? 'restos ouverts' : 'resto ouvert'} en ce moment` : 'Tout est fermé à cette heure, garde ces adresses'
   return (
     <div ref={root} tabIndex={-1} className="served" style={{ '--x': `${from.x}px`, '--y': `${from.y}px`, '--r': `${from.r}px` }}>
-      <Huge>{name}</Huge>
+      <h2><span className="sr-only">{name}</span><Trophy dish={query} name={name} /></h2>
       <div className="served__find">
         <div className="served__line">
           <p role="status">{line}</p>
@@ -156,15 +149,19 @@ export default function Landing() {
       </section>
 
       <section className="offer" aria-label="Ce que tu peux faire">
-        <div>
-          <h2>Sans compte</h2>
-          <ul>{FREE.map((text) => <li key={text}>{text}</li>)}</ul>
-        </div>
-        <div>
-          <h2>Avec un compte</h2>
-          <ul>{MEMBER.map((text) => <li key={text}>{text}</li>)}</ul>
-        </div>
+        {[['Sans compte', FREE], ['Avec un compte', MEMBER]].map(([title, items]) => (
+          <div key={title}>
+            <h2>{title}</h2>
+            <ul>{items.map(([Icon, text]) => <li key={text}><Icon /> {text}</li>)}</ul>
+          </div>
+        ))}
         <p>Chaque resto est halal ou propose une option végé. Quand l’info n’est pas confirmée, on te le dit sur sa fiche.</p>
+      </section>
+
+      <section className="shelf" aria-labelledby="badges">
+        <h2 id="badges">50 badges à décrocher</h2>
+        <p>Un avis, un resto ajouté, une nouvelle ville : chaque repas peut en débloquer un.</p>
+        <div aria-hidden="true">{BADGES.map((code) => <img key={code} src={`/badges/${code}.svg`} alt="" width="256" height="256" loading="lazy" />)}</div>
       </section>
 
       <section className="owner" aria-labelledby="owner">
