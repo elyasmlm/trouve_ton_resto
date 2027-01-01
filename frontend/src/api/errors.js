@@ -59,6 +59,8 @@ const KNOWN = [
   [/already has a campaign/i, 'Ce resto a déjà une mise en avant en cours.'],
   [/must be verified and have one/i, 'La fiche doit être vérifiée et avoir entre une et quatre cuisines.'],
   [/campaign cannot change/i, 'Cette mise en avant a changé entre-temps. Recharge la page.'],
+  [/this address was not found/i, 'Adresse introuvable : corrige la rue ou le code postal.'],
+  [/give a name, a street/i, 'Il faut un nom, une rue et un code postal à 5 chiffres.'],
   [/request was already handled/i, 'Cette demande a déjà été traitée.'],
   [/day must be/i, 'Cette date n’est pas valable.'],
   [/with must be up to/i, 'Dix prénoms au maximum, séparés par des virgules.'],

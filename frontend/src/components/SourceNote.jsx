@@ -3,7 +3,16 @@ import { onlyGuessed } from '../utils/resto.js'
 
 // Fiche issue de données ouvertes, pas encore vérifiée : on le dit clairement, surtout pour le régime
 export default function SourceNote({ resto }) {
-  if (!resto.source?.name || resto.verified) return null
+  if ((!resto.source?.name && !resto.spotted) || resto.verified) return null
+  const fix = <Link to={`/restos/${resto._id}/corriger`}>corrige-la</Link>
+  if (resto.halal_certificate && resto.spotted) {
+    return (
+      <p className="notice source-note">
+        {resto.halal_note ? <>Halal <b>en partie</b> : {resto.halal_note}.</> : <>Halal <b>à confirmer</b>.</>} Repéré par{' '}
+        <a href={resto.spotted.url} target="_blank" rel="noopener noreferrer">@{resto.spotted.by} sur TikTok</a>, l’info ne vient pas du resto. Demande sur place, et {fix} si besoin.
+      </p>
+    )
+  }
   const osm = resto.source.name === 'osm'
   const guess = onlyGuessed(resto)
   const known = resto.halal_certificate ? 'Halal' : resto.vegan && !resto.vegan_likely ? 'Option végé' : 'Option pescétarienne'
@@ -19,7 +28,7 @@ export default function SourceNote({ resto }) {
       ) : (
         <a href="https://overturemaps.org/" target="_blank" rel="noopener noreferrer">Overture Maps</a>
       )}
-      {guess ? '. ' : ', pas du resto. '}Demande sur place, et <Link to={`/restos/${resto._id}/corriger`}>corrige-la</Link> si besoin.
+      {guess ? '. ' : ', pas du resto. '}Demande sur place, et {fix} si besoin.
     </p>
   )
 }

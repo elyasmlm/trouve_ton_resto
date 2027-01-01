@@ -35,7 +35,7 @@ async function presentOutings(outings, viewerId) {
   const ids = outings.flatMap((o) => [...o.choices.map((c) => c.resto), ...(o.winner ? [o.winner] : [])]);
   const [cards, restos, hours, cuisines] = await Promise.all([
     restoCards(ids),
-    Resto.find({ _id: { $in: ids } }).select('cuisines price_range halal_certificate vegan vegan_likely pescetarian pescetarian_likely source.name verified').lean(),
+    Resto.find({ _id: { $in: ids } }).select('cuisines price_range halal_certificate halal_note spotted vegan vegan_likely pescetarian pescetarian_likely source.name verified').lean(),
     OpenHours.find({ resto: { $in: ids } }).lean(),
     Cuisine.find().lean(),
   ]);
@@ -47,8 +47,8 @@ async function presentOutings(outings, viewerId) {
     const r = byId.get(String(id));
     if (!base || !r) return null; // fiche retirée depuis
     return {
-      ...base, price_range: r.price_range, halal_certificate: Boolean(r.halal_certificate), vegan: Boolean(r.vegan), vegan_likely: Boolean(r.vegan_likely),
-      pescetarian: Boolean(r.pescetarian), pescetarian_likely: Boolean(r.pescetarian_likely), verified: Boolean(r.verified), unsure: Boolean(r.source?.name) && !r.verified,
+      ...base, price_range: r.price_range, halal_certificate: Boolean(r.halal_certificate), halal_note: r.halal_note, vegan: Boolean(r.vegan), vegan_likely: Boolean(r.vegan_likely),
+      pescetarian: Boolean(r.pescetarian), pescetarian_likely: Boolean(r.pescetarian_likely), verified: Boolean(r.verified), unsure: Boolean(r.source?.name || r.spotted) && !r.verified,
       cuisines: (r.cuisines || []).map((c) => names.get(String(c))).filter(Boolean), open: when ? isOpenAt(hoursOf.get(String(id)), when) : null,
     };
   };

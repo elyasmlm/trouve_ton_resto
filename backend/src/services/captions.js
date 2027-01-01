@@ -1,0 +1,110 @@
+// Lit la description d'une vidéo (« Chez Sam • 📍12 Rue des Lilas 75011 … #restohalal ») et en tire des restos.
+// Fonctions pures, utilisées par scripts/import-captions.js. Seuls des faits sont gardés (nom, adresse, prix, régime), jamais le texte de l'auteur.
+const { normalize, fromCategories } = require('./placeMapping');
+
+const PICTO = /[\p{Extended_Pictographic}\p{Regional_Indicator}\u{1F3FB}-\u{1F3FF}\u200D\uFE0F\u20E3]/gu;
+const STATION = /^\s*Ⓜ️?[^\p{Extended_Pictographic}@]*/u; // « Ⓜ️ Gare de l'Est » après une adresse
+const squash = (s) => String(s || '').replace(/\s+/g, ' ').trim();
+const bare = (s) => squash(String(s || '').replace(PICTO, ' ').replace(/[•·|:]+/g, ' ')).replace(/^[\s,.\-–]+|[\s,\-–]+$/g, '');
+
+// « @mon_resto.paris » : un identifiant, pas un nom ; on en fait le meilleur nom possible
+const fromHandle = (name) => (/^[\w.]+$/.test(name) && /[_.]|^[a-z\d]+$/.test(name)
+  ? squash(name.replace(/[_.]+/g, ' ').replace(/\b(officiel|official|restaurant|resto|paris|france)\b/gi, ' ')).replace(/(^| )\p{Ll}/gu, (c) => c.toUpperCase()) || name
+  : name);
+
+const cleanName = (raw) => {
+  const name = fromHandle(bare(raw).replace(/^@\s*/, ''));
+  return name.length >= 2 && name.length <= 45 && name.split(' ').length <= 7 ? name : null;
+};
+
+/** « 📍12 Rue A 75011 Paris Goûte ça » -> { street: '12 Rue A', zip: '75011' } */
+function readAddress(text) {
+  const m = squash(text.split('#')[0]).match(/^(.{3,140}?)[\s,]*\b(\d{5})\b/);
+  return m ? { street: m[1].replace(/[\s,•]+$/, ''), zip: m[2] } : null;
+}
+
+const mentions = (text) => [...text.matchAll(/@\s*([^@📍💰\n]+)/gu)].map((m) => m[1].split(PICTO)[0]).filter((s) => s.trim());
+
+// Ce que la description dit du halal. Un mot-clé « #restohalal » suffit, mais les exceptions comptent autant.
+function readHalal(text) {
+  if (!/halal/i.test(text)) return { halal: false };
+  const body = text.split('#')[0];
+  const except = body.match(/halal\s*(?:,|:|\()?\s*(?:sauf|hormis|à part|excepté)\s+([^!.#📍💰⚠\n]{3,90})/iu);
+  if (except) return { halal: true, note: `sauf ${bare(except[1]).replace(/\p{Lu}(?=\p{Ll})/gu, (c) => c.toLowerCase())}` };
+  const meat = 'poulet|b(?:œ|oe)uf|agneau|veau|dinde|canard|wagyu|viande';
+  const some = body.match(new RegExp(`((?:${meat})(?:\\s*(?:,|&|et)\\s*(?:${meat}))+)\\s+halal`, 'iu'));
+  if (some) return { halal: true, note: `${squash(some[1]).replace(/&/g, 'et').toLowerCase()} seulement` };
+  return { halal: true };
+}
+
+// « 💰 13 • 16€ » : milieu de la première fourchette. Les menus « à volonté » et les plats à partager sont des prix par personne comme les autres.
+function readPrice(text) {
+  const m = text.match(/💰[^📍#💰]*?(\d{1,3})(?:[.,]\d{1,2})?\s*€?\s*(?:(?:[-•–]|à)\s*(\d{1,3})(?:[.,]\d{1,2})?\s*)?€/u);
+  if (!m || /^[^€]*pour (?:deux|\d)/iu.test(text.slice(m.index))) return undefined; // « menu pour 2 : 52 € »
+  const middle = (Number(m[1]) + Number(m[2] || m[1])) / 2;
+  return middle <= 15 ? '€' : middle <= 30 ? '€€' : middle <= 60 ? '€€€' : '€€€€';
+}
+
+const TAG_HINTS = {
+  'koreanbbq bbqcoréen koreanfood korean': 'korean', 'japanesefood japfood japanese japonais japavolonté': 'japanese', sushi: 'sushi', ramen: 'ramen', 'italianfood pizza': 'italian',
+  'indianfood indien': 'indian', 'africanfood': 'african', 'burgerparis burger burgers': 'burger', 'noodles fonduechinoise hotpot chinesefood': 'chinese',
+  'brunch brunchparis parisbrunch': 'brunch', 'turkishfood kebab': 'turkish', 'lebanesefood libanais': 'lebanese', 'thaifood': 'thai', 'mexicanfood tacos': 'mexican', meatlover: 'grill',
+};
+function readKind(text) {
+  const tags = new Set([...text.matchAll(/#([\p{L}\p{M}\d_]+)/gu)].map((m) => m[1].toLowerCase()));
+  const words = Object.entries(TAG_HINTS).filter(([list]) => list.split(' ').some((t) => tags.has(t))).map(([, word]) => word);
+  const { cuisines, tags: kinds } = fromCategories(words);
+  if (['algerianfood', 'algeria', 'algerie', 'algérie'].some((t) => tags.has(t))) cuisines.unshift('Algérienne');
+  return { cuisines: cuisines.slice(0, 2), tags: kinds };
+}
+
+const ABROAD = /#(alger|algiers|hydra|dubai|dubaï|istanbul|marrakech|casablanca|tunis|london|londres)\b|\bEl Biar\b/iu;
+const EVENT = /\b(festival|fest|salon de|march[ée] de no[ëe]l)\b/iu;
+const DOUBTS = [[/\b(porc|bacon|jambon|lardons?)\b/iu, 'parle de porc ou de bacon'], [/\b(vins?|cocktails? alcoolisés?|bières?|champagne)\b/iu, 'parle d’alcool'], [/\b(pop-?up|éphémère)\b/iu, 'lieu sans doute temporaire']];
+
+/**
+ * @returns {{ restos: { name, street, zip }[], halal, note?, price?, cuisines, tags, doubts: string[], list: boolean, skip?: string }}
+ * `list` : plusieurs restos différents dans la même vidéo, le mot-clé halal ne dit rien de chacun.
+ */
+function readCaption(caption) {
+  const text = squash(caption);
+  const about = { ...readHalal(text), price: readPrice(text), ...readKind(text), doubts: DOUBTS.filter(([re]) => re.test(text)).map(([, why]) => why), list: false };
+  const none = (skip) => ({ ...about, restos: [], skip });
+  if (ABROAD.test(text)) return none('hors des pays du site');
+
+  if (EVENT.test(text.split('#')[0])) return none('événement, pas un resto');
+
+  const [intro, ...parts] = text.split('📍');
+  const found = parts.map((part, i) => ({ address: readAddress(part), before: i ? parts[i - 1] : intro })).filter((p) => p.address);
+  if (!found.length) return none('pas d’adresse complète');
+
+  const key = ({ street, zip }) => `${normalize(street)} ${zip}`;
+  const titled = /•/.test(intro) || (/^\s*@/.test(intro) && found.length === 1) ? cleanName(intro.split('•')[0]) : null;
+  const names = [...new Set(mentions(text).map((m) => cleanName(m.split(/ (?:est|te|vous|propose|jusqu|c['’]est)\b/u)[0])).filter(Boolean))];
+  const restos = new Map();
+  for (const { address, before } of found) {
+    // dans une liste, le nom est juste avant chaque adresse : « Ⓜ️ République 🥪 @Chez Sam 📍… »
+    const rest = before.replace(/^.*?\b\d{5}\b/u, '').replace(STATION, '');
+    const last = rest.split(PICTO).filter((s) => bare(s)).pop() || '';
+    const near = /\d ?€/.test(last) ? null : cleanName(last);
+    const only = names.length === 1 ? names[0] : null;
+    const name = titled || (found.length === 1 ? only || near : near || only);
+    if (name && !restos.has(key(address))) restos.set(key(address), { name, ...address });
+  }
+  if (!restos.size) return none('nom introuvable');
+  const list = [...restos.values()];
+  return { ...about, restos: list, list: new Set(list.map((r) => normalize(r.name))).size > 1 };
+}
+
+// « C Roll sushi » et « C'Roll », « Brunch Clint Paris » et « Clint » : le même nom, sans les mots que tout le monde emploie
+const COMMON = new Set('le la les l de du des d et a au aux chez the restaurant resto brunch sushi ramen burger grill steakhouse coffee cafe shop wok buffet food house paris korean coreen barbecue bbq pizza pizzeria kebab snack officiel france'.split(' '));
+function closeName(a, b) {
+  const [x, y] = [a, b].map((s) => normalize(s).replace(/ /g, ''));
+  if (!x || !y) return false;
+  if (x === y || (Math.min(x.length, y.length) >= 5 && (x.includes(y) || y.includes(x)))) return true;
+  const core = (s) => normalize(s).split(' ').filter((w) => !COMMON.has(w));
+  const [m, n] = [core(a), core(b)];
+  return m.length > 0 && n.length > 0 && m.join('').length >= 3 && (m.join('') === n.join('') || (m.every((w) => n.includes(w)) && m.join('').length >= 4) || (n.every((w) => m.includes(w)) && n.join('').length >= 4));
+}
+
+module.exports = { readCaption, closeName };

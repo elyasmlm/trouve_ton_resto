@@ -34,3 +34,11 @@ it('l’option pescétarienne suit la même règle, et se filtre', () => {
   expect(apiParams(filters)).toMatchObject({ pescetarian: 'true' })
   expect(activeCount(filters)).toBe(1)
 })
+
+it('un halal partiel n’est jamais affiché comme entier, et le compte qui l’a repéré est cité', () => {
+  const spotted = { by: 'bonnes.adresses', url: 'https://www.tiktok.com/@bonnes.adresses/video/1' }
+  expect(diet({ halal_certificate: true, halal_note: 'sauf le wagyu' })).toEqual(['Halal en partie'])
+  const text = note({ halal_certificate: true, halal_note: 'sauf le wagyu', spotted })
+  expect(text).toMatch(/^Halal en partie : sauf le wagyu\. Repéré par @bonnes\.adresses sur TikTok/)
+  expect(note({ halal_certificate: true, spotted })).toMatch(/^Halal à confirmer\. Repéré par/)
+})

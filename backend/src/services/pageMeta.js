@@ -34,8 +34,8 @@ async function restoMeta(id) {
     Rating.findOne({ resto: resto._id, source: 'inside' }).lean(),
   ]);
   const { street, zip, city, state, country } = resto.location;
-  const unsure = resto.source?.name && !resto.verified ? ' (à confirmer)' : '';
-  const diet = resto.halal_certificate ? `Halal${unsure}` : `Option ${resto.vegan ? 'végé' : 'pescétarienne'}${unsure}`;
+  const unsure = (resto.source?.name || resto.spotted) && !resto.verified ? ' (à confirmer)' : '';
+  const diet = resto.halal_certificate ? `Halal${resto.halal_note ? ' en partie' : ''}${unsure}` : `Option ${resto.vegan ? 'végé' : 'pescétarienne'}${unsure}`;
   const facts = [cuisines.join(', '), resto.price_range, diet, inside && `★ ${fmt(inside.value)}/5 (${inside.total_reviews} avis)`, `${street}, ${zip} ${city}`].filter(Boolean).join(' · ');
   return {
     title: `${resto.name}, ${city}`,

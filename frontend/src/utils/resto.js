@@ -9,7 +9,7 @@ export const distance = (m) =>
 
 /** Régime du resto : ['Halal', 'Option végé probable']. « Probable » = déduit de sa cuisine, personne ne l'a encore confirmé. */
 const option = (r, key, label) => r[key] && (r[`${key}_likely`] && !r.verified ? `${label} probable` : label)
-export const diet = (r) => [r.halal_certificate && 'Halal', option(r, 'vegan', 'Option végé'), option(r, 'pescetarian', 'Option pescétarienne')].filter(Boolean)
+export const diet = (r) => [r.halal_certificate && (r.halal_note ? 'Halal en partie' : 'Halal'), option(r, 'vegan', 'Option végé'), option(r, 'pescetarian', 'Option pescétarienne')].filter(Boolean)
 /** Rien n'est affirmé sur cette fiche : son régime est seulement déduit de sa cuisine. */
 export const onlyGuessed = (r) => !r.halal_certificate && !(r.vegan && !r.vegan_likely) && !(r.pescetarian && !r.pescetarian_likely)
 /** Filtres de régime, dans l'ordre où on les montre partout. */

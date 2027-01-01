@@ -237,7 +237,7 @@ async function searchRestos(query, user, groupTastes) {
 
 const mapPoint = (r) => ({
   _id: r._id, name: r.name, geo: r.geo, price_range: r.price_range, rating_avg: r.rating_avg, is_open: r.is_open, open_change: r.open_change,
-  verified: r.verified, vegan: r.vegan, vegan_likely: r.vegan_likely, pescetarian: r.pescetarian, pescetarian_likely: r.pescetarian_likely, halal_certificate: r.halal_certificate, cuisines: r.cuisines, distance: r.distance,
+  verified: r.verified, vegan: r.vegan, vegan_likely: r.vegan_likely, pescetarian: r.pescetarian, pescetarian_likely: r.pescetarian_likely, halal_certificate: r.halal_certificate, halal_note: r.halal_note, cuisines: r.cuisines, distance: r.distance,
   location: r.location && { street: r.location.street, city: r.location.city, zip: r.location.zip },
 });
 

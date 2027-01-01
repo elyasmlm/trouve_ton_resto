@@ -1,0 +1,48 @@
+const { readCaption, closeName } = require('../src/services/captions');
+
+const read = (text) => readCaption(text).restos.map((r) => `${r.name} | ${r.street} | ${r.zip}`);
+
+describe('restos found in a video caption', () => {
+  it('reads the name and the address once, even when it is written twice', () => {
+    const text = 'Chez Sam • 📍12 Rue des Lilas 75011 UN MENU OFFERT 🔥 @chezsam.paris 💰 9 - 13€ 📍12 Rue des Lilas 75011 #restohalal #burger';
+    expect(read(text)).toEqual(['Chez Sam | 12 Rue des Lilas | 75011']);
+    expect(readCaption(text)).toMatchObject({ halal: true, price: '€', cuisines: ['Burger'], list: false, doubts: [] });
+  });
+
+  it('gives one resto per branch, and one per name in a list', () => {
+    expect(read('Chez Sam •📍1 Rue A 69001 Super 📍2 Rue B 69002 #halal')).toEqual(['Chez Sam | 1 Rue A | 69001', 'Chez Sam | 2 Rue B | 69002']);
+    const list = 'OÙ MANGER SUR LA LIGNE 9 ? Les adresses : 🍵 @Le Thé Vert 📍8 Rue A 75009 Ⓜ️ Saint Paul 🥪 Mie Dorée 📍4 Rue B 75003 Ⓜ️ République #restohalal';
+    expect(read(list)).toEqual(['Le Thé Vert | 8 Rue A | 75009', 'Mie Dorée | 4 Rue B | 75003']);
+    expect(readCaption(list).list).toBe(true); // le mot-clé ne dit rien de chaque resto
+  });
+
+  it('finds the name in the only mention, and tidies an account name', () => {
+    expect(read('Un brunch au calme chez @Mama Lou 🌺 📍17 Rue A 75010 #restohalal')).toEqual(['Mama Lou | 17 Rue A | 75010']);
+    expect(read('🍣 TON JAP À VOLONTÉ 🍣 @sushi_lou_restaurant est un buffet 📍27 Quai A 75015 #halal')).toEqual(['Sushi Lou | 27 Quai A | 75015']);
+  });
+
+  it('never supposes halal, and keeps what is not', () => {
+    expect(readCaption('Chez Sam •📍1 Rue A 69001 #sushi').halal).toBe(false);
+    expect(readCaption('Chez Sam •📍1 Rue A 69001 ⚠️Tout est halal sauf le Wagyu et le foie gras !⚠️ #sushi')).toMatchObject({ halal: true, note: 'sauf le wagyu et le foie gras' });
+    expect(readCaption('Chez Sam •📍1 Rue A 69001 Bœuf & Poulet halal 😍')).toMatchObject({ halal: true, note: 'bœuf et poulet seulement' });
+    expect(readCaption('Chez Sam •📍1 Rue A 69001 leurs pancakes bacon #halal').doubts).toHaveLength(1);
+  });
+
+  it('leaves out what is not a resto of ours', () => {
+    expect(readCaption('La Maison • 📍Hydra #alger #halal')).toMatchObject({ restos: [], skip: 'hors des pays du site' });
+    expect(readCaption('Le meilleur de la semaine 🔥 #halal')).toMatchObject({ restos: [], skip: 'pas d’adresse complète' });
+    expect(readCaption('La fête avec @FEST’LOU 📍1 Rue A 75019 #restohalal').skip).toBe('événement, pas un resto');
+    expect(read('L’Art du Festin •📍1 Rue A 75018 #halal')).toHaveLength(1);
+    expect(readCaption('')).toMatchObject({ restos: [], halal: false });
+  });
+
+  it('does not take a menu for two as the price of one meal', () => {
+    expect(readCaption('Chez Sam •📍1 Rue A 69001 💰 Menu midi pour 2 : 52.50€').price).toBeUndefined();
+    expect(readCaption('Chez Sam •📍1 Rue A 69001 💰 20 - 100€').price).toBe('€€€');
+  });
+
+  it('recognises the same name written another way, not two different restos', () => {
+    for (const [a, b] of [['C Roll sushi', "C'Roll Sushi"], ['Clint', 'Clint Batignolles'], ['BK Restaurant', 'Le Bk Restaurant'], ['Raffine', 'Raffiné']]) expect(closeName(a, b)).toBe(true);
+    for (const [a, b] of [['Sushi Mina', 'Sushi Kyo'], ['Le Grill', 'Grill House'], ['Chez Sam', 'Chez Léa'], ['', 'Chez Léa']]) expect(closeName(a, b)).toBe(false);
+  });
+});

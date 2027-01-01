@@ -46,6 +46,7 @@ const restoSchema = new mongoose.Schema(
     verified: { type: Boolean, default: false },
     open_hours: { type: mongoose.Schema.Types.ObjectId, ref: 'OpenHours' },
     halal_certificate: { type: Boolean, default: false },
+    halal_note: { ...str, maxlength: 120 }, // ce qui ne l'est pas, ou ce qui l'est seulement : « sauf le wagyu ». La fiche dit alors « Halal en partie »
     vegan: { type: Boolean, default: false },
     vegan_likely: Boolean, // option végé déduite de la cuisine (pizzeria, indien...) : affichée « probable » tant que personne ne l'a confirmée
     pescetarian: Boolean, // option pescétarienne : du poisson, sans viande. Absent = personne n'a répondu
@@ -61,7 +62,9 @@ const restoSchema = new mongoose.Schema(
     search_words: { type: [String], select: false }, // les mêmes mots, séparés : c'est cette liste que la recherche parcourt
     open_index: { type: mongoose.Schema.Types.Mixed, select: false }, // horaires filtrables (voir utils/openHours.js)
     // Fiche venue de données ouvertes (scripts/import-restos.js) : ses infos restent « à confirmer » tant qu'elle n'est pas vérifiée
-    source: { _id: false, name: { type: String, enum: ['osm', 'overture'] }, id: String, imported_at: Date },
+    source: { _id: false, name: { type: String, enum: ['osm', 'overture', 'tiktok'] }, id: String, imported_at: Date },
+    // Compte qui a fait connaître ce resto et dit qu'il est halal (scripts/import-captions.js) : toujours cité, avec un lien vers sa vidéo
+    spotted: { _id: false, by: { ...str, maxlength: 60 }, url: { ...str, maxlength: 300, match: /^https:\/\/www\.tiktok\.com\// } },
   },
   {
     collection: 'restos',

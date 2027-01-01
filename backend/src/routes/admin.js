@@ -14,6 +14,8 @@ const live = require('../services/live');
 const Signal = require('../models/Signal');
 const Post = require('../models/Post');
 const Campaign = require('../models/Campaign');
+const Find = require('../models/Find');
+const { locateAddress, publishFind } = require('../services/finds');
 const { stopCampaigns } = require('../services/ads');
 const Question = require('../models/Question');
 const { deletePosts, dropOfficialContent } = require('../services/community');
@@ -35,15 +37,16 @@ const validId = (id) => mongoose.isValidObjectId(id);
 
 router.get('/stats', async (req, res, next) => {
   try {
-    const [pending, reports, claims, disputes, suggestions, campaigns] = await Promise.all([
+    const [pending, reports, claims, disputes, suggestions, campaigns, finds] = await Promise.all([
       Resto.countDocuments(PENDING),
       Report.aggregate([{ $match: { status: 'open' } }, { $group: { _id: { type: '$type', target: '$target' } } }, { $count: 'n' }]),
       Claim.countDocuments({ status: 'pending' }),
       Dispute.countDocuments({ status: { $ne: 'resolved' } }),
       queueFilter(req.user, true).then((filter) => Suggestion.countDocuments(filter)),
       Campaign.countDocuments({ status: 'pending' }),
+      Find.countDocuments({ status: 'pending' }),
     ]);
-    res.json({ pending, reports: reports[0] ? reports[0].n : 0, claims, disputes, suggestions, campaigns });
+    res.json({ pending, reports: reports[0] ? reports[0].n : 0, claims, disputes, suggestions, campaigns, finds });
   } catch (err) {
     next(err);
   }
@@ -86,6 +89,45 @@ router.post('/campaigns/:id/:decision', async (req, res, next) => {
     const name = campaign.resto?.name;
     await notify(campaign.user, accept ? 'campaign_active' : 'campaign_rejected', accept ? `La mise en avant de « ${name} » est lancée : ${campaign.views} vues utiles.` : `La mise en avant de « ${name} » n’a pas été acceptée : ${reason}`, { resto: campaign.resto?._id });
     res.json({ campaign });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// ---------- restos repérés dans des vidéos ----------
+// Ce ne sont pas encore des fiches : rien n'est public avant « ajouter » (voir scripts/import-captions.js)
+router.get('/finds', async (req, res, next) => {
+  try {
+    const p = pageParams(req.query);
+    const [items, total] = await Promise.all([Find.find({ status: 'pending' }).sort({ created_at: 1, _id: 1 }).skip(p.skip).limit(p.limit).lean(), Find.countDocuments({ status: 'pending' })]);
+    res.json(pageResult(items, total, p));
+  } catch (err) {
+    next(err);
+  }
+});
+
+// add { name, street, zip, halal_note? } : l'équipe confirme que le resto est halal, avec l'adresse corrigée au besoin
+router.post('/finds/:id/:decision', async (req, res, next) => {
+  try {
+    const add = req.params.decision === 'add';
+    if ((!add && req.params.decision !== 'dismiss') || !validId(req.params.id)) throw httpError(404, 'Not found');
+    const text = (key, max) => (typeof req.body?.[key] === 'string' ? req.body[key].trim().slice(0, max) : '');
+    const [name, street, zip, note] = [text('name', 120), text('street', 200), text('zip', 20), text('halal_note', 120)];
+    if (add && (name.length < 2 || street.length < 3 || !/^\d{5}$/.test(zip))) throw httpError(400, 'Give a name, a street and a zip code');
+    const at = add ? await locateAddress({ street, zip }, { exact: false }).catch(() => null) : null;
+    if (add && !at) throw httpError(400, 'This address was not found');
+    // réservé d'abord : deux personnes ne peuvent pas l'ajouter deux fois
+    const find = await Find.findOneAndUpdate({ _id: req.params.id, status: 'pending' }, { $set: { status: add ? 'added' : 'dismissed' } }, { returnDocument: 'after' }).lean();
+    if (!find) throw httpError(409, 'This request was already handled');
+    if (!add) return res.json({ find });
+    try {
+      const resto = await publishFind({ ...find, name, at, halal_note: note || undefined });
+      await Find.updateOne({ _id: find._id }, { $set: { resto: resto._id } });
+      res.json({ resto: { _id: resto._id, name: resto.name } });
+    } catch (err) {
+      await Find.updateOne({ _id: find._id }, { $set: { status: 'pending' } });
+      throw err;
+    }
   } catch (err) {
     next(err);
   }

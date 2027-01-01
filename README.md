@@ -62,6 +62,15 @@ Les pizzerias, italiens, indiens, libanais, marocains, crêperies, poke et bars 
 
 Pour rafraîchir le catalogue : `npm run import:places`, puis `npm run import:restos -- --fresh`.
 
+### Restos repérés dans des vidéos
+
+`npm run import:captions -- fichier.json` lit les descriptions des vidéos d'un compte qui fait connaître des adresses halal (avec son accord) et en tire le nom, l'adresse, le budget et le régime. Sans option, la liste s'affiche et rien n'est enregistré.
+
+- `--save` publie les lignes sûres : adresse retrouvée au bon numéro, et « halal » écrit dans la description.
+- `--queue` envoie les autres dans l'espace admin, onglet « Repérés ». Elles restent hors du site tant que l'équipe ne les a pas ajoutées.
+
+Une exception (« sauf le wagyu ») est gardée et la fiche dit « Halal en partie ». Le compte est toujours cité, avec un lien vers sa vidéo ; son texte n'est jamais recopié.
+
 Après une mise à jour du code de recherche : `npm run backfill:search`.
 
 ## Membres et journal
