@@ -92,7 +92,7 @@ function useSmallTitle(key) {
   useEffect(() => {
     const update = () => {
       const h1 = document.querySelector('.screen:not([hidden], [data-kind="over"]) h1')
-      setTitle(h1 && h1.getBoundingClientRect().bottom < BAR_PX ? (h1.dataset.title || h1.textContent).trim() : '')
+      setTitle(h1 && h1.getBoundingClientRect().bottom < BAR_PX ? h1.textContent.trim() : '')
     }
     update()
     window.addEventListener('scroll', update, { passive: true })
