@@ -7,7 +7,8 @@ import { track } from '../utils/track.js'
 import { whyText } from '../utils/why.js'
 import { BadgeCheckIcon, ListPlusIcon, MapPinIcon, MapIcon } from './Icons.jsx'
 import AdNote from './AdNote.jsx'
-import PlateArt from './PlateArt.jsx'
+import { dishOf } from '../utils/dish.js'
+import DishArt from './DishArt.jsx'
 import ReportButton from './ReportButton.jsx'
 import { distance, fmt, isVideo, mapsUrl, safeWebsite } from '../utils/resto.js'
 
@@ -68,7 +69,7 @@ export default function RestoCard({ resto: r, cuisineNames = [], index = 0, extr
             <img src={coverSrc} alt={cover.caption || r.name} loading="lazy" />
           )
         ) : (
-          <PlateArt />
+          <DishArt kind={dishOf(r, cuisineNames)} />
         )}
         <div className="resto__flags">
           {premium && <span className="flag flag--sponso">Sponsorisé</span>}

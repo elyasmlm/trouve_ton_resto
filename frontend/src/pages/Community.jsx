@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import api from '../api/client.js'
 import { errorMessage } from '../api/errors.js'
@@ -7,6 +7,7 @@ import FollowResto from '../components/FollowResto.jsx'
 import { MapPinIcon } from '../components/Icons.jsx'
 import Loader from '../components/Loader.jsx'
 import PostCard from '../components/PostCard.jsx'
+import { useCommunity } from '../hooks/useCommunity.js'
 import { GEO_TEXT, useGeolocation } from '../hooks/useGeolocation.js'
 
 const TABS = [['tous', 'Découvrir'], ['suivis', 'Suivis'], ['abonnements', 'Abonnements']]
@@ -15,21 +16,7 @@ function Posts({ followed }) {
   const geo = useGeolocation()
   const lat = followed ? undefined : geo.coords?.lat
   const lng = followed ? undefined : geo.coords?.lng
-  const [state, setState] = useState({ status: 'loading', items: [], more: false })
-
-  const load = useCallback(async (before) => {
-    try {
-      const { data } = await api.get('/community', { params: { followed: followed ? 1 : undefined, lat, lng, before } })
-      setState((s) => ({ status: 'ok', items: before ? [...s.items, ...data.items] : data.items, more: data.more, before: data.before }))
-    } catch {
-      setState((s) => ({ ...s, status: 'error' }))
-    }
-  }, [followed, lat, lng])
-  useEffect(() => {
-    load()
-  }, [load])
-
-  const { status, items, more } = state
+  const { status, items, more, loadMore } = useCommunity({ followed, lat, lng })
   return (
     <>
       {!followed && (
@@ -50,7 +37,7 @@ function Posts({ followed }) {
         </div>
       )}
       <div className="posts">{items.map((p) => <PostCard key={p._id} post={p} showResto />)}</div>
-      {more && <button type="button" className="btn btn--secondary btn--block" style={{ marginTop: 16 }} onClick={() => load(state.before)}>Voir plus</button>}
+      {more && <button type="button" className="btn btn--secondary btn--block" style={{ marginTop: 16 }} onClick={loadMore}>Voir plus</button>}
     </>
   )
 }
