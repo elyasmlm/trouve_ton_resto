@@ -1,11 +1,9 @@
-import { startTransition, useEffect, useRef, useState } from 'react'
+import { startTransition, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import api from '../api/client.js'
 import { useAuth } from '../auth/useAuth.js'
-import DishArt from '../components/DishArt.jsx'
 import FeedCompass from '../components/FeedCompass.jsx'
 import { MapPinIcon } from '../components/Icons.jsx'
-import Lettering from '../components/Lettering.jsx'
 import { useGeolocation } from '../hooks/useGeolocation.js'
 import { useMediaQuery } from '../hooks/useMediaQuery.js'
 import { openText } from '../utils/hours.js'
@@ -13,28 +11,30 @@ import { remember } from '../utils/known.js'
 import { distance, number } from '../utils/resto.js'
 import { wayTo } from '../utils/way.js'
 
-// [recherche, dessin, nom, « voir les … restos », couleur, deuxième couleur, encre]
+// [recherche, mot, « voir les … restos »] ; les téléphones montrent les premiers
 const DISHES = [
-  ['pizza', 'pizza', 'Pizza', 'de pizzas', '#c2452b', '#ad3a22', '#fffcf3'],
-  ['ramen', 'noodles', 'Ramen', 'de ramen', '#f08a3c', '#e67d2d', '#432d25'],
-  ['burger', 'burger', 'Burger', 'de burgers', '#8fc078', '#82b46a', '#432d25'],
-  ['couscous', 'tajine', 'Couscous', 'de couscous', '#5b4035', '#4c342a', '#fffcf3'],
-  ['sushi', 'sushi', 'Sushi', 'de sushis', '#2c5f52', '#255347', '#fffcf3'],
-  ['kebab', 'wrap', 'Kebab', 'de kebabs', '#f2b8a0', '#ecab90', '#432d25'],
-  ['curry', 'curry', 'Curry', 'de curry', '#ffe08a', '#ffd76b', '#432d25'],
-  ['brunch', 'cake', 'Brunch', 'pour bruncher', '#9fc9cf', '#91bdc4', '#432d25'],
+  ['pizza', 'Pizza', 'de pizzas'],
+  ['couscous', 'Couscous', 'de couscous'],
+  ['kebab', 'Kebab', 'de kebabs'],
+  ['ramen', 'Ramen', 'de ramen'],
+  ['burger', 'Burger', 'de burgers'],
+  ['tajine', 'Tajine', 'de tajines'],
+  ['sushi', 'Sushi', 'de sushis'],
+  ['tacos', 'Tacos', 'de tacos'],
+  ['falafel', 'Falafel', 'de falafels'],
+  ['curry', 'Curry', 'de curry'],
+  ['brunch', 'Brunch', 'pour bruncher'],
+  ['wok', 'Wok', 'de wok'],
+  ['grillades', 'Grillades', 'de grillades'],
+  ['pho', 'Pho', 'de pho'],
+  ['naan', 'Naan', 'de naans'],
+  ['poke', 'Poke', 'de poke'],
 ]
+const ON_PHONE = 11
 const SHOWN = 3
 
-// Ce que l'appli sait faire, présenté comme une carte de restaurant : [plat, description, à quelles conditions]
-const MENU = [
-  ['La carte autour de toi', 'Ce qui est ouvert en ce moment, et le temps à pied.', 'sans compte'],
-  ['La fiche de chaque resto', 'Horaires, photos, avis par critère et direction à prendre.', 'sans compte'],
-  ['Le fil à ton goût', 'Des restos en photo, qui s’affinent à chaque visite.', 'avec un compte'],
-  ['Le vote entre amis', '« On mange où ? » Le groupe choisit en un toucher.', 'avec un compte'],
-  ['Les listes et le journal', 'Tes envies, tes repas, tes notes, et ton année en résumé.', 'avec un compte'],
-  ['Les nouvelles de tes restos', 'Le nouveau plat ou le bon plan, dès qu’il sort.', 'avec un compte'],
-]
+const FREE = ['Ce qui est ouvert autour de toi', 'Les horaires, les photos, les avis', 'Le chemin jusqu’à la porte']
+const MEMBER = ['Un fil qui apprend tes goûts', 'Un vote pour décider à plusieurs', 'Tes envies et tes repas, gardés', 'Les nouvelles de tes restos préférés']
 
 const byName = (items) => items.filter((r, i) => items.findIndex((x) => x.name === r.name) === i)
 
@@ -65,8 +65,22 @@ function useDish(query, coords) {
   return found[key]
 }
 
+// Un mot qui prend toute la largeur, quelle que soit sa longueur
+function Huge({ children }) {
+  const ref = useRef(null)
+  useLayoutEffect(() => {
+    const el = ref.current
+    const fit = () => el.style.setProperty('--fit', el.clientWidth / (el.firstChild.offsetWidth / Number.parseFloat(getComputedStyle(el).fontSize) || 1))
+    fit()
+    const sizes = new ResizeObserver(fit)
+    sizes.observe(el)
+    return () => sizes.disconnect()
+  }, [])
+  return <h2 ref={ref}><span>{children}</span></h2>
+}
+
 // Le plat avalé : son nom en énorme, et trois vrais restos pour le manger tout de suite
-function Served({ dish: [query, kind, name, phrase, color, shade, ink], from, onAgain }) {
+function Served({ dish: [query, name, phrase], from, onAgain }) {
   const { continueAsGuest } = useAuth()
   const geo = useGeolocation()
   const coords = geo.status === 'granted' ? geo.coords : null
@@ -75,9 +89,8 @@ function Served({ dish: [query, kind, name, phrase, color, shade, ink], from, on
   useEffect(() => root.current.focus({ preventScroll: true }), [])
   const line = !found ? 'On cherche les meilleures adresses…' : found.failed ? 'Les restos n’ont pas pu charger.' : found.open > 0 ? `${number(found.open)} ${found.open > 1 ? 'restos ouverts' : 'resto ouvert'} en ce moment` : 'Tout est fermé à cette heure, garde ces adresses'
   return (
-    <div ref={root} tabIndex={-1} className="served" style={{ '--color': color, '--shade': shade, '--ink-on': ink, '--x': `${from.x}px`, '--y': `${from.y}px` }}>
-      <h2><Lettering text={name} /></h2>
-      <div className="served__dish" aria-hidden="true"><DishArt kind={kind} /></div>
+    <div ref={root} tabIndex={-1} className="served" style={{ '--x': `${from.x}px`, '--y': `${from.y}px`, '--r': `${from.r}px` }}>
+      <Huge>{name}</Huge>
       <div className="served__find">
         <div className="served__line">
           <p role="status">{line}</p>
@@ -91,8 +104,7 @@ function Served({ dish: [query, kind, name, phrase, color, shade, ink], from, on
               {r ? (
                 <Link to={`/restos/${r._id}`}>
                   <b>{r.name}</b>
-                  <span>{openText(r) || 'Horaires à vérifier'}</span>
-                  <small>{coords ? distance(wayTo(coords, r)?.meters) : r.location?.city}</small>
+                  <span>{[coords ? distance(wayTo(coords, r)?.meters) : r.location?.city, openText(r).toLowerCase() || 'horaires à vérifier'].filter(Boolean).join(', ')}</span>
                 </Link>
               ) : (
                 <i aria-hidden="true" />
@@ -109,9 +121,6 @@ function Served({ dish: [query, kind, name, phrase, color, shade, ink], from, on
     </div>
   )
 }
-
-const Fork = () => <svg viewBox="0 0 60 420" aria-hidden="true"><path d="M30 412V150M10 12v104c0 46 40 46 40 0V12M30 12v110" /></svg>
-const Knife = () => <svg viewBox="0 0 60 420" aria-hidden="true"><path d="M36 412V12C8 40 2 150 14 236h22z" fill="#fffcf3" /></svg>
 
 // La page des visiteurs : on nourrit la boussole d'un plat, elle répond avec de vrais restos
 export default function Landing() {
@@ -132,11 +141,11 @@ export default function Landing() {
     <div className="landing">
       <section ref={feast} tabIndex={-1} className="feast" aria-label="Nourris la boussole">
         <div className="feast__play" inert={Boolean(served)}>
-          <FeedCompass key={`${round} ${phone}`} dishes={DISHES} copies={phone ? 13 : 20} onPick={setWanted} onEat={(key, from) => setServed({ dish: DISHES.find(([q]) => q === key), from })}>
-            <h1 data-title="T’as faim ?"><Lettering text={'T’as faim\u00a0?'} /></h1>
+          <FeedCompass key={`${round} ${phone}`} dishes={phone ? DISHES.slice(0, ON_PHONE) : DISHES} onPick={setWanted} onEat={(key, from) => setServed({ dish: DISHES.find(([q]) => q === key), from })}>
+            <h1>T’as faim{'\u00a0'}?</h1>
           </FeedCompass>
           <div className="feast__strip">
-            <p>Jette un plat dans la boussole, elle te trouve où le manger.</p>
+            <p>Lance un plat dans la boussole. Elle te dit où le manger.</p>
             <div>
               <Link to="/inscription" className="btn btn--primary">Créer mon compte</Link>
               <button type="button" className="btn btn--link" onClick={continueAsGuest}>Explorer sans compte</button>
@@ -146,21 +155,16 @@ export default function Landing() {
         {served && <Served dish={served.dish} from={served.from} onAgain={again} />}
       </section>
 
-      <section className="table" aria-labelledby="menu">
-        <Fork />
-        <div className="menu">
-          <h2 id="menu"><Lettering text="Au menu" /></h2>
-          <dl>
-            {MENU.map(([title, text, when]) => (
-              <div key={title}>
-                <dt><span>{title}</span><i aria-hidden="true" /><small>{when}</small></dt>
-                <dd>{text}</dd>
-              </div>
-            ))}
-          </dl>
-          <p className="menu__foot">Chaque resto est halal ou propose une option végé. Quand l’info n’est pas confirmée, on te le dit sur sa fiche.</p>
+      <section className="offer" aria-label="Ce que tu peux faire">
+        <div>
+          <h2>Sans compte</h2>
+          <ul>{FREE.map((text) => <li key={text}>{text}</li>)}</ul>
         </div>
-        <Knife />
+        <div>
+          <h2>Avec un compte</h2>
+          <ul>{MEMBER.map((text) => <li key={text}>{text}</li>)}</ul>
+        </div>
+        <p>Chaque resto est halal ou propose une option végé. Quand l’info n’est pas confirmée, on te le dit sur sa fiche.</p>
       </section>
 
       <section className="owner" aria-labelledby="owner">
