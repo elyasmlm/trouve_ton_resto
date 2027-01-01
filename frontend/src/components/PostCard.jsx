@@ -4,7 +4,8 @@ import api from '../api/client.js'
 import { errorMessage } from '../api/errors.js'
 import { useAuth } from '../auth/useAuth.js'
 import { ago, POST_LABEL, postDay } from '../utils/posts.js'
-import PlateArt from './PlateArt.jsx'
+import { dishOf } from '../utils/dish.js'
+import DishArt from './DishArt.jsx'
 import PostForm from './PostForm.jsx'
 import ReportButton from './ReportButton.jsx'
 
@@ -41,7 +42,7 @@ export default function PostCard({ post, showResto = false, onChanged, onRemoved
     <article className={`post ${post.over ? 'post--over' : ''}`}>
       {showResto && (
         <Link to={`/restos/${post.resto._id}?onglet=actus`} className="post__resto">
-          <span>{post.resto.thumb ? <img src={post.resto.thumb} alt="" loading="lazy" /> : <PlateArt />}</span>
+          <span>{post.resto.thumb ? <img src={post.resto.thumb} alt="" loading="lazy" /> : <DishArt kind={dishOf(post.resto)} />}</span>
           <b>{post.resto.name}</b>
           <small>{post.resto.city}</small>
         </Link>

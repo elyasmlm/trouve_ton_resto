@@ -1,6 +1,7 @@
 // La vie des restos : publications, abonnements, questions
 const { ObjectId } = require('mongoose').Types;
 const Notification = require('../models/Notification');
+const Photo = require('../models/Photo');
 const Post = require('../models/Post');
 const Question = require('../models/Question');
 const Resto = require('../models/Resto');
@@ -17,11 +18,17 @@ const TEASER = { news: 'a une nouvelle', dish: 'a un nouveau plat', offer: 'prop
 
 /** Publications prêtes à afficher, avec le resto en petit et « j'aime » de la personne. */
 async function presentPosts(posts, viewer) {
-  const [cards, liked] = await Promise.all([
-    restoCards([...new Set(posts.map((p) => p.resto))]),
+  const ids = [...new Set(posts.map((p) => p.resto))];
+  const [cards, places, covers, liked] = await Promise.all([
+    restoCards(ids),
+    Resto.find({ _id: { $in: ids } }).select('geo location.street location.city').lean(),
+    Photo.aggregate([{ $match: { resto: { $in: ids } } }, { $sort: { created_at: -1 } }, { $group: { _id: '$resto', url: { $first: '$url' } } }]),
     viewer ? Post.distinct('_id', { _id: { $in: posts.map((p) => p._id) }, liked_by: viewer._id }) : [],
   ]);
   const mine = new Set(liked.map(String));
+  // de quoi montrer la publication en grand et y aller : position et grande photo du resto
+  for (const { _id, geo, location } of places) if (cards.has(String(_id))) Object.assign(cards.get(String(_id)), { geo, location });
+  for (const { _id, url } of covers) if (cards.has(String(_id))) cards.get(String(_id)).cover = url;
   const today = dayKey(new Date());
   return posts
     .filter((p) => cards.has(String(p.resto)))
