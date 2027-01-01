@@ -5,11 +5,11 @@ const { normalize, fromCategories } = require('./placeMapping');
 const PICTO = /[\p{Extended_Pictographic}\p{Regional_Indicator}\u{1F3FB}-\u{1F3FF}\u200D\uFE0F\u20E3]/gu;
 const STATION = /^\s*Ⓜ️?[^\p{Extended_Pictographic}@]*/u; // « Ⓜ️ Gare de l'Est » après une adresse
 const squash = (s) => String(s || '').replace(/\s+/g, ' ').trim();
-const bare = (s) => squash(String(s || '').replace(PICTO, ' ').replace(/[•·|:]+/g, ' ')).replace(/^[\s,.\-–]+|[\s,!\-–]+$/g, '');
+const bare = (s) => squash(String(s || '').replace(PICTO, ' ').replace(/[•·|:]+/g, ' ')).replace(/^[\s,.\-–—_]+|[\s,!\-–—_]+$/g, '');
 
 // « @mon_resto.paris » : un identifiant, pas un nom ; on en fait le meilleur nom possible
 const fromHandle = (name) => (/^[\w.]+$/.test(name) && /[_.]|^[a-z\d]+$/.test(name)
-  ? squash(name.replace(/[_.]+/g, ' ').replace(/\b(officiel|official|restaurant|resto|paris|france)\b/gi, ' ')).replace(/(^| )\p{Ll}/gu, (c) => c.toUpperCase()) || name
+  ? squash(name.replace(/[_.]+/g, ' ').replace(/\b(officiel|official|restaurant|resto|paris|france|fr)\b/gi, ' ')).replace(/(^| )\p{Ll}/gu, (c) => c.toUpperCase()) || name
   : name);
 
 const TIMES = /^(tous les|toute la|ouvert|du (?:lun|mar|mer|jeu|ven|sam|dim)|lun|mar(?:di|\b)|mer(?:credi|\b)|jeu(?:di|\b)|ven(?:dredi|\b)|sam(?:edi|\b)|dim|\d ?j|tu |ajoute)|\d ?h(?:\d\d)?\b/iu;
@@ -52,7 +52,7 @@ function readHalal(text) {
   const body = text.split('#')[0];
   // « tout n'est pas halal sur la carte », « poulet halal, mais ils servent aussi du porc » : halal en partie
   const all = text.replace(/#\S+/gu, ' ');
-  if (/\btout(?:e|es|s)?(?:\s+[\p{L}]+){0,3}\s+n['’´]?\s?e?\s?(?:est|sont)\s+pas\s+(?:tout(?:e|es|s)?\s+)?halal|\bpas\s+tout(?:e|es|s)?\s+halal/iu.test(all)) return { halal: true, note: `tout ne l’est pas${/mentionn|indiqu|pr[ée]cis[ée]/iu.test(all) ? ', c’est indiqué sur la carte' : ''}` };
+  if (/\btout(?:e|es|s)?(?:\s+[\p{L}]+){0,3}\s+n['’´]?\s?e?\s?(?:est|sont)\s+pas\s+(?:tout(?:e|es|s)?\s+)?halal|\bpas\s+tout(?:e|es|s)?\s+halal|halal[\s,]+mais\s+pas\s+tou[st]|plein de viandes? halal[^📍]{0,160}indiqué/iu.test(all)) return { halal: true, note: `tout ne l’est pas${/mentionn|indiqu|pr[ée]cis[ée]/iu.test(all) ? ', c’est indiqué sur la carte' : ''}` };
   const only = all.match(/\b(poulet|b(?:œ|oe)uf|agneau|veau|dinde|canard)\s+halal/iu)?.[1].toLowerCase();
   if (/\b(?:sert|servent|vend|vendent|proposent?)\b[^.!?]{0,25}\b(?:du|de la|des)\s+(?:porc|jambon|lardons)/iu.test(all)) return { halal: true, note: `${only ? `${only} seulement, ` : ''}du porc est aussi servi` };
   if (/\b(?:n['’´]est pas|ne sont pas|non|pas)[\s-]+(?:du tout\s+)?halal/iu.test(all)) {
@@ -63,12 +63,12 @@ function readHalal(text) {
     return { halal: true, note: dish && dish.split(' ').length <= 4 && !/^(?:ce|c|attention)\b/iu.test(dish) ? `sauf ${dish.toLowerCase()}` : 'tout ne l’est pas' };
   }
   if (only && /s[ée]par[ée]/iu.test(all)) return { halal: true, note: `${only} seulement, cuisiné à part` };
-  if (/\boptions?\b[^.!#📍]{0,40}\bhalal/iu.test(body)) return { halal: true, note: 'en option, pas toute la carte' };
+  if (/\boptions?\s[\p{L}\s,'’]{0,40}\bhalal/iu.test(body)) return { halal: true, note: 'en option, pas toute la carte' };
   const except = body.match(/halal\s*(?:,|:|\()?\s*(?:sauf|hormis|à part|excepté)\s+([^!.#📍💰⚠\n]{3,90})/iu);
   if (except) {
     // « SAUF LE WAGYU & FOIE GRAS un concept unique » : l'exception s'arrête où s'arrêtent les majuscules
     const loud = except[1].match(/^(?:[\p{Lu}'’]{2,}[\s,&]*){2,}(?!\p{Ll})/u)?.[0];
-    return { halal: true, note: `sauf ${bare(loud || except[1]).replace(/&/g, 'et').replace(/\p{Lu}/gu, (c) => c.toLowerCase())}` };
+    return { halal: true, note: `sauf ${bare((loud || except[1]).split(PICTO)[0].split(/[(*—]|\boptions?\b/u)[0]).replace(/&/g, 'et').replace(/\p{Lu}/gu, (c) => c.toLowerCase())}` };
   }
   const meat = 'poulet|b(?:œ|oe)uf|agneau|veau|dinde|canard|wagyu|viande';
   const some = body.match(new RegExp(`((?:${meat})(?:\\s*(?:,|&|et)\\s*(?:${meat}))+)\\s+halal`, 'iu'));
@@ -100,7 +100,7 @@ function readKind(text) {
 const ABROAD = /#(alger|algiers|hydra|dubai|dubaï|istanbul|marrakech|casablanca|tunis|london|londres)\b|\b(?:El Biar|Osaka|Kyoto|Tokyo|Singapour|Shanghai|Guangzhou|Yiwu|Dubaï)\b|\bau Japon\b/iu;
 const EVENT = /\b(festival|fest|salon de|march[ée] de no[ëe]l)\b/iu;
 const NOT_RESTO = /path[ée]\b|pathe|\bugc\b|cin[ée]ma|boucher|[ée]picerie|association|\bspa\b|kart\b|mosqu|librairie|secours|destock|tapis|agency|agence|salon(?! de th)|vuitton|\bdior\b|march[ée]\b|colis|deco\b|online|muslim/iu;
-const DOUBTS = [[/(?<!\b(?:sans|pas de|base de)\s)\b(porcs?|jambon|lardons?)\b/iu, 'parle de porc'], [/\bbacon\b/iu, 'parle de bacon'], [/\b(vins?|cocktails? alcoolisés?|bières?|champagne)\b/iu, 'parle d’alcool'], [/\b(pop-?up|éphémère)\b/iu, 'lieu sans doute temporaire'], [/g[ée]latine/iu, 'parle de gélatine'], [/escape ?game|laser ?game|bowling/iu, 'pas un resto ?']];
+const DOUBTS = [[/(?<!\b(?:sans|pas de|base de)\s)\b(porcs?|jambon|lardons?)\b/iu, 'parle de porc'], [/\bbacon\b/iu, 'parle de bacon'], [/\b(vins?|cocktails? alcoolisés?|bières?|champagne)\b/iu, 'parle d’alcool'], [/\b(pop-?up|éphémère)\b/iu, 'lieu sans doute temporaire'], [/(?<!sans[^.!📍]{0,20})g[ée]latine/iu, 'parle de gélatine'], [/escape ?game|laser ?game|bowling/iu, 'pas un resto ?']];
 
 // « Chez Sam - 12 Rue des Lilas 75011 » : même présentation, sans l'épingle
 const pinned = (text) => text.replace(/^([^📍#•]{2,45}?)\s*[-–•]\s*(?:📍\s*)?(?=\d[^#📍]{3,90}?\b\d{5}\b)/u, '$1 • 📍');
@@ -112,7 +112,7 @@ const findPins = (text) => (text.split('📍').slice(1).some((p) => readAddress(
 /**
  * @param {string} caption
  * @param {string} [account]  le compte qui publie : « abonne-toi à @compte » n'est pas un resto
- * @returns {{ restos: { name, street, zip }[], halal, note?, price?, cuisines, tags, doubts: string[], list: boolean, skip?: string, maybe?: string }}
+ * @returns {{ vegan: boolean, dry: boolean, restos: { name, street, zip }[], halal, note?, price?, cuisines, tags, doubts: string[], list: boolean, skip?: string, maybe?: string }}
  * `list` : plusieurs restos différents dans la même vidéo, le mot-clé halal ne dit rien de chacun.
  */
 function readCaption(caption, account = '') {
@@ -120,7 +120,7 @@ function readCaption(caption, account = '') {
   const own = account ? new RegExp(`(?:abonne[ -]?toi à|suis|suivre)?\\s*@${account.replace(/[.]/g, '\\.')}\\b`, 'giu') : null;
   const raw = own ? String(caption || '').replace(own, ' ') : String(caption || '');
   const text = findPins(pinned(raw.trim().replace(/\s{2,}|\n/g, '\u2003').replace(/ +/g, ' ').replace(/(\p{L})(\d{5})\b/gu, '$1 $2').replace(/(📍\s*\d+)(?=\p{Lu}\p{Ll})/gu, '$1 ')));
-  const about = { ...readHalal(text), price: readPrice(text), ...readKind(text), doubts: DOUBTS.filter(([re]) => re.test(text)).map(([, why]) => why), list: false };
+  const about = { ...readHalal(text), price: readPrice(text), ...readKind(text), vegan: /\boptions?\s+(?:veggie|vegan|v[ée]g[ée])|vegan friendly|100 ?% v[ée]g[ée]/iu.test(text), dry: /\b(?:sans|pas d['’]|ni) ?alcool\b/iu.test(text), doubts: DOUBTS.filter(([re]) => re.test(text)).map(([, why]) => why), list: false };
   const said = text.split('#')[0].match(/\b(?:chez|testé|teste|découvrir)\s+([\p{Lu}@][^,.!?📍–—(#\u2003]{1,40})/u)?.[1] || '';
   const called = cleanName(mentions(text.split('#')[0])[0] || '') || cleanName(said.split(PICTO)[0].split(GOES_ON)[0]);
   const none = (skip) => ({ ...about, restos: [], skip, ...(called && { maybe: called }) });
@@ -162,12 +162,14 @@ function readCaption(caption, account = '') {
 }
 
 // « C Roll sushi » et « C'Roll », « Brunch Clint Paris » et « Clint » : le même nom, sans les mots que tout le monde emploie
-const COMMON = new Set('le la les l de du des d et a au aux chez the restaurant resto brunch sushi ramen burger grill steakhouse coffee cafe shop wok buffet food house paris korean coreen barbecue bbq pizza pizzeria kebab snack officiel france opera chatelet bastille republique montmartre'.split(' '));
-function closeName(a, b) {
+const COMMON = new Set('le la les l de du des d et a au aux chez the restaurant resto brunch sushi ramen burger grill steakhouse coffee cafe shop wok buffet food street house paris korean coreen barbecue bbq pizza pizzeria kebab snack officiel france fr hot pot hotpot opera chatelet bastille republique montmartre'.split(' '));
+// `where` (ville et rue) : « BigBang Sèvres » et « Au buffet de Sèvres » n'ont que la ville en commun
+function closeName(a, b, where = '') {
+  const town = new Set(normalize(where).split(' '));
   const [x, y] = [a, b].map((s) => normalize(s).replace(/ /g, ''));
   if (!x || !y) return false;
   if (x === y || (Math.min(x.length, y.length) >= 5 && (x.includes(y) || y.includes(x)))) return true;
-  const core = (s) => normalize(s).split(' ').filter((w) => !COMMON.has(w));
+  const core = (s) => normalize(s).split(' ').filter((w) => !COMMON.has(w) && !town.has(w));
   const [m, n] = [core(a), core(b)];
   return m.length > 0 && n.length > 0 && m.join('').length >= 3 && (m.join('') === n.join('') || (m.every((w) => n.includes(w)) && m.join('').length >= 4) || (n.every((w) => m.includes(w)) && n.join('').length >= 4));
 }

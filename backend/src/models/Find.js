@@ -16,6 +16,8 @@ const findSchema = new mongoose.Schema(
     cuisines: [String], // noms
     tags: [String],
     doubts: [String],
+    vegan: Boolean, // la vidéo annonce une option végé
+    dry: Boolean, // « sans alcool »
     by: { ...str, maxlength: 60 },
     url: { ...str, maxlength: 300 },
     on: Date, // jour de la vidéo
