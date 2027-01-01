@@ -15,8 +15,9 @@ const reviewRoutes = require('./reviews');
 const photoRoutes = require('./photos');
 const ratingRoutes = require('./ratings');
 const communityRoutes = require('./restoCommunity');
+const { friendReview } = require('../services/members');
 const { deleteRestoCommunity, owns, restoCommunity } = require('../services/community');
-const { isOpenAt } = require('../utils/openHours');
+const { openState } = require('../utils/openHours');
 const { createLimiter, visitorOf } = require('../middleware/rateLimit');
 const { recordEvent, restoStats } = require('../services/stats');
 const { restoAdvice } = require('../services/advice');
@@ -100,16 +101,17 @@ router.get('/:id', loadResto, async (req, res, next) => {
   try {
     const seesRejected = req.user && (req.user.role === 'admin' || (req.resto.added_by && req.resto.added_by.equals(req.user._id)) || owns(req.user, req.resto._id));
     if (req.resto.status === 'rejected' && !seesRejected) throw httpError(404, 'Resto not found');
-    const [resto, hours, ratings, owner, community] = await Promise.all([
+    const [resto, hours, ratings, owner, community, friend] = await Promise.all([
       Resto.findById(req.resto._id).select('-siret -search_norm -__v').populate('cuisines', 'cuisine_name').lean(),
       OpenHours.findOne({ resto: req.resto._id }).lean(),
       Rating.find({ resto: req.resto._id }).lean(),
       User.exists({ restos: req.resto._id }),
       restoCommunity(req.resto._id, req.user),
+      friendReview(req.resto._id, req.user),
     ]);
     if (!req.user || (req.user.role !== 'admin' && !req.resto.added_by?.equals(req.user._id))) delete resto.added_by; // qui a ajouté la fiche ne regarde que cette personne
     // has_owner : un compte est rattaché à la fiche (sans dire lequel) ; il permet de proposer « contester ce rattachement »
-    res.json({ resto: { ...resto, open_hours: hours || null, ratings, is_open: isOpenAt(hours), has_owner: Boolean(owner), community } });
+    res.json({ resto: { ...resto, open_hours: hours || null, ratings, ...openState(hours), has_owner: Boolean(owner), community, ...(friend && { friend_review: friend }) } });
   } catch (err) {
     next(err);
   }

@@ -158,6 +158,22 @@ describe('following', () => {
     expect((await get(`/api/activity?before=${encodeURIComponent(items[0].at)}`, 'lea')).body.items).toHaveLength(1);
   });
 
+  it('quotes, on a resto, the member I follow who liked it', async () => {
+    const names = Object.keys(who);
+    const [me, friend] = names;
+    const resto = await Resto.findOne();
+    const quote = async (by) => (await get(`/api/restos/${resto._id}`, by)).body.resto.friend_review;
+    await Follow.deleteMany({});
+    await Review.deleteMany({});
+    const review = await Review.create({ resto: resto._id, user: who[friend].id, rating: 5, comment: 'Le fatteh !' });
+    expect(await quote(me)).toBeUndefined();
+    await follow(me, friend);
+    expect(await quote(me)).toMatchObject({ user: { username: friend }, rating: 5, comment: 'Le fatteh !' });
+    expect(await quote()).toBeUndefined();
+    await review.updateOne({ rating: 2 });
+    expect(await quote(me)).toBeUndefined();
+  });
+
   it('searches members by the start of their name', async () => {
     expect((await get('/api/members?q=LE', 'tom')).body.items.map((m) => m.username)).toEqual(['lea']);
     expect((await get('/api/members?q=.*', 'tom')).body.items).toEqual([]);

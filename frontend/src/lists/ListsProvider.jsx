@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import api from '../api/client.js'
+import { errorMessage } from '../api/errors.js'
 import { useAuth } from '../auth/useAuth.js'
+import Toast from '../components/Toast.jsx'
 import ListSheet from '../components/ListSheet.jsx'
 import { ListsContext } from './ListsContext.js'
 
@@ -96,17 +98,35 @@ export default function ListsProvider({ children }) {
 
   const forget = useCallback((listId) => setState((s) => ({ ...s, lists: s.lists.filter((l) => l._id !== listId) })), [])
 
+  const [toast, setToast] = useState(null)
+  const hideToast = useCallback(() => setToast(null), [])
+  // Un toucher : dans la wishlist. Les autres listes restent à un toucher de plus.
+  const keep = useCallback(
+    async (resto) => {
+      const wish = state.lists.find((l) => l.type === 'wishlist')
+      if (!wish) return setSheetResto(resto)
+      try {
+        await toggleResto(wish._id, resto._id)
+        setToast({ text: `Gardé dans « ${wish.name} »`, action: { label: 'Changer', run: () => setSheetResto(resto) } })
+      } catch (err) {
+        setToast({ text: errorMessage(err) })
+      }
+    },
+    [state.lists, toggleResto],
+  )
+
   const isSaved = useCallback((restoId) => state.lists.some((l) => l.restos.includes(restoId)), [state.lists])
   const openSheet = useCallback((resto) => setSheetResto(resto), [])
 
   const value = useMemo(
-    () => ({ lists: state.lists, status: state.status, create, createWithResto, toggleResto, update, remove, forget, replace, reload, isSaved, openSheet }),
-    [state, create, createWithResto, toggleResto, update, remove, forget, replace, reload, isSaved, openSheet],
+    () => ({ lists: state.lists, status: state.status, create, createWithResto, toggleResto, update, remove, forget, replace, reload, isSaved, keep, openSheet }),
+    [state, create, createWithResto, toggleResto, update, remove, forget, replace, reload, isSaved, keep, openSheet],
   )
 
   return (
     <ListsContext.Provider value={value}>
       {children}
+      {toast && <Toast {...toast} onClose={hideToast} />}
       {sheetResto && <ListSheet resto={sheetResto} onClose={() => setSheetResto(null)} />}
     </ListsContext.Provider>
   )

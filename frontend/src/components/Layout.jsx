@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { Link, NavLink, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { useAuth } from '../auth/useAuth.js'
 import { ChevronLeftIcon, ListIcon, LogoMark, MegaphoneIcon, PlusIcon, SearchIcon } from './Icons.jsx'
@@ -8,7 +8,7 @@ import { titleFor } from '../utils/titles.js'
 import { useMediaQuery } from '../hooks/useMediaQuery.js'
 import { useNotifications } from '../notifications/useNotifications.js'
 import Screen from '../screens/Screen.jsx'
-import { parentOf, TABS, tabOf } from '../screens/stack.js'
+import { overlay, parentOf, TABS, tabOf } from '../screens/stack.js'
 import { useScreens } from '../screens/useScreens.js'
 import LegalLinks from './LegalLinks.jsx'
 import NotificationBell from './NotificationBell.jsx'
@@ -96,7 +96,7 @@ function useSmallTitle(key) {
   const [title, setTitle] = useState('')
   useEffect(() => {
     const update = () => {
-      const h1 = document.querySelector('.screen:not([hidden]) h1')
+      const h1 = document.querySelector('.screen:not([hidden], [data-kind="over"]) h1')
       setTitle(h1 && h1.getBoundingClientRect().bottom < BAR_PX ? h1.textContent.trim() : '')
     }
     update()
@@ -107,10 +107,10 @@ function useSmallTitle(key) {
 }
 
 // Barre du haut du téléphone : revenir en arrière, et savoir où l'on est
-function PhoneBar({ canGoBack }) {
+function PhoneBar({ location, canGoBack }) {
   const { user } = useAuth()
   const navigate = useNavigate()
-  const { pathname, search, key } = useLocation()
+  const { pathname, search, key } = location
   const title = useSmallTitle(key)
   const signing = ['/connexion', '/inscription', '/mot-de-passe-oublie'].includes(pathname)
   return (
@@ -133,8 +133,7 @@ function PhoneBar({ canGoBack }) {
   )
 }
 
-function TabBar({ tab, places, onPlus }) {
-  const { pathname } = useLocation()
+function TabBar({ pathname, tab, places, onPlus }) {
   const { unread } = useNotifications()
   const item = ({ to, first, label, icon: Icon }) => {
     const here = pathname === to
@@ -209,6 +208,12 @@ export default function Layout({ routes }) {
   const { screens, id: current, reloads, reload } = stack
   const phone = useMediaQuery('(max-width: 879px)')
   const [plus, setPlus] = useState(false)
+  const navigate = useNavigate()
+  // sur téléphone, une fiche se pose sur la page d'où l'on vient ; les barres restent celles de cette page
+  const { under, steps, inside } = overlay(stack)
+  const below = phone ? under : null
+  const shown = below ? screens.find((s) => s.id === below).location : stack.location
+  const close = useCallback(() => navigate(-steps), [navigate, steps])
   usePageTitle(titleFor(pathname))
   // La page d'accueil visiteur est une page de présentation : pas de barre du bas
   const landing = pathname === '/' && !user && !guest && !loading
@@ -219,14 +224,14 @@ export default function Layout({ routes }) {
       <a className="skip" href="#contenu">
         Aller au contenu
       </a>
-      {phone ? <PhoneBar canGoBack={stack.index > 0} /> : <Header />}
+      <div className="bars" inert={Boolean(below)}>{phone ? <PhoneBar location={shown} canGoBack={stack.index > 0} /> : <Header />}</div>
       <main id="contenu" className="main">
         {screens.map((s) => (
-          <Screen key={`${s.id} ${s.version} ${reloads[s.id] || 0}`} id={s.id} routes={routes} location={s.location} active={s.id === current} back={s.back} onIdle={reload} />
+          <Screen key={`${s.id} ${s.version} ${reloads[s.id] || 0}`} id={s.id} routes={routes} location={s.location} state={s.id === current ? 'front' : s.id === below ? 'behind' : 'hidden'} back={s.back} onIdle={reload} inside={s.id === current ? inside : 0} onClose={s.id === current && below ? close : null} />
         ))}
       </main>
       <Footer />
-      {!landing && <TabBar tab={tabOf(stack)} places={places} onPlus={() => setPlus(true)} />}
+      {!landing && <TabBar pathname={shown.pathname} tab={tabOf(stack)} places={places} onPlus={() => setPlus(true)} />}
       {plus && <PlusSheet onClose={() => setPlus(false)} />}
     </div>
   )

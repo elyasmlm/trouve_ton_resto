@@ -8,6 +8,7 @@ import { useAuth } from '../auth/useAuth.js'
 import { useLists } from '../lists/useLists.js'
 import { apiParams } from '../utils/searchParams.js'
 import { useActive } from '../screens/ScreenContext.js'
+import { remember } from '../utils/known.js'
 import { distance, fmt, mapsUrl } from '../utils/resto.js'
 import { track } from '../utils/track.js'
 import { ListPlusIcon, MapIcon } from './Icons.jsx'
@@ -74,6 +75,7 @@ function Loader({ filters, coords, onData, onState }) {
       .get('/restos', { params: { ...apiParams(filters, coords), ...bbox, view: 'map', zoom: map.getZoom() } })
       .then(({ data }) => {
         if (id !== request.current) return
+        remember(data.items)
         onData(data)
         onState('ok')
         // première ouverture sans position : on cadre les résultats

@@ -4,7 +4,7 @@ import { createRoutesFromElements, Link, MemoryRouter, Navigate, Route, useNavig
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import Sheet from '../src/components/Sheet.jsx'
 import Screen from '../src/screens/Screen.jsx'
-import { advance, parentOf, start, tabOf } from '../src/screens/stack.js'
+import { advance, overlay, parentOf, start, tabOf } from '../src/screens/stack.js'
 import { useScreens } from '../src/screens/useScreens.js'
 
 afterEach(cleanup)
@@ -69,7 +69,7 @@ it('la page cachée garde son texte, et une redirection cachée ne se relance pa
   const routes = createRoutesFromElements(<><Route index element={<Home />} /><Route path="restos/:id" element={<Back />} /><Route path="compte" element={<Navigate to="/connexion" replace state={{}} />} /><Route path="connexion" element={<Back />} /></>)
   function App() {
     const s = useScreens('u')
-    return s.screens.map((x) => <Screen key={x.id} id={x.id} routes={routes} location={x.location} active={x.id === s.id} back={x.back} onIdle={s.reload} />)
+    return s.screens.map((x) => <Screen key={x.id} id={x.id} routes={routes} location={x.location} state={x.id === s.id ? "front" : "hidden"} back={x.back} onIdle={s.reload} />)
   }
   window.scrollTo = vi.fn()
   render(<MemoryRouter><App /></MemoryRouter>)
@@ -120,4 +120,15 @@ it('se ferme en la tirant vers le bas, pas pour un petit geste', () => {
   pull(400)
   expect(onClose).toHaveBeenCalledTimes(1)
   vi.useRealTimers()
+})
+
+it('pose une fiche sur la page d’où l’on vient, et sait de combien de pas revenir', () => {
+  let s = walk(start(at('/', 'a'), 'u'), ['PUSH', at('/restos/1', 'b')])
+  expect(overlay(s)).toEqual({ under: '/', steps: 1, inside: 0 })
+  s = walk(s, ['PUSH', at('/restos/1', 'c', '?onglet=avis')]) // les avis s'ouvrent dans la fiche
+  expect(overlay(s)).toEqual({ under: '/', steps: 2, inside: 1 })
+  s = walk(s, ['PUSH', at('/membres/lea', 'd')])
+  expect(overlay(s).under).toBeNull()
+  expect(overlay(walk(s, ['PUSH', at('/restos/2', 'e')])).under).toBe('d')
+  expect(overlay(start(at('/restos/1', 'a'), 'u')).under).toBeNull() // lien reçu : page entière
 })
