@@ -8,10 +8,10 @@ const { regionOf, metres } = require('./restoImport');
 const NEAR = 150; // mètres
 const KINDS = ['restaurant', 'casual_eatery', 'fast_food_restaurant', 'cafe', 'coffee_shop', 'bar'];
 
-// Le service limite le nombre de demandes par seconde : quand il dit « trop vite » (429), on attend comme il le demande
+// Le service limite le nombre de demandes par seconde : quand il dit « trop vite » (429), on attend comme il le demande. Même chose s'il a une panne passagère (5xx).
 async function askAddress(url, tries = 4) {
   const res = await fetch(url, { headers: { 'User-Agent': 'trouve-ton-resto-import/1.0' }, signal: AbortSignal.timeout(20_000) });
-  if (res.status === 429 && tries > 1) {
+  if ((res.status === 429 || res.status >= 500) && tries > 1) {
     await new Promise((done) => setTimeout(done, (Number(res.headers.get('retry-after')) || 5) * 1000));
     return askAddress(url, tries - 1);
   }
