@@ -67,7 +67,7 @@ function Header({ pathname, tab, places, onPlus, landing }) {
             <Link key={to} to={places[to] || to} className={tab === to ? 'is-active' : undefined} aria-current={pathname === to ? 'page' : undefined}>{label}</Link>
           ))}
         </nav>
-        {onSearchPage ? <div className="search" aria-hidden="true" /> : <SearchBar />}
+        {onSearchPage || landing ? <div className="search" aria-hidden="true" /> : <SearchBar />}
         <div className="header__actions">
           {!landing && <button type="button" className="icon-btn" onClick={onPlus} aria-label="Ajouter" aria-haspopup="dialog"><PlusIcon /></button>}
           {user ? (
@@ -92,7 +92,7 @@ function useSmallTitle(key) {
   useEffect(() => {
     const update = () => {
       const h1 = document.querySelector('.screen:not([hidden], [data-kind="over"]) h1')
-      setTitle(h1 && h1.getBoundingClientRect().bottom < BAR_PX ? h1.textContent.trim() : '')
+      setTitle(h1 && h1.getBoundingClientRect().bottom < BAR_PX ? (h1.dataset.title || h1.textContent).trim() : '')
     }
     update()
     window.addEventListener('scroll', update, { passive: true })
