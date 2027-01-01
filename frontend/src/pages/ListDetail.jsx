@@ -211,11 +211,10 @@ export default function ListDetail() {
           </Link>
         </div>
       ) : (
-        <div className="feed" style={{ marginTop: 22 }}>
-          {restos.map((r, i) => (
+        <div className="cards" style={{ marginTop: 22 }}>
+          {restos.map((r) => (
             <RestoCard
               key={r._id}
-              index={i}
               resto={r}
               cuisineNames={(r.cuisines || []).map((cid) => cuisineNames[cid]).filter(Boolean)}
               extra={

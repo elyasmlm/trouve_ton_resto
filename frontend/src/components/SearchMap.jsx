@@ -76,7 +76,7 @@ function Zone({ filters, coords, everywhere, covered, onData, onZone }) {
   const asked = useRef({ q: filters.q, everywhere })
   const loaded = useRef(null) // dernière zone demandée
   const front = useRef(true)
-  front.current = state === 'front'
+  front.current = state === 'front' || (state === 'behind' && !covered()) // ordinateur : la fiche est à côté, la carte vit toujours
 
   const load = useCallback(() => {
     if (!front.current || !map.getSize().x) return // carte cachée ou derrière une fiche : on garde ce qu'elle montre
@@ -136,7 +136,7 @@ function Refit() {
 }
 
 // Pendant qu'une fiche est ouverte, son resto se place au-dessus de la feuille ; ensuite la carte revient exactement où elle était
-function Focus({ target }) {
+function Focus({ target, covered }) {
   const map = useMap()
   const before = useRef(null)
   const point = pointOf(target)
@@ -147,11 +147,15 @@ function Focus({ target }) {
       before.current = null
       return
     }
+    if (!covered()) {
+      if (!map.getBounds().pad(-0.1).contains([lat, lng])) map.panTo([lat, lng])
+      return
+    }
     before.current ||= [map.getCenter(), map.getZoom()]
     const zoom = Math.max(map.getZoom(), CLOSE_ZOOM)
     const shift = map.getSize().y / 2 - window.innerHeight * 0.22
     map.flyTo(map.unproject(map.project([lat, lng], zoom).add([0, shift]), zoom), zoom, FOCUS)
-  }, [lat, lng, map])
+  }, [lat, lng, map, covered])
   return null
 }
 
@@ -215,10 +219,10 @@ export default function SearchMap({ filters, coords, cuisineNames, selected, eve
         <Zone filters={filters} coords={coords} everywhere={everywhere} covered={covered} onData={onData} onZone={onZone} />
         <Recenter to={recenter} coords={coords} covered={covered} />
         <Me coords={coords} covered={covered} />
-        <Focus target={target} />
+        <Focus target={target} covered={covered} />
         <Clusters clusters={data.clusters || []} />
         {points.map((r) => (
-          <Marker key={r._id} position={pointOf(r)} icon={restoIcon(r, kindOf(r), r._id === selected)} title={r.name} zIndexOffset={r._id === selected ? 1000 : 0} keyboard eventHandlers={{ click: () => navigate(`/restos/${r._id}`) }} />
+          <Marker key={r._id} position={pointOf(r)} icon={restoIcon(r, kindOf(r), r._id === selected)} title={r.name} zIndexOffset={r._id === selected ? 1000 : 0} keyboard eventHandlers={{ click: () => navigate(`/restos/${r._id}`, { replace: Boolean(selected) }) }} />
         ))}
       </MapContainer>
     </div>

@@ -10,29 +10,27 @@ import PostCard from '../components/PostCard.jsx'
 import { useCommunity } from '../hooks/useCommunity.js'
 import { GEO_TEXT, useGeolocation } from '../hooks/useGeolocation.js'
 
-const TABS = [['tous', 'Découvrir'], ['suivis', 'Suivis'], ['abonnements', 'Abonnements']]
+const TABS = [['tous', 'Découvrir'], ['abonnements', 'Mes abonnements']]
 
-function Posts({ followed }) {
+function Posts() {
   const geo = useGeolocation()
-  const lat = followed ? undefined : geo.coords?.lat
-  const lng = followed ? undefined : geo.coords?.lng
-  const { status, items, more, loadMore } = useCommunity({ followed, lat, lng })
+  const lat = geo.coords?.lat
+  const lng = geo.coords?.lng
+  const { status, items, more, loadMore } = useCommunity({ lat, lng })
   return (
     <>
-      {!followed && (
-        <div className="toolbar">
-          <button type="button" className="pill" aria-pressed={geo.status === 'granted'} disabled={geo.status === 'asking'} onClick={geo.status === 'granted' ? geo.clear : geo.request}>
-            <MapPinIcon /> {geo.status === 'asking' ? 'Localisation…' : 'Autour de moi'}
-          </button>
-        </div>
-      )}
-      {!followed && GEO_TEXT[geo.status] && geo.status !== 'asking' && <p className="notice notice--soft">{GEO_TEXT[geo.status]}</p>}
+      <div className="toolbar">
+        <button type="button" className="pill" aria-pressed={geo.status === 'granted'} disabled={geo.status === 'asking'} onClick={geo.status === 'granted' ? geo.clear : geo.request}>
+          <MapPinIcon /> {geo.status === 'asking' ? 'Localisation…' : 'Autour de moi'}
+        </button>
+      </div>
+      {GEO_TEXT[geo.status] && geo.status !== 'asking' && <p className="notice notice--soft">{GEO_TEXT[geo.status]}</p>}
       {status === 'loading' && <Loader kind="rows" />}
       {status === 'error' && <p className="alert">Impossible de charger les publications. Réessaie dans un instant.</p>}
       {status === 'ok' && items.length === 0 && (
         <div className="state">
-          <h2>{followed ? 'Rien de nouveau chez tes restos' : lat === undefined ? 'Aucune publication pour l’instant' : 'Rien autour de toi pour l’instant'}</h2>
-          <p>{followed ? 'Suis un resto depuis sa fiche pour voir ses nouveautés ici.' : 'Les restaurateurs publient ici leurs nouveaux plats, bons plans et événements.'}</p>
+          <h2>{lat === undefined ? 'Aucune publication pour l’instant' : 'Rien autour de toi pour l’instant'}</h2>
+          <p>Les restaurateurs publient ici leurs nouveaux plats, bons plans et événements.</p>
           <Link to="/recherche" className="btn btn--primary">Trouver un resto</Link>
         </div>
       )}
@@ -50,7 +48,7 @@ function Following() {
   }, [])
   if (error) return <p className="alert">{error}</p>
   if (!items) return <Loader kind="rows" />
-  if (!items.length) return <p className="detail__muted">Tu ne suis aucun resto. Le bouton « Suivre » est en haut de chaque fiche.</p>
+  if (!items.length) return <p className="detail__muted">Tu ne suis aucun resto. Le bouton « Suivre » est sur la fiche des restos présents dans l’appli.</p>
   return (
     <>
       <p className="detail__muted" style={{ marginBottom: 12 }}>« Me prévenir » t’envoie une notification dans l’appli à chaque publication du resto.</p>
@@ -77,18 +75,17 @@ export default function Community() {
   return (
     <section className="wrap fade-in" style={{ maxWidth: 680 }}>
       <div className="feed-head">
-        <span className="eyebrow">Communauté</span>
         <h1>La vie des restos</h1>
-        <p>Nouveaux plats, bons plans et événements, racontés par les restos eux-mêmes.{user && <> Et tes amis ? <Link to="/amis">Voir leur activité</Link></>}</p>
+        <p>Nouveaux plats, bons plans et événements, racontés par les restos eux-mêmes.</p>
       </div>
       {user && (
-        <div className="authtabs authtabs--3" role="tablist" aria-label="Communauté">
+        <div className="authtabs" role="tablist" aria-label="Communauté">
           {TABS.map(([key, label]) => (
             <button key={key} type="button" role="tab" aria-selected={tab === key} onClick={() => setParams(key === 'tous' ? {} : { onglet: key }, { replace: true })}>{label}</button>
           ))}
         </div>
       )}
-      {tab === 'abonnements' ? <Following /> : <Posts key={tab} followed={tab === 'suivis'} />}
+      {tab === 'abonnements' ? <Following /> : <Posts />}
     </section>
   )
 }

@@ -27,7 +27,6 @@ export default function Groups() {
   return (
     <section className="wrap fade-in" style={{ maxWidth: 720 }}>
       <div className="feed-head">
-        <span className="eyebrow">On mange où ?</span>
         <h1>Groupes de graille</h1>
         <p>Proposez des restos, votez, et décidez enfin.</p>
       </div>

@@ -52,7 +52,10 @@ it('« Pas pour moi » retire le resto du fil, et l’annulation le remet à sa 
   expect(await screen.findByText('Dans tes goûts : Italienne')).toBeTruthy()
   expect(screen.getAllByRole('img', { name: 'en hausse' }).length).toBeGreaterThan(0)
 
-  await userEvent.click(screen.getAllByRole('button', { name: 'Pas pour moi' })[0])
+  HTMLDialogElement.prototype.showModal = function () { this.open = true }
+  HTMLDialogElement.prototype.close = function () { this.open = false; this.dispatchEvent(new Event('close')) }
+  await userEvent.click(screen.getByLabelText('Plus d’options pour Roma'))
+  await userEvent.click(screen.getByRole('button', { name: 'Pas pour moi' }))
   expect(put).toHaveBeenCalledWith('/feed/hidden/restos/a')
   expect(screen.queryByText('Roma')).toBeNull()
   await userEvent.click(screen.getByRole('button', { name: 'Annuler' }))

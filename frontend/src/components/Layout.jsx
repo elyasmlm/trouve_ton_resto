@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Link, NavLink, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { useAuth } from '../auth/useAuth.js'
-import { ChevronLeftIcon, GearIcon, ListIcon, LogoMark, MegaphoneIcon, PlusIcon, SearchIcon } from './Icons.jsx'
+import { ChevronLeftIcon, GearIcon, LogoMark, PlusIcon, SearchIcon } from './Icons.jsx'
 import Avatar from './Avatar.jsx'
 import { usePageTitle } from '../hooks/usePageTitle.js'
 import { titleFor } from '../utils/titles.js'
@@ -53,35 +53,28 @@ function SearchBar() {
   )
 }
 
-function Header() {
+function Header({ pathname, tab, places, onPlus, landing }) {
   const { user } = useAuth()
-  const onSearchPage = useLocation().pathname === '/recherche' // la page a sa propre barre, avec suggestions
+  const onSearchPage = pathname === '/recherche' // la page a son propre champ, avec suggestions
   return (
     <header className="header">
       <div className="header__inner">
         <Brand />
+        <nav className="header__nav" aria-label="Navigation principale">
+          {!landing && NAV_ITEMS.slice(0, 3).map(({ to, label }) => (
+            <Link key={to} to={places[to] || to} className={tab === to ? 'is-active' : undefined} aria-current={pathname === to ? 'page' : undefined}>{label}</Link>
+          ))}
+        </nav>
         {onSearchPage ? <div className="search" aria-hidden="true" /> : <SearchBar />}
         <div className="header__actions">
-          <NavLink to="/listes" className="icon-btn header__desktop" aria-label="Mes listes">
-            <ListIcon />
-          </NavLink>
-          <NavLink to="/communaute" className="icon-btn header__desktop" aria-label="La vie des restos">
-            <MegaphoneIcon />
-          </NavLink>
-          <NavLink to="/ajouter" className="icon-btn header__desktop" aria-label="Ajouter un resto">
-            <PlusIcon />
-          </NavLink>
+          {!landing && <button type="button" className="icon-btn" onClick={onPlus} aria-label="Ajouter" aria-haspopup="dialog"><PlusIcon /></button>}
           {user ? (
             <>
               <NotificationBell className="icon-btn" />
-              <Link to="/compte" className="header__desktop pdp-link" aria-label="Mon compte">
-                <Avatar member={user} size={36} />
-              </Link>
+              <Link to="/compte" className="pdp-link" aria-label="Moi"><Avatar member={user} size={36} /></Link>
             </>
           ) : (
-            <Link to="/connexion" className="btn btn--primary btn--small">
-              Connexion
-            </Link>
+            <Link to="/connexion" className="btn btn--primary btn--small">Connexion</Link>
           )}
         </div>
       </div>
@@ -214,9 +207,10 @@ export default function Layout({ routes }) {
   const phone = useMediaQuery('(max-width: 879px)')
   const [plus, setPlus] = useState(false)
   const navigate = useNavigate()
-  // sur téléphone, une fiche se pose sur la page d'où l'on vient ; les barres restent celles de cette page
-  const { under, steps, inside } = overlay(stack)
-  const below = phone ? under : null
+  // une fiche se pose sur la page d'où l'on vient (feuille ou panneau) ; les barres restent celles de cette page
+  const { under: below, steps, inside } = overlay(stack)
+  // sur ordinateur, la carte reste utilisable à côté de la fiche
+  const beside = !phone && below === '/recherche'
   const shown = below ? screens.find((s) => s.id === below).location : stack.location
   const close = useCallback(() => navigate(-steps), [navigate, steps])
   usePageTitle(titleFor(pathname))
@@ -229,10 +223,10 @@ export default function Layout({ routes }) {
       <a className="skip" href="#contenu">
         Aller au contenu
       </a>
-      <div className="bars" inert={Boolean(below)}>{phone ? <PhoneBar location={shown} canGoBack={stack.index > 0} /> : <Header />}</div>
+      <div className="bars" inert={Boolean(below) && !beside}>{phone ? <PhoneBar location={shown} canGoBack={stack.index > 0} /> : <Header pathname={shown.pathname} tab={tabOf(stack)} places={places} onPlus={() => setPlus(true)} landing={landing} />}</div>
       <main id="contenu" className="main">
         {screens.map((s) => (
-          <Screen key={`${s.id} ${s.version} ${reloads[s.id] || 0}`} id={s.id} routes={routes} location={s.location} state={s.id === current ? 'front' : s.id === below ? 'behind' : 'hidden'} back={s.back} onIdle={reload} inside={s.id === current ? inside : 0} opened={s.id === below ? stack.location.pathname.split('/')[2] : null} onClose={s.id === current && below ? close : null} />
+          <Screen key={`${s.id} ${s.version} ${reloads[s.id] || 0}`} id={s.id} routes={routes} location={s.location} state={s.id === current ? 'front' : s.id === below ? 'behind' : 'hidden'} back={s.back} onIdle={reload} inside={s.id === current ? inside : 0} opened={s.id === below ? stack.location.pathname.split('/')[2] : null} onClose={s.id === current && below ? close : null} beside={beside} covered={phone && below === '/'} />
         ))}
       </main>
       <Footer />

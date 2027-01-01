@@ -150,7 +150,6 @@ export default function Security() {
   return (
     <section className="wrap fade-in" style={{ maxWidth: 560 }}>
       <div className="feed-head">
-        <span className="eyebrow">Mon compte</span>
         <h1>Connexion et sécurité</h1>
       </div>
       <MailSection />

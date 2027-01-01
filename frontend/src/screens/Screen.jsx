@@ -2,6 +2,7 @@ import { memo, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRe
 import { useRoutes } from 'react-router-dom'
 import Loader from '../components/Loader.jsx'
 import SnapSheet from '../components/SnapSheet.jsx'
+import { useMediaQuery } from '../hooks/useMediaQuery.js'
 import { TABS } from './stack.js'
 import { ScreenContext } from './ScreenContext.js'
 
@@ -32,6 +33,36 @@ function restore(root, top) {
 const SNAPS = (h) => ({ full: 44, half: Math.round(h * 0.42), closed: h + 40 })
 const CLOSE_MS = 320
 
+// Sur ordinateur : un panneau sur le côté. Il laisse la page en place, et la carte utilisable.
+function Drawer({ close, beside, children }) {
+  const [open, setOpen] = useState(false)
+  const timer = useRef(null)
+  useEffect(() => {
+    setOpen(true)
+    return () => clearTimeout(timer.current)
+  }, [])
+  const leave = useCallback(() => {
+    setOpen(false)
+    clearTimeout(timer.current)
+    timer.current = setTimeout(close, CLOSE_MS)
+  }, [close])
+  useEscape(leave)
+  return (
+    <>
+      {!beside && <div className={`over__shade ${open ? 'is-on' : ''}`} onClick={leave} />}
+      <section className={`drawer over__body ${open ? 'is-open' : ''} ${beside ? 'drawer--beside' : ''}`} aria-label="Fiche du resto">{children(leave)}</section>
+    </>
+  )
+}
+
+function useEscape(run) {
+  useEffect(() => {
+    const onKey = (e) => e.key === 'Escape' && !document.querySelector('dialog[open]') && run()
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [run])
+}
+
 // La fiche, posée sur la page d'où l'on vient : elle monte à mi-hauteur, puis on la tire en grand ou on la referme
 function Over({ close, children }) {
   const [at, setAt] = useState('closed')
@@ -45,34 +76,32 @@ function Over({ close, children }) {
     clearTimeout(timer.current)
     if (name === 'closed') timer.current = setTimeout(close, CLOSE_MS)
   }, [close])
-  useEffect(() => {
-    const onKey = (e) => e.key === 'Escape' && !document.querySelector('dialog[open]') && onSnap('closed')
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [onSnap])
   // la page du dessous s'efface à mesure que la fiche monte (--p va de 0 à 1)
   const onMove = useCallback((top, height) => {
     const p = Math.min(1, Math.max(0, (height - top) / (height * 0.58)))
     document.querySelector('.screen[data-state="behind"]')?.style.setProperty('--p', p.toFixed(3))
   }, [])
-  const context = useMemo(() => () => onSnap('closed'), [onSnap])
+  const leave = useCallback(() => onSnap('closed'), [onSnap])
+  useEscape(leave)
   return (
     <>
-      <div className={`over__shade ${at === 'full' ? 'is-on' : ''}`} onClick={context} />
+      <div className={`over__shade ${at === 'full' ? 'is-on' : ''}`} onClick={leave} />
       <SnapSheet snaps={SNAPS} at={at} onSnap={onSnap} onMove={onMove} className="snap--fiche" label="Fiche du resto">
-        {children(context)}
+        {children(leave)}
       </SnapSheet>
     </>
   )
 }
 
-function Provider({ state, close, inside, opened, children }) {
-  const value = useMemo(() => ({ state, close, inside, opened }), [state, close, inside, opened])
+function Provider({ state, close, inside, opened, covered, children }) {
+  const value = useMemo(() => ({ state, close, inside, opened, covered }), [state, close, inside, opened, covered])
   return <ScreenContext.Provider value={value}>{children}</ScreenContext.Provider>
 }
 
 /** Une page ouverte. Cachée, elle garde son adresse, son contenu et sa place. */
-export default memo(function Screen({ id, routes, location, state, back, onIdle, onClose, inside, opened }) {
+export default memo(function Screen({ id, routes, location, state, back, onIdle, onClose, inside, opened, beside, covered }) {
+  const phone = useMediaQuery('(max-width: 879px)')
+  const Panel = phone ? Over : Drawer
   const root = useRef(null)
   const inner = useRef(new Map()) // zones qui défilent dans la page (fil, liste de résultats, photos)
   const page = useRoutes(routes, location)
@@ -120,13 +149,13 @@ export default memo(function Screen({ id, routes, location, state, back, onIdle,
   }, [id, active, onIdle])
 
   const content = (close) => (
-    <Provider state={state} close={close} inside={inside} opened={opened}>
+    <Provider state={state} close={close} inside={inside} opened={opened} covered={over && covered}>
       <Suspense fallback={<Loader kind={over ? 'fiche' : 'page'} />}>{page}</Suspense>
     </Provider>
   )
   return (
-    <div ref={root} className="screen" hidden={!active} inert={state === 'behind'} data-state={state} data-kind={over ? 'over' : TABS.includes(id) ? 'tab' : 'page'} data-back={back || undefined}>
-      {over ? <Over close={sheet.current}>{content}</Over> : content(null)}
+    <div ref={root} className="screen" hidden={!active} inert={state === 'behind' && !beside} data-state={state} data-kind={over ? 'over' : TABS.includes(id) ? 'tab' : 'page'} data-back={back || undefined}>
+      {over ? <Panel close={sheet.current} beside={beside}>{content}</Panel> : content(null)}
     </div>
   )
 })

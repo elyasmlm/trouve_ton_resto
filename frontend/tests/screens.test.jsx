@@ -88,7 +88,7 @@ const touch = (el, type, y) => fireEvent[type](el, { touches: type === 'touchEnd
 beforeEach(() => {
   HTMLDialogElement.prototype.showModal = function () { this.open = true }
   HTMLDialogElement.prototype.close = function () { this.open = false; this.dispatchEvent(new Event('close')) }
-  window.matchMedia = (q) => ({ matches: q.includes('max-width') })
+  window.matchMedia = (q) => ({ matches: q.includes('max-width'), addEventListener() {}, removeEventListener() {} })
 })
 
 it('se ferme en la tirant vers le bas, pas pour un petit geste', () => {

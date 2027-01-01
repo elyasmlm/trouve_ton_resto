@@ -15,7 +15,6 @@ export default function ProfileEdit() {
   return (
     <section className="wrap fade-in" style={{ maxWidth: 560 }}>
       <div className="feed-head">
-        <span className="eyebrow">Mon compte</span>
         <h1>Modifier mon profil</h1>
       </div>
       <div className="authtabs authtabs--3" role="tablist" aria-label="Personnalisation du profil">

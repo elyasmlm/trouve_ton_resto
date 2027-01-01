@@ -117,7 +117,6 @@ export default function MesRestos() {
   return (
     <section className="wrap fade-in" style={{ maxWidth: 720 }}>
       <div className="feed-head">
-        <span className="eyebrow">{welcome ? 'Bienvenue' : 'Espace restaurateur'}</span>
         <h1>{welcome ? 'Quels sont tes restaurants ?' : 'Mes restaurants'}</h1>
         <p>Cherche ton restaurant par son nom. Tu peux en choisir plusieurs si tu as une chaîne ou plusieurs adresses.</p>
       </div>

@@ -75,7 +75,6 @@ export default function Tastes() {
   return (
     <section className="wrap fade-in" style={{ maxWidth: 640 }}>
       <div className="feed-head">
-        <span className="eyebrow">Mon compte</span>
         <h1>Mon algorithme</h1>
         <p>Ce que ton fil a compris de toi. Tu es seul à le voir, et tu peux tout corriger.</p>
       </div>

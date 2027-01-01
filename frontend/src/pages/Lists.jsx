@@ -32,7 +32,6 @@ export default function Lists() {
   return (
     <section className="wrap fade-in">
       <div className="feed-head">
-        <span className="eyebrow">Tes envies</span>
         <h1>Mes listes</h1>
         <p>Garde tes envies, retrouve tes restos testés et partage tes bonnes adresses.</p>
       </div>
