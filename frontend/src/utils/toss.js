@@ -1,179 +1,117 @@
-// Une petite physique de mots : chaque mot est une barre lourde qui tombe, pivote, s'empile et se lance. Pur calcul, sans rien de la page.
-const GRAVITY = 3000 // px/s²
-const MAX_SPEED = 3400
-const PASSES = 8
-const AIR = 0.999
-const RUB = 0.94 // freine un mot qui en touche un autre : du lourd, pas du rebond
-const THUD = 0.22 // petit rebond contre le sol
-const LEVEL = 1800 // les mots cherchent l'horizontale, pour rester lisibles
-const PULL = 9000 // la boussole attire un mot lancé qui passe près d'elle
-const HOT_S = 1.4 // après un lancer, le mot peut entrer dans la boussole pendant ce temps-là
+// Une petite physique de ronds : des plats qui tombent, rebondissent, s'empilent et se lancent. Pur calcul, sans rien de la page.
+const GRAVITY = 2600 // px/s²
+const BOUNCE = 0.38
+const STILL_PX = 4 // un plat qui reste dans ce rayon est posé, même s'il frémit
+const TIRE = 1.5 // la pile se fatigue : elle est de plus en plus freinée, jusqu'à se poser
+const MAX_TIRED = 9
 const LAST_S = 9 // au-delà, ce qui glisse encore ne se voit plus : on arrête tout
-const STILL_PX = 3 // un mot qui reste dans ce rayon est posé, même s'il frémit
-const TIRE = 0.035 // la pile se fatigue : elle est de plus en plus freinée, jusqu'à se poser
+const GRIP = 0.12 // part de la glisse perdue à chaque contact
+const MAX_SPEED = 3200
+const PULL = 7000 // la boussole attire un plat lancé qui passe près d'elle
+const HOT_S = 1.4 // après un lancer, le plat peut entrer dans la boussole pendant ce temps-là
 
-/**
- * bodies : { r (demi-épaisseur), len (longueur entre les deux bouts), a: {x, y, px, py}, b: {…} }, `px, py` étant la position d'avant.
- * hole : { x, y, r }, la boussole.
- */
+/** bodies : { x, y, r, vx, vy, a (angle), w (rotation) }. hole : { x, y, r }, la boussole. */
 export const createWorld = ({ width, height, hole, bodies }) => ({ width, height, hole, bodies, calm: 0, age: 0 })
 
 /** Quelque chose vient de bouger : la scène se réveille. */
 export const stir = (world) => Object.assign(world, { calm: 0, age: 0 })
 
-export const center = ({ a, b }) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, angle: Math.atan2(b.y - a.y, b.x - a.x) })
-
-/** Pose un mot à un endroit, à l'arrêt. */
-export function place(body, x, y, angle) {
-  const [dx, dy] = [(Math.cos(angle) * body.len) / 2, (Math.sin(angle) * body.len) / 2]
-  body.a = { x: x - dx, y: y - dy, px: x - dx, py: y - dy }
-  body.b = { x: x + dx, y: y + dy, px: x + dx, py: y + dy }
-  return body
+const touch = (b, nx, ny, depth) => {
+  b.x += nx * depth
+  b.y += ny * depth
+  const into = b.vx * nx + b.vy * ny
+  if (into >= 0) return
+  b.vx -= (1 + BOUNCE) * into * nx
+  b.vy -= (1 + BOUNCE) * into * ny
+  const slide = -b.vx * ny + b.vy * nx
+  b.vx += GRIP * slide * ny
+  b.vy -= GRIP * slide * nx
+  b.w = b.w * 0.8 + (slide / b.r) * 0.2
 }
 
-// Pousse le mot au point `t` (0 = premier bout, 1 = second)
-function push({ a, b }, t, dx, dy) {
-  const k = 1 / ((1 - t) ** 2 + t ** 2)
-  a.x += dx * (1 - t) * k
-  a.y += dy * (1 - t) * k
-  b.x += dx * t * k
-  b.y += dy * t * k
+function pair(a, b) {
+  if (a.hot || b.hot) return // un plat lancé passe devant les autres
+  const dx = b.x - a.x
+  const dy = b.y - a.y
+  const gap = Math.hypot(dx, dy) || 0.01
+  const depth = a.r + b.r - gap
+  if (depth <= 0) return
+  const [nx, ny] = [dx / gap, dy / gap]
+  const share = a.held ? 0 : b.held ? 1 : 0.5 // un plat tenu pousse les autres sans reculer
+  a.x -= nx * depth * share
+  a.y -= ny * depth * share
+  b.x += nx * depth * (1 - share)
+  b.y += ny * depth * (1 - share)
+  const into = (b.vx - a.vx) * nx + (b.vy - a.vy) * ny
+  if (into >= 0) return
+  const push = -(1 + BOUNCE) * into
+  a.vx -= push * share * nx
+  a.vy -= push * share * ny
+  b.vx += push * (1 - share) * nx
+  b.vy += push * (1 - share) * ny
 }
 
-const nearest = ({ a, b }, p) => {
-  const [dx, dy] = [b.x - a.x, b.y - a.y]
-  return Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / (dx * dx + dy * dy || 1)))
-}
-const at = ({ a, b }, t) => ({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t })
-
-const side = (p, q, o) => (q.x - p.x) * (o.y - p.y) - (q.y - p.y) * (o.x - p.x)
-const cross = (m, n) => side(m.a, m.b, n.a) * side(m.a, m.b, n.b) < 0 && side(n.a, n.b, m.a) * side(n.a, n.b, m.b) < 0
-
-function pair(m, n) {
-  if (m.hot || n.hot) return // un mot lancé passe devant les autres
-  const [c, d] = [center(m), center(n)]
-  const room = m.r + n.r
-  if (Math.hypot(c.x - d.x, c.y - d.y) > (m.len + n.len) / 2 + room) return
-  const [mine, yours] = m.held ? [0, 1] : n.held ? [1, 0] : [0.5, 0.5] // un mot tenu pousse les autres sans reculer
-  if (cross(m, n)) {
-    const gap = Math.hypot(d.x - c.x, d.y - c.y) || 0.01
-    const [nx, ny] = [(d.x - c.x) / gap || 0, (d.y - c.y) / gap || 1]
-    push(m, 0.5, -nx * 3 * mine, -ny * 3 * mine)
-    push(n, 0.5, nx * 3 * yours, ny * 3 * yours)
-    m.rub = n.rub = true
-    return
-  }
-  for (const [x, tx, y, ofX, ofY] of [[m, 0, n, mine, yours], [m, 1, n, mine, yours], [n, 0, m, yours, mine], [n, 1, m, yours, mine]]) {
-    const p = tx ? x.b : x.a
-    const ty = nearest(y, p)
-    const q = at(y, ty)
-    const gap = Math.hypot(p.x - q.x, p.y - q.y) || 0.01
-    const depth = room - gap
-    if (depth <= 0) continue
-    const [nx, ny] = [(p.x - q.x) / gap, (p.y - q.y) / gap]
-    push(x, tx, nx * depth * ofX, ny * depth * ofX)
-    push(y, ty, -nx * depth * ofY, -ny * depth * ofY)
-    m.rub = n.rub = true
-  }
-}
-
-function walls(body, { width, height, hole }) {
-  const { r } = body
-  for (const p of [body.a, body.b]) {
-    if (p.x < r) p.x = r
-    if (p.x > width - r) p.x = width - r
-    if (p.y > height - r) {
-      const fall = p.y - p.py
-      p.y = height - r
-      p.py = p.y + (fall > 3 ? fall * THUD : 0)
-      body.rub = true
-    }
-  }
-  if (body.hot) return
-  const t = nearest(body, hole)
-  const q = at(body, t)
-  const gap = Math.hypot(q.x - hole.x, q.y - hole.y) || 0.01
-  const depth = hole.r + r - gap
-  if (depth > 0) {
-    push(body, t, ((q.x - hole.x) / gap) * depth, ((q.y - hole.y) / gap) * depth)
-    body.rub = true
-  }
-}
-
-const stiff = (body) => {
-  const { a, b, len } = body
-  const now = Math.hypot(b.x - a.x, b.y - a.y) || 0.01
-  const k = (now - len) / now / 2
-  const [dx, dy] = [(b.x - a.x) * k, (b.y - a.y) * k]
-  a.x += dx
-  a.y += dy
-  b.x -= dx
-  b.y -= dy
-}
-
-/** Avance de `dt` secondes (toujours le même pas). Rend le mot avalé par la boussole, s'il y en a un. */
+/** Avance de `dt` secondes. Rend le plat avalé par la boussole, s'il y en a un. */
 export function step(world, dt) {
-  const { hole, bodies } = world
-  world.age += dt
-  const tired = 1 - Math.min(0.3, Math.max(0, world.age - 2.5) * TIRE)
-  const top = MAX_SPEED * dt
-  for (const body of bodies) {
-    if (body.held) continue
-    const keep = body.hot ? 1 : AIR * tired * (body.rub ? RUB : 1)
-    body.rub = false
-    body.hot = Math.max(0, (body.hot || 0) - dt)
-    const c = center(body)
-    const gap = Math.hypot(hole.x - c.x, hole.y - c.y) || 0.01
-    const nearing = (body.a.x - body.a.px) * (hole.x - c.x) + (body.a.y - body.a.py) * (hole.y - c.y) > 0
-    const pull = body.hot && nearing && gap < hole.r * 1.6 ? PULL / gap : 0
-    const upright = body.hot ? 0 : Math.sin(c.angle / 2) * LEVEL * dt * dt
-    for (const p of [body.a, body.b]) {
-      const way = p === body.a ? upright : -upright
-      let vx = (p.x - p.px) * keep + (hole.x - c.x) * pull * dt * dt - way * Math.sin(c.angle)
-      let vy = (p.y - p.py) * keep + (GRAVITY + (hole.y - c.y) * pull) * dt * dt + way * Math.cos(c.angle)
-      const speed = Math.hypot(vx, vy)
-      if (speed > top) [vx, vy] = [(vx * top) / speed, (vy * top) / speed]
-      ;[p.px, p.py] = [p.x, p.y]
-      p.x += vx
-      p.y += vy
-    }
-  }
-  for (let pass = 0; pass < PASSES; pass += 1) {
-    for (let i = 0; i < bodies.length; i += 1) for (let j = i + 1; j < bodies.length; j += 1) pair(bodies[i], bodies[j])
-    for (const body of bodies) {
-      if (body.held) continue
-      stiff(body)
-      walls(body, world)
-    }
-  }
+  const { width, height, hole, bodies } = world
   let eaten = null
+  world.age += dt
+  const slow = Math.exp(-Math.min(MAX_TIRED, Math.max(0, world.age - 2) * TIRE) * dt)
+  for (const b of bodies) {
+    if (b.held) continue
+    b.hot = Math.max(0, (b.hot || 0) - dt)
+    b.vy += GRAVITY * dt
+    const gap = Math.hypot(hole.x - b.x, hole.y - b.y) || 0.01
+    if (b.hot && gap < hole.r * 2) {
+      b.vx += ((hole.x - b.x) / gap) * PULL * dt
+      b.vy += ((hole.y - b.y) / gap) * PULL * dt
+    }
+    if (!b.hot) {
+      b.vx *= slow
+      b.vy *= slow
+      b.w *= slow
+    }
+    const speed = Math.hypot(b.vx, b.vy)
+    if (speed > MAX_SPEED) {
+      b.vx *= MAX_SPEED / speed
+      b.vy *= MAX_SPEED / speed
+    }
+    b.x += b.vx * dt
+    b.y += b.vy * dt
+    b.a += b.w * dt
+  }
+  for (let pass = 0; pass < 3; pass += 1) {
+    for (let i = 0; i < bodies.length; i += 1) for (let j = i + 1; j < bodies.length; j += 1) pair(bodies[i], bodies[j])
+    for (const b of bodies) {
+      if (b.held) continue
+      const dx = b.x - hole.x
+      const dy = b.y - hole.y
+      const gap = Math.hypot(dx, dy) || 0.01
+      if (b.hot) {
+        if (gap < hole.r * 0.7) eaten ||= b
+      } else if (gap < hole.r + b.r) touch(b, dx / gap, dy / gap, hole.r + b.r - gap)
+      if (b.x < b.r) touch(b, 1, 0, b.r - b.x)
+      if (b.x > width - b.r) touch(b, -1, 0, b.x - width + b.r)
+      if (b.y > height - b.r) touch(b, 0, -1, b.y - height + b.r)
+    }
+  }
   let moving = false
-  for (const body of bodies) {
-    const c = center(body)
-    if (body.hot && Math.hypot(c.x - hole.x, c.y - hole.y) < hole.r * 0.75) eaten ||= body
-    const quiet = !body.held && !body.hot && (world.age > LAST_S || (body.rest && Math.hypot(c.x - body.rest.x, c.y - body.rest.y) < STILL_PX))
-    if (quiet) continue
-    body.rest = c
+  for (const b of bodies) {
+    if (!b.held && !b.hot && (world.age > LAST_S || Math.hypot(b.x - b.restX, b.y - b.restY) < STILL_PX)) continue
+    b.restX = b.x
+    b.restY = b.y
     moving = true
   }
   world.calm = moving ? 0 : world.calm + dt
   return eaten
 }
 
-/** Lance un mot (vitesse en px/s) : il pourra entrer dans la boussole. */
-export function toss(body, vx, vy, dt) {
-  body.held = false
-  body.hot = HOT_S
-  for (const p of [body.a, body.b]) Object.assign(p, { px: p.x - vx * dt, py: p.y - vy * dt })
+/** Lance un plat : il pourra entrer dans la boussole. */
+export function toss(body, vx, vy) {
+  Object.assign(body, { held: false, vx, vy, w: vx / body.r / 2, hot: HOT_S })
 }
 
-/** Mots rangés au-dessus de l'écran, presque à plat, prêts à tomber les uns après les autres. */
-export function rain({ width, words, random = Math.random }) {
-  let y = -40
-  return words.map(({ r, len }, i) => {
-    const room = Math.max(0, width / 2 - len - 2 * r) // un mot à gauche, un mot à droite
-    const x = len / 2 + r + random() * room
-    y -= r * 3
-    return place({ r, len }, i % 2 ? width - x : x, y, (random() - 0.5) * 0.9)
-  })
+/** Plats rangés au-dessus de l'écran, prêts à tomber les uns après les autres. */
+export function rain({ width, sizes, random = Math.random }) {
+  return sizes.map((r, i) => ({ x: r + random() * (width - 2 * r), y: -r - i * r * 1.5, r, vx: (random() - 0.5) * 300, vy: 0, a: (random() - 0.5) * 60, w: (random() - 0.5) * 6 }))
 }
