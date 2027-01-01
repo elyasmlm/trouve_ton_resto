@@ -68,6 +68,7 @@ Pour rafraîchir le catalogue : `npm run import:places`, puis `npm run import:re
 
 - `--save` publie les lignes sûres : adresse retrouvée au bon numéro, et « halal » écrit dans la description.
 - `--queue` envoie les autres dans l'espace admin, onglet « Repérés ». Elles restent hors du site tant que l'équipe ne les a pas ajoutées.
+- Une vidéo qui nomme un resto sans donner son adresse : si un seul lieu porte ce nom exact en Île-de-France, il est proposé dans « Repérés », jamais publié tout seul.
 - `--all-halal` : le compte ne montre que du halal et c'est vérifié. Le halal n'est alors plus un motif de doute ; l'adresse, une fermeture possible et les classements de plusieurs lieux sans le mot « halal » le restent.
 - `--since 2025` range aussi parmi elles les restos des vidéos plus anciennes.
 
