@@ -6,7 +6,7 @@
  *   npm run import:captions -- .cache/tiktok/compte.json --queue         # envoie les lignes « à voir » dans la vérification de l'équipe
  *   npm run import:captions -- .cache/tiktok/compte.json --save --skip 4,12    # publie les lignes prêtes, sauf la 4 et la 12
  *   --since 2025 : les vidéos d'avant cette année sont « à voir », même si tout le reste est sûr
- *   --all-halal : le compte ne montre que du halal, même quand la description ne le dit pas
+ *   --all-halal : le compte ne montre que du halal, c'est vérifié : le halal n'est plus un motif de doute (description muette, bacon, vieille vidéo)
  *
  * Seuls des faits sont repris (nom, adresse, budget, type de cuisine, halal et ses exceptions), jamais le texte de l'auteur.
  * L'adresse est vérifiée par le service d'adresses de l'État. Un resto déjà sur le site est complété, jamais doublé.
@@ -46,7 +46,7 @@ async function study(row) {
   }
   // le lieu n'est dans aucune base d'aujourd'hui et la vidéo date : il a peut-être fermé
   const old = row.on && Date.now() - row.on > OLD && !found.known && !found.place;
-  if (!old && row.on && row.on.getFullYear() < since) return { ...row, at, ...found, doubts: [`vidéo de ${row.on.getFullYear()} : halal à reconfirmer`, ...row.doubts] };
+  if (!old && !allHalal && row.on && row.on.getFullYear() < since) return { ...row, at, ...found, doubts: [`vidéo de ${row.on.getFullYear()} : halal à reconfirmer`, ...row.doubts] };
   return { ...row, at, ...found, ...(old && { doubts: [`vidéo de ${row.on.getFullYear()} et aucun lieu connu à cette adresse : peut-être fermé`, ...row.doubts] }) };
 }
 
@@ -69,7 +69,7 @@ async function main() {
       const key = `${r.street} ${r.zip}`.toLowerCase();
       if (seen.has(key)) continue; // même adresse dans une autre vidéo
       seen.add(key);
-      const doubts = [...about.doubts];
+      const doubts = about.doubts.filter((d) => !allHalal || !/^parle de porc|^parle d’alcool/.test(d));
       if (list && !allHalal) doubts.push('liste de plusieurs restos : halal à vérifier pour celui-ci');
       if (!about.halal && !allHalal) doubts.push('« halal » n’est pas écrit');
       // dans une liste, le prix et la cuisine ne sont pas ceux de chaque resto
