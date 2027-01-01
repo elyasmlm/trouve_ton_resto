@@ -248,7 +248,7 @@ export default function AddResto() {
       )}
 
       {phase === 'photos' && target && (
-        <form className="form" onSubmit={submit}>
+        <form data-guard className="form" onSubmit={submit}>
           <p className="auth__sub">
             Ajoute tes photos de <strong>{target.name}</strong>.
           </p>
@@ -270,7 +270,7 @@ export default function AddResto() {
       )}
 
       {phase === 'form' && (
-        <form className="form" onSubmit={submit}>
+        <form data-guard className="form" onSubmit={submit}>
           {prefill && (
             <div className="notice notice--soft prefill" role="status">
               <strong>

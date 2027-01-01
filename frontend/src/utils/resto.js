@@ -1,4 +1,7 @@
 // Petits formateurs partagés par les cartes de resto (liste) et les écrans du fil mobile
+const french = new Intl.NumberFormat('fr')
+/** 11737 -> « 11 737 ». */
+export const number = (n) => french.format(n)
 export const fmt = (n) => n.toFixed(1).replace('.', ',')
 
 export const distance = (m) =>

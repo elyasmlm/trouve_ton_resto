@@ -5,6 +5,7 @@ import { useAuth } from '../auth/useAuth.js'
 import { isVideo } from '../utils/resto.js'
 import PhotoPicker from './PhotoPicker.jsx'
 import Sheet from './Sheet.jsx'
+import { ask } from '../utils/ask.js'
 
 // Ajouter des photos à une fiche existante, et retirer les siennes (ou toutes, pour son restaurateur)
 export default function PhotosSheet({ resto, photos, onChange, onClose }) {
@@ -35,8 +36,8 @@ export default function PhotosSheet({ resto, photos, onChange, onClose }) {
       onChange([...added.map((p) => ({ ...p, user: { _id: user._id, username: user.username } })), ...photos])
       sheet.current?.close()
     })
-  const remove = (photo) =>
-    window.confirm('Supprimer cette photo ?') &&
+  const remove = async (photo) =>
+    (await ask('Supprimer cette photo ?', { action: 'Supprimer', danger: true })) &&
     run(async () => {
       await api.delete(`/restos/${resto._id}/photos/${photo._id}`)
       onChange(photos.filter((p) => p._id !== photo._id))

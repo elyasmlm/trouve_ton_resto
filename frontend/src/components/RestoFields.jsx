@@ -7,13 +7,13 @@ export default function RestoFields({ form, set, setForm, cuisines, dietError, s
     <>
     <fieldset className="fieldset">
       <legend>Adresse</legend>
-      <Field label="Rue">{(id) => <input id={id} value={form.street} onChange={set('street')} required autoComplete="street-address" />}</Field>
+      <Field label="Rue">{(id) => <input id={id} value={form.street} onChange={set('street')} required autoComplete="street-address" maxLength={200} />}</Field>
       <div className="form-grid">
         <Field label="Code postal">{(id) => <input id={id} value={form.zip} onChange={set('zip')} required inputMode="numeric" autoComplete="postal-code" maxLength={12} />}</Field>
-        <Field label="Ville">{(id) => <input id={id} value={form.city} onChange={set('city')} required autoComplete="address-level2" />}</Field>
+        <Field label="Ville">{(id) => <input id={id} value={form.city} onChange={set('city')} required autoComplete="address-level2" maxLength={100} />}</Field>
       </div>
       <div className="form-grid">
-        <Field label="Région">{(id) => <input id={id} value={form.state} onChange={set('state')} required autoComplete="address-level1" />}</Field>
+        <Field label="Région">{(id) => <input id={id} value={form.state} onChange={set('state')} required autoComplete="address-level1" maxLength={100} />}</Field>
         <Field label="Pays">
           {(id) => (
             <select id={id} value={form.country} onChange={set('country')}>

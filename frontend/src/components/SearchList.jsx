@@ -2,6 +2,7 @@ import Dial from './Dial.jsx'
 import Loader from './Loader.jsx'
 import RestoRow from './RestoRow.jsx'
 import SearchHints from './SearchHints.jsx'
+import { number } from '../utils/resto.js'
 
 // Les restos de la partie visible de la carte, en liste
 export default function SearchList({ results, cuisineNames, filtered, zoned, hasPosition, onClear, onEverywhere, onLocate }) {
@@ -32,7 +33,7 @@ export default function SearchList({ results, cuisineNames, filtered, zoned, has
       )}
       {items.length > 0 && (
         <>
-          <p className="sp__count" role="status">{total} resto{total > 1 ? 's' : ''}{zoned ? ' dans cette zone' : ''}</p>
+          <p className="sp__count" role="status">{number(total)} resto{total > 1 ? 's' : ''}{zoned ? ' dans cette zone' : ''}</p>
           <ul className={status === 'loading' ? 'rrows is-stale' : 'rrows'}>
             {items.map((r) => <RestoRow key={r._id} resto={r} cuisineNames={(r.cuisines || []).map((id) => cuisineNames[id]).filter(Boolean)} onAdHidden={results.removeAd} />)}
           </ul>

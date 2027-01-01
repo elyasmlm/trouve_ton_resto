@@ -16,6 +16,7 @@ import { BadgeCheckIcon, DotsIcon, ShareIcon } from './Icons.jsx'
 import KeepButton from './KeepButton.jsx'
 import ReelMenu from './ReelMenu.jsx'
 import ShareButton from './ShareButton.jsx'
+import { initialOf } from '../utils/members.js'
 
 // Une teinte de fond stable par resto quand il n'a pas encore de photo
 const hueOf = (name) => [...name].reduce((n, c) => (n + c.charCodeAt(0)) % 3, 0)
@@ -98,7 +99,7 @@ export default function ReelCard({ resto: r, cuisineNames = [], f, onSeen }) {
         <Link to={`/restos/${r._id}`} className="reel__info">
           {(r.ad || why) && (
             <span className="reel__why">
-              {r.ad ? <em>Sponsorisé</em> : r.why.type === 'friend' && <i aria-hidden="true">{r.why.name[0]}</i>}
+              {r.ad ? <em>Sponsorisé</em> : r.why.type === 'friend' && <i aria-hidden="true">{initialOf(r.why.name)}</i>}
               {!r.ad && why}
             </span>
           )}

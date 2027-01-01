@@ -7,6 +7,7 @@ import { ago } from '../utils/posts.js'
 import Loader from './Loader.jsx'
 import MemberLink from './MemberLink.jsx'
 import ReportButton from './ReportButton.jsx'
+import { ask } from '../utils/ask.js'
 
 const IDEAS = ['On peut réserver ?', 'Toute la viande est halal ?', 'Il y a des plats végétariens ?', 'Il y a une terrasse ?', 'On peut venir avec une poussette ?', 'Vous livrez ?']
 
@@ -83,7 +84,7 @@ function Question({ q, resto, isOwner, onChanged, onRemoved }) {
             <button type="button" className={mine ? 'btn btn--link' : 'btn btn--secondary btn--small'} onClick={() => setAnswering(true)}>{mine ? 'Modifier ma réponse' : 'Répondre'}</button>
           )}
           {mine && !q.by_resto && <button type="button" className="btn btn--link" onClick={() => run(async () => onChanged((await api.delete(`${url}/answer`)).data.question))}>Retirer ma réponse</button>}
-          {canDelete && <button type="button" className="btn btn--link" onClick={() => window.confirm('Supprimer cette question et ses réponses ?') && run(async () => { await api.delete(url); onRemoved(q._id) })}>Supprimer la question</button>}
+          {canDelete && <button type="button" className="btn btn--link" onClick={async () => (await ask('Supprimer cette question ?', { text: 'Ses réponses partent avec elle.', action: 'Supprimer', danger: true })) && run(async () => { await api.delete(url); onRemoved(q._id) })}>Supprimer la question</button>}
         </div>
       )}
       {error && <p className="alert" role="alert">{error}</p>}

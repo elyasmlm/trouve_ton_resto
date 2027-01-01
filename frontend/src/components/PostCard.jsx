@@ -8,6 +8,9 @@ import { dishOf } from '../utils/dish.js'
 import DishArt from './DishArt.jsx'
 import PostForm from './PostForm.jsx'
 import ReportButton from './ReportButton.jsx'
+import { ask } from '../utils/ask.js'
+import LongText from './LongText.jsx'
+import Picture from './Picture.jsx'
 
 function Like({ post }) {
   const { user } = useAuth()
@@ -29,7 +32,7 @@ export default function PostCard({ post, showResto = false, onChanged, onRemoved
   const [error, setError] = useState('')
   const when = postDay(post)
   const remove = async () => {
-    if (!window.confirm('Supprimer cette publication ?')) return
+    if (!(await ask('Supprimer cette publication ?', { action: 'Supprimer', danger: true }))) return
     try {
       await api.delete(`/restos/${post.resto._id}/posts/${post._id}`)
       onRemoved(post._id)
@@ -42,7 +45,7 @@ export default function PostCard({ post, showResto = false, onChanged, onRemoved
     <article className={`post ${post.over ? 'post--over' : ''}`}>
       {showResto && (
         <Link to={`/restos/${post.resto._id}?onglet=actus`} className="post__resto">
-          <span>{post.resto.thumb ? <img src={post.resto.thumb} alt="" loading="lazy" /> : <DishArt kind={dishOf(post.resto)} />}</span>
+          <span><Picture src={post.resto.thumb} fallback={<DishArt kind={dishOf(post.resto)} />} /></span>
           <b>{post.resto.name}</b>
           <small>{post.resto.city}</small>
         </Link>
@@ -56,8 +59,8 @@ export default function PostCard({ post, showResto = false, onChanged, onRemoved
         <PostForm restoId={post.resto._id} post={post} onCancel={() => setEditing(false)} onSaved={(next) => { setEditing(false); onChanged(next) }} />
       ) : (
         <>
-          <p>{post.text}</p>
-          {post.photo && <img className="post__photo" src={post.photo.url} alt={`Photo publiée par ${post.resto.name}`} loading="lazy" />}
+          <LongText>{post.text}</LongText>
+          {post.photo && <Picture className="post__photo" src={post.photo.url} alt={`Photo publiée par ${post.resto.name}`} />}
           <div className="post__actions">
             <Like key={`${post._id}${post.liked}`} post={post} />
             {post.can_edit && onChanged ? (

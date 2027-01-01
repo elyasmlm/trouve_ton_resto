@@ -9,10 +9,11 @@ import { wayTo } from '../utils/way.js'
 import AdNote from './AdNote.jsx'
 import DishArt from './DishArt.jsx'
 import { BadgeCheckIcon, StarIcon } from './Icons.jsx'
+import Picture from './Picture.jsx'
 
 // Petite photo ronde ou carrée d'un resto, ou son dessin s'il n'en a pas
 export function Thumb({ src, kind, className = 'thumb' }) {
-  return <span className={className}>{src ? <img src={src} alt="" loading="lazy" draggable="false" /> : <DishArt kind={kind} />}</span>
+  return <span className={className}><Picture src={src} fallback={<DishArt kind={kind} />} /></span>
 }
 
 // Un resto en une ligne : photo, nom, état, et une petite aiguille qui montre sa direction
@@ -29,7 +30,7 @@ export default function RestoRow({ resto: r, cuisineNames = [], onAdHidden }) {
         <Thumb src={r.photos?.[0]?.thumb} kind={dishOf(r, cuisineNames)} />
         <span className="rrow__text">
           {r.ad && <em className="rrow__ad">Sponsorisé</em>}
-          <b>{r.name} {r.verified && <BadgeCheckIcon className="badge" role="img" aria-label="Resto vérifié" />}</b>
+          <b title={r.name}>{r.name} {r.verified && <BadgeCheckIcon className="badge" role="img" aria-label="Resto vérifié" />}</b>
           {status && <span className={r.is_open ? 'fiche__open' : 'fiche__open is-closed'}>{status}</span>}
           <span className="rrow__sub">
             {r.rating_avg != null && <><StarIcon /> {fmt(r.rating_avg)} · </>}
@@ -42,7 +43,7 @@ export default function RestoRow({ resto: r, cuisineNames = [], onAdHidden }) {
             {distance(way.meters)}
           </span>
         ) : (
-          <span className="rrow__way">{r.location?.city}</span>
+          <span className="rrow__way" title={r.location?.city}><span>{r.location?.city}</span></span>
         )}
       </Link>
       {r.ad && onAdHidden && <AdNote resto={r} onHidden={onAdHidden} />}

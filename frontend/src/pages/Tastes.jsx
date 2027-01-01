@@ -4,6 +4,7 @@ import api from '../api/client.js'
 import { errorMessage } from '../api/errors.js'
 import { useAuth } from '../auth/useAuth.js'
 import Loader from '../components/Loader.jsx'
+import { ask } from '../utils/ask.js'
 
 const SOURCE = {
   chosen: () => 'Choisi dans tes préférences',
@@ -65,8 +66,8 @@ export default function Tastes() {
   const restore = (what, ref) => run(() => api.delete(url(what, ref)))
   const learn = (enabled) =>
     run(async () => updateUser((await api.put('/feed/learning', { enabled })).data.user), enabled ? 'C’est reparti, ton fil apprend.' : 'Ton fil n’apprend plus, et ce qu’il avait retenu est effacé.')
-  const reset = () => {
-    if (!window.confirm('Repartir de zéro ? Ce que ton fil a retenu de tes visites et recherches, et ce que tu as écarté, sera effacé.')) return
+  const reset = async () => {
+    if (!(await ask('Repartir de zéro ?', { text: 'Ce que ton fil a retenu de tes visites et recherches, et ce que tu as écarté, sera effacé.', action: 'Tout effacer', danger: true }))) return
     run(() => api.delete('/feed/learning'), 'C’est effacé.')
   }
 

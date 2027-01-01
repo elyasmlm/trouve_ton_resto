@@ -169,7 +169,7 @@ export default function EditResto() {
         {suggest && <p>Change ce qui est faux ou complète ce qui manque. Tout est vérifié avant d’être publié.</p>}
         {!suggest && r.verified && <p>Cette fiche est vérifiée : tes modifications sont publiées tout de suite.</p>}
       </div>
-      <form className="form" onSubmit={submit}>
+      <form data-guard className="form" onSubmit={submit}>
         <Field label="Nom du resto">{(fid) => <input id={fid} value={form.name} onChange={set('name')} required maxLength={120} autoComplete="off" />}</Field>
 
         <RestoFields form={form} set={set} setForm={setForm} cuisines={cuisines} dietError={dietError} suggest={suggest} />

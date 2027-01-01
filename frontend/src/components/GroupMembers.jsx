@@ -4,6 +4,7 @@ import api from '../api/client.js'
 import { errorMessage } from '../api/errors.js'
 import MemberLink from './MemberLink.jsx'
 import ShareButton from './ShareButton.jsx'
+import { ask } from '../utils/ask.js'
 
 // Membres du groupe, invitation et réglages
 export default function GroupMembers({ group, me, onChange }) {
@@ -33,14 +34,14 @@ export default function GroupMembers({ group, me, onChange }) {
             <MemberLink member={m} />
             {m.is_owner && <span className="tag">Créateur</span>}
             {group.is_owner && m._id !== me._id && (
-              <button type="button" className="btn btn--link" onClick={() => window.confirm(`Retirer ${m.username} du groupe ?`) && change(() => api.delete(`/groups/${group._id}/members/${m._id}`))}>Retirer</button>
+              <button type="button" className="btn btn--link" onClick={async () => (await ask(`Retirer ${m.username} du groupe ?`, { action: 'Retirer', danger: true })) && change(() => api.delete(`/groups/${group._id}/members/${m._id}`))}>Retirer</button>
             )}
           </li>
         ))}
       </ul>
       <div className="manage">
         <ShareButton path={`/groupes/rejoindre/${group.invite_code}`} title={group.name} text={`Rejoins « ${group.name} » pour choisir où on mange`}>{(copied) => (copied ? 'Lien copié !' : 'Inviter avec un lien')}</ShareButton>
-        {group.is_owner && <button type="button" className="btn btn--link" onClick={() => window.confirm('Créer un nouveau lien ? L’ancien ne marchera plus.') && change(() => api.patch(`/groups/${group._id}`, { new_invite: true }))}>Changer le lien</button>}
+        {group.is_owner && <button type="button" className="btn btn--link" onClick={async () => (await ask('Créer un nouveau lien ?', { text: 'L’ancien ne marchera plus.', action: 'Créer' })) && change(() => api.patch(`/groups/${group._id}`, { new_invite: true }))}>Changer le lien</button>}
       </div>
       <form
         className="prefs__add"
@@ -66,8 +67,8 @@ export default function GroupMembers({ group, me, onChange }) {
       )}
       {error && <p className="alert" role="alert">{error}</p>}
       <div className="manage">
-        <button type="button" className="btn btn--link" onClick={async () => window.confirm('Quitter ce groupe ?') && (await run(() => api.delete(`/groups/${group._id}/members/${me._id}`))) && navigate('/groupes')}>Quitter le groupe</button>
-        {group.is_owner && <button type="button" className="btn btn--link" onClick={async () => window.confirm('Supprimer le groupe, ses sorties et ses messages pour tout le monde ?') && (await run(() => api.delete(`/groups/${group._id}`))) && navigate('/groupes')}>Supprimer le groupe</button>}
+        <button type="button" className="btn btn--link" onClick={async () => (await ask('Quitter ce groupe ?', { action: 'Quitter', danger: true })) && (await run(() => api.delete(`/groups/${group._id}/members/${me._id}`))) && navigate('/groupes')}>Quitter le groupe</button>
+        {group.is_owner && <button type="button" className="btn btn--link" onClick={async () => (await ask('Supprimer ce groupe ?', { text: 'Ses sorties et ses messages disparaissent pour tout le monde.', action: 'Supprimer', danger: true })) && (await run(() => api.delete(`/groups/${group._id}`))) && navigate('/groupes')}>Supprimer le groupe</button>}
       </div>
     </div>
   )

@@ -45,7 +45,7 @@ export default function PostForm({ restoId, post, reach, onSaved, onCancel }) {
   }
 
   return (
-    <form className="form postform" onSubmit={save}>
+    <form data-guard className="form postform" onSubmit={save}>
       <div className="manage" role="group" aria-label="Type de publication">
         {POST_TYPES.map(([key, label]) => (
           <button key={key} type="button" className="pill" aria-pressed={type === key} onClick={() => setType(key)}>{label}</button>

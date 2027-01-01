@@ -14,6 +14,8 @@ import LegalLinks from './LegalLinks.jsx'
 import NotificationBell from './NotificationBell.jsx'
 import { NAV_ITEMS } from './navItems.js'
 import PlusSheet from './PlusSheet.jsx'
+import { useUnsaved } from '../hooks/useUnsaved.js'
+import ConfirmSheet from './ConfirmSheet.jsx'
 
 function Brand() {
   return (
@@ -205,6 +207,7 @@ export default function Layout({ routes }) {
   const stack = useScreens(user?._id)
   const { screens, id: current, reloads, reload } = stack
   const phone = useMediaQuery('(max-width: 879px)')
+  useUnsaved()
   const [plus, setPlus] = useState(false)
   const navigate = useNavigate()
   // une fiche se pose sur la page d'où l'on vient (feuille ou panneau) ; les barres restent celles de cette page
@@ -226,11 +229,12 @@ export default function Layout({ routes }) {
       <div className="bars" inert={Boolean(below) && !beside}>{phone ? <PhoneBar location={shown} canGoBack={stack.index > 0} /> : <Header pathname={shown.pathname} tab={tabOf(stack)} places={places} onPlus={() => setPlus(true)} landing={landing} />}</div>
       <main id="contenu" className="main">
         {screens.map((s) => (
-          <Screen key={`${s.id} ${s.version} ${reloads[s.id] || 0}`} id={s.id} routes={routes} location={s.location} state={s.id === current ? 'front' : s.id === below ? 'behind' : 'hidden'} back={s.back} onIdle={reload} inside={s.id === current ? inside : 0} opened={s.id === below ? stack.location.pathname.split('/')[2] : null} onClose={s.id === current && below ? close : null} beside={beside} covered={phone && below === '/'} />
+          <Screen key={`${s.id} ${s.version} ${reloads[s.id] || 0}`} id={s.id} routes={routes} location={s.location} state={s.id === current ? 'front' : s.id === below ? 'behind' : 'hidden'} back={s.back} moved={s.moved} onIdle={reload} inside={s.id === current ? inside : 0} opened={s.id === below ? stack.location.pathname.split('/')[2] : null} onClose={s.id === current && below ? close : null} beside={beside} covered={phone && below === '/'} />
         ))}
       </main>
       <Footer />
       {!landing && <TabBar pathname={shown.pathname} tab={tabOf(stack)} places={places} onPlus={() => setPlus(true)} />}
+      <ConfirmSheet />
       {plus && <PlusSheet onClose={() => setPlus(false)} />}
     </div>
   )

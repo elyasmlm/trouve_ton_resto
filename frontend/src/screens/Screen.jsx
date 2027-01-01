@@ -99,10 +99,11 @@ function Provider({ state, close, inside, opened, covered, children }) {
 }
 
 /** Une page ouverte. Cachée, elle garde son adresse, son contenu et sa place. */
-export default memo(function Screen({ id, routes, location, state, back, onIdle, onClose, inside, opened, beside, covered }) {
+export default memo(function Screen({ id, routes, location, state, back, moved, onIdle, onClose, inside, opened, beside, covered }) {
   const phone = useMediaQuery('(max-width: 879px)')
   const Panel = phone ? Over : Drawer
   const root = useRef(null)
+  const focused = useRef(null) // dernier élément utilisé au clavier ou à la souris
   const inner = useRef(new Map()) // zones qui défilent dans la page (fil, liste de résultats, photos)
   const page = useRoutes(routes, location)
   const active = state !== 'hidden'
@@ -129,11 +130,26 @@ export default memo(function Screen({ id, routes, location, state, back, onIdle,
       else if (el.contains(e.target)) inner.current.set(e.target, [e.target.scrollLeft, e.target.scrollTop])
     }
     document.addEventListener('scroll', onScroll, { capture: true, passive: true })
+    const onFocus = (e) => {
+      focused.current = e.target
+    }
+    el.addEventListener('focusin', onFocus)
     return () => {
       stop()
+      el.removeEventListener('focusin', onFocus)
       document.removeEventListener('scroll', onScroll, { capture: true })
     }
   }, [id, active, over])
+
+  // le clavier et les lecteurs d'écran arrivent sur la page affichée ; au retour, sur l'élément qu'on avait utilisé
+  useLayoutEffect(() => {
+    // à l'ouverture de l'appli, le clavier part du haut (lien « Aller au contenu »)
+    if (state !== 'front' || !moved) return
+    const last = focused.current
+    // pas dans un champ : sur téléphone, le clavier s'ouvrirait tout seul
+    const back = last?.isConnected && !last.matches('input, textarea, select')
+    ;(back ? last : root.current).focus({ preventScroll: true })
+  }, [state, moved])
 
   // toucher l'onglet où l'on est déjà : retour en haut ; déjà en haut : on recharge
   useEffect(() => {
@@ -154,7 +170,7 @@ export default memo(function Screen({ id, routes, location, state, back, onIdle,
     </Provider>
   )
   return (
-    <div ref={root} className="screen" hidden={!active} inert={state === 'behind' && !beside} data-state={state} data-kind={over ? 'over' : TABS.includes(id) ? 'tab' : 'page'} data-back={back || undefined}>
+    <div ref={root} tabIndex={-1} className="screen" hidden={!active} inert={state === 'behind' && !beside} data-state={state} data-kind={over ? 'over' : TABS.includes(id) ? 'tab' : 'page'} data-back={back || undefined}>
       {over ? <Panel close={sheet.current} beside={beside}>{content}</Panel> : content(null)}
     </div>
   )

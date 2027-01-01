@@ -4,6 +4,7 @@ import api from '../api/client.js'
 import { errorMessage } from '../api/errors.js'
 import { useAuth } from '../auth/useAuth.js'
 import PasswordField from '../components/PasswordField.jsx'
+import { ask } from '../utils/ask.js'
 
 export default function DeleteAccount() {
   const { user, logout } = useAuth()
@@ -29,7 +30,7 @@ export default function DeleteAccount() {
 
   const remove = async (e) => {
     e.preventDefault()
-    if (!window.confirm('Supprimer définitivement ton compte ? Il est impossible de revenir en arrière.')) return
+    if (!(await ask('Supprimer ton compte pour de bon ?', { text: 'Il est impossible de revenir en arrière.', action: 'Supprimer mon compte', danger: true }))) return
     setBusy(true)
     setError('')
     try {

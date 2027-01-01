@@ -18,6 +18,7 @@ import { usePages } from '../hooks/usePages.js'
 import { usePageTitle } from '../hooks/usePageTitle.js'
 import { memberPath } from '../utils/members.js'
 import NotFound from './NotFound.jsx'
+import { number } from '../utils/resto.js'
 
 const TABS = [['profil', 'Profil'], ['journal', 'Journal'], ['avis', 'Avis'], ['listes', 'Listes']]
 const plural = (n, word) => `${n} ${word}${n > 1 ? 's' : ''}`
@@ -149,10 +150,10 @@ export default function Member() {
       </header>
 
       <div className="stats stats--wrap">
-        <div className="stat"><strong>{counts.restos}</strong><span>Restos</span></div>
+        <div className="stat"><strong>{number(counts.restos)}</strong><span>Restos</span></div>
         {journal && <div className="stat"><strong>{journal.year}</strong><span>Cette année</span></div>}
-        <button type="button" className="stat stat--link" onClick={() => open('followers')} disabled={!user}><strong>{counts.followers}</strong><span>{counts.followers > 1 ? 'Abonnés' : 'Abonné'}</span></button>
-        <button type="button" className="stat stat--link" onClick={() => open('following')} disabled={!user}><strong>{counts.following}</strong><span>Suivis</span></button>
+        <button type="button" className="stat stat--link" onClick={() => open('followers')} disabled={!user}><strong>{number(counts.followers)}</strong><span>{counts.followers > 1 ? 'Abonnés' : 'Abonné'}</span></button>
+        <button type="button" className="stat stat--link" onClick={() => open('following')} disabled={!user}><strong>{number(counts.following)}</strong><span>Suivis</span></button>
       </div>
 
       <div className="authtabs member__tabs" role="tablist" aria-label={`Profil de ${member.username}`}>

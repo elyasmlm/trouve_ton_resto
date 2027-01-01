@@ -7,6 +7,7 @@ import Loader from './Loader.jsx'
 import LogSheet from './LogSheet.jsx'
 import MiniResto from './MiniResto.jsx'
 import Stars from './Stars.jsx'
+import { ask } from '../utils/ask.js'
 
 const month = new Intl.DateTimeFormat('fr', { month: 'long', year: 'numeric', timeZone: 'UTC' })
 const monthOf = (day) => month.format(new Date(`${day}T12:00:00Z`))
@@ -17,7 +18,7 @@ export default function JournalList({ username, mine }) {
   const [sheet, setSheet] = useState(null) // { visit } ou {} pour un ajout
 
   const remove = async (visit) => {
-    if (!window.confirm(`Retirer ce repas de ton journal ?`)) return
+    if (!(await ask('Retirer ce repas de ton journal ?', { action: 'Retirer', danger: true }))) return
     await api.delete(`/journal/${visit._id}`).catch(() => {})
     journal.reload()
   }
