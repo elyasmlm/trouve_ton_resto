@@ -15,6 +15,7 @@ async function askAddress(url, tries = 4) {
     await new Promise((done) => setTimeout(done, (Number(res.headers.get('retry-after')) || 5) * 1000));
     return askAddress(url, tries - 1);
   }
+  if (res.status === 400) return undefined; // un texte qui n'est pas une adresse
   if (!res.ok) throw new Error(`Le service d'adresses a répondu ${res.status}`);
   return (await res.json()).features?.[0];
 }

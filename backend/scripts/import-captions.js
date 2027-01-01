@@ -35,6 +35,15 @@ async function inGroups(items, size, work) {
   return out;
 }
 
+// L'enseigne telle qu'elle s'écrit, quand la vidéo ne donne qu'un identifiant (« @chez_sam75 ») ou crie en majuscules
+const loud = (name) => name === name.toUpperCase() && name.length > 4;
+const shopName = (name) => name.split(/\s+[-–|(]|\s*[|(]/)[0].trim();
+function rename(row) {
+  const real = shopName((row.known || row.place)?.name || '');
+  if ((row.handle || loud(row.name) || /^\p{Ll}/u.test(row.name)) && real.length >= 3 && !loud(real)) return { ...row, name: real };
+  return (row.handle || /^\p{Ll}/u.test(row.name)) && !real ? { ...row, doubts: ['nom à vérifier', ...row.doubts] } : row;
+}
+
 async function study(row) {
   let at = await locateAddress(row);
   let found = at && (await knownAt(row.name, at.coordinates));
@@ -65,19 +74,22 @@ async function main() {
     if (!m) { left.push(['lien illisible', lien]); continue; }
     const { restos, skip: why, list, ...about } = caption;
     if (why) left.push([why, lien]);
-    for (const r of restos) {
+    for (const { odd, ...r } of restos) {
       const key = `${r.street} ${r.zip}`.toLowerCase();
       if (seen.has(key)) continue; // même adresse dans une autre vidéo
       seen.add(key);
       const doubts = about.doubts.filter((d) => !allHalal || !/^parle de porc|^parle d’alcool/.test(d));
+      if (odd) doubts.push('pas un resto ?');
+      // « Les 5 meilleures galettes de Paris » : un classement général, qui ne promet rien
+      if (list && !about.halal && allHalal) doubts.push('classement de plusieurs lieux, sans le mot halal');
       if (list && !allHalal) doubts.push('liste de plusieurs restos : halal à vérifier pour celui-ci');
       if (!about.halal && !allHalal) doubts.push('« halal » n’est pas écrit');
       // dans une liste, le prix et la cuisine ne sont pas ceux de chaque resto
-      rows.push({ ...r, halal_note: about.note, doubts, ...(!list && { price_range: about.price, cuisines: about.cuisines, tags: about.tags }), by: m[1], url: lien, on, key: `tiktok:${m[2]}${restos.length > 1 ? `:${restos.indexOf(r) + 1}` : ''}` });
+      rows.push({ ...r, halal_note: about.note, doubts, ...(!list && { price_range: about.price, cuisines: about.cuisines, tags: about.tags }), by: m[1], url: lien, on, key: `tiktok:${m[2]}${restos.length > 1 ? `:${restos.findIndex((o) => o.street === r.street && o.zip === r.zip) + 1}` : ''}` });
     }
   }
   const ready = [];
-  for (const r of await inGroups(rows, 5, study)) {
+  for (const r of (await inGroups(rows, 5, study)).map(rename)) {
     // la même adresse écrite autrement dans deux vidéos : la plus récente suffit
     if (!r.at || !ready.some((o) => o.at && metres(o.at.coordinates, r.at.coordinates) < 60 && closeName(o.name, r.name))) ready.push(r);
   }
