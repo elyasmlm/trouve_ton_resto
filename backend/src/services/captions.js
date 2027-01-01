@@ -17,14 +17,14 @@ const TIMES = /^(tous les|toute la|ouvert|du (?:lun|mar|mer|jeu|ven|sam|dim)|lun
 const GOES_ON = /\s+[.—–]|\.\s|\s(?:est|te|vous|nous|propose|jusqu|un|une|pour|avec|on|ici|ce|ces|il|ils|elle|leur|tu|tout|toute|sur|dans|si|quand|où|après|déjà|découvrez|profitez|sort|vient|revient|ouvre|que|qui|ne|mais|loin|débarque|une?)(?![\p{L}'’])|\s(?:[cjt]|qu)['’]|\sÀ\s|\s\d+(?:[.,€%]|\s\p{Ll})|\s[\p{Lu}][\p{Ll}]+\s(?:est|te|propose)\s/iu;
 
 // Des créateurs cités dans les vidéos des autres (« avec @… ») : des personnes, pas des restos
-const PEOPLE = /^(foodlovers|hunterfood|womogr|cookwithbash|onmangequoi|resto\.?halal|l['’]homme aux gants|zack nani|akhisoum|esprit sh|noachu|houdpastry|mohamed ?cheikh|happycook|my.?bouffe)/iu;
+const PEOPLE = /^(foodlovers|hunterfood|womogr|cookwithbash|onmangequoi|resto\.?halal|l['’]homme aux gants|zack nani|akhisoum|esprit sh|noachu|houdpastry|mohamed ?cheikh|happycook|samilabrute|my.?bouffe)/iu;
 const AREA = /^(ch[âa]telet|op[ée]ra|bastille|r[ée]publique|montmartre|paris(?: \d+)?)$/iu;
 
 const cleanName = (raw) => {
   const name = bare(fromHandle(bare(raw).replace(/^.+\schez\s+(?=[\p{Lu}@])/u, '').replace(/^@\s*/, '')).replace(/(?<=\S)\s*[(（].*$/u, '').replace(/\s+-\s+Paris$|\s\d{5}$|\s+-\s.{3,}$/iu, '').replace(/\s*,$/u, ''));
   if (PEOPLE.test(name)) return null;
   if (AREA.test(name)) return null; // un quartier
-  if (/^(une?|des|nouve(?:au|l|lle)s?|ils ont|listes?|adresses?|infos?|jusqu|vrai|la qualité|centre commercial|à l['’]|au \d|collab\w*|invitation|prix)\b/iu.test(name)) return null; // le début d'une phrase
+  if (/^(une?|des|les adresses|nouve(?:au|l|lle)s?|ils ont|listes?|adresses?|infos?|jusqu|vrai|la qualité|centre commercial|à l['’]|au \d|collab\w*|invitation|prix)\b/iu.test(name)) return null; // le début d'une phrase
   if (/^\(|[€%@]|\b(halal|offerte?s?|menus?|meilleure?s?|moins chère?s?)\b/iu.test(name)) return null; // une promesse, pas un nom
   if ((name.match(/\p{L}/gu) || []).length < 2 || TIMES.test(name)) return null; // un téléphone, un trait, des horaires
   return name.length >= 2 && name.length <= 45 && name.split(' ').length <= 7 ? name : null;
@@ -38,7 +38,11 @@ function readAddress(text) {
   const inParis = !m && squash(text.split('#')[0]).match(/^(\D{2,45}?)\s+[—–·-]\s+(\d[^📍]{3,80}?)[\s,]*\bParis\s+(\d{1,2})(?:er|e|ème)?\b/iu);
   if (inParis && Number(inParis[3]) >= 1 && Number(inParis[3]) <= 20) return { street: inParis[2].replace(/[\s,•]+$/, ''), zip: `750${inParis[3].padStart(2, '0')}`, name: inParis[1] };
   if (paris && Number(paris[2]) >= 1 && Number(paris[2]) <= 20) return { street: paris[1].replace(/[\s,•]+$/, ''), zip: `750${paris[2].padStart(2, '0')}` };
-  if (!m) return null;
+  if (!m) {
+    // « 2 avenue Paul-Vaillant-Couturier, Stains » : la ville sans son code postal, retrouvé ensuite avec l'adresse
+    const town = squash(text.split('#')[0].split(PICTO)[0]).match(/^(\d{1,3}\s?(?:bis|ter)?,?\s+(?:rue|av\.?|avenue|bd|boulevard|place|pl\.?|quai|passage|all[ée]e|cours|route|impasse|square)\s[^,()–—]{3,60}?)\s*(?:,|\s[–—-]\s)\s*(\p{Lu}[\p{L}'’ -]{2,40}?)\s*(?:[,.(*•]|$)/iu);
+    return town && !/^(france|paris|casablanca|rabat|marrakech|tanger|alger|oran|tunis|djerba|londres|dubaï)\b/iu.test(town[2]) ? { street: town[1], zip: '', city: town[2] } : null;
+  }
   // « 📍 Chez Sam — 98 quai de la Loire, 75019 » : le nom est avec l'adresse
   const named = m[1].match(/^(\D{2,45}?)\s+[—–·-]\s+(.{5,})$/u) || m[1].match(/^([^\d,]{2,45}?)\s+(\d+\s*(?:bis|ter)?,?\s+(?:rue|av|bd|boulevard|place|quai|passage|allée|cours|route)\b.*)$/iu);
   return { street: (named ? named[2] : m[1]).replace(/[\s,•]+$/, ''), zip: m[2], ...(named && { name: named[1] }) };
@@ -78,7 +82,7 @@ function readHalal(text) {
 
 // « 💰 13 • 16€ » : milieu de la première fourchette. Les menus « à volonté » et les plats à partager sont des prix par personne comme les autres.
 function readPrice(text) {
-  const m = text.match(/💰[^📍#💰]*?(\d{1,3})(?:[.,]\d{1,2})?\s*€?\s*(?:(?:[-•–]|à)\s*(\d{1,3})(?:[.,]\d{1,2})?\s*)?€/u);
+  const m = text.match(/(?:💰|💶|💵|💸)[^📍#💰💶💵💸]*?(\d{1,3})(?:[.,€]\d{1,2})?\s*€?\s*(?:(?:[-•–&]|à|et)\s*(\d{1,3})(?:[.,]\d{1,2})?\s*)?€/u);
   if (!m || /^[^€]*pour (?:deux|\d)/iu.test(text.slice(m.index))) return undefined; // « menu pour 2 : 52 € »
   const middle = (Number(m[1]) + Number(m[2] || m[1])) / 2;
   return middle <= 15 ? '€' : middle <= 30 ? '€€' : middle <= 60 ? '€€€' : '€€€€';
@@ -133,7 +137,7 @@ function readCaption(caption, account = '') {
   const found = parts.map((part, i) => ({ address: readAddress(part), before: i ? parts[i - 1] : intro })).filter((p) => p.address);
   if (!found.length) return none('pas d’adresse complète');
 
-  const key = ({ street, zip }) => `${normalize(street)} ${zip}`;
+  const key = ({ street, zip, city = '' }) => `${normalize(street)} ${zip || normalize(city)}`;
   const titled = /^\s*@?[^@📍💰€#•]*•/u.test(intro) || (/^\s*@/.test(intro) && found.length === 1) ? cleanName(intro.split('•')[0]) : null;
   const quoted = cleanName(intro.match(/["«“]\s?([^"»”]{2,40}?)\s?["»”]/u)?.[1] || '');
   // plusieurs adresses à la suite, sans nom entre elles : c'est une seule enseigne, la première citée
