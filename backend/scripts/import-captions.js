@@ -4,7 +4,7 @@
  *
  *   npm run import:captions -- .cache/tiktok/compte.json                 # montre la liste, n'enregistre rien
  *   npm run import:captions -- .cache/tiktok/compte.json --queue         # envoie les lignes « à voir » dans la vérification de l'équipe
- *   npm run import:captions -- .cache/tiktok/compte.json --save --skip 4,12    # publie les lignes prêtes, sauf la 4 et la 12
+ *   npm run import:captions -- .cache/tiktok/compte.json --save --skip 4,12    # publie les lignes prêtes, sauf la 4 et la 12 (avec --queue, elles partent en vérification)
  *   --since 2025 : les vidéos d'avant cette année sont « à voir », même si tout le reste est sûr
  *   --all-halal : le compte ne montre que du halal, c'est vérifié : le halal n'est plus un motif de doute (description muette, bacon, vieille vidéo)
  *
@@ -100,7 +100,7 @@ async function main() {
     const restos = place ? [{ name: place.name, street: place.street, zip: place.zip, guessed: place !== tagged }] : caption.restos;
     if (why && !place) left.push([why, lien]);
     for (const { odd, guessed, ...r } of restos) {
-      const key = `${r.street} ${r.zip}`.toLowerCase();
+      const key = `${r.street} ${r.zip || r.city}`.toLowerCase();
       if (seen.has(key)) continue; // même adresse dans une autre vidéo
       seen.add(key);
       const doubts = about.doubts.filter((d) => !allHalal || !/^parle de bacon|^parle d’alcool/.test(d));
@@ -136,7 +136,8 @@ async function main() {
     counts[done ? 'done' : !sure ? 'see' : r.known ? 'complete' : 'add'] += 1;
     if (sure && !skip.has(n)) chosen.push(r);
     if (!sure && !done) unsure.push(r);
-    console.log([n, state, r.name, r.at ? `${r.at.street}, ${r.at.zip} ${r.at.city}${r.at.zip === r.zip ? '' : ' (code postal corrigé)'}` : `${r.street} ${r.zip}`, r.halal_note && `halal ${r.halal_note}`, r.price_range, r.cuisines?.join(' + '), r.known && `sur le site : ${r.known.name}${r.known.halal_certificate ? ' (déjà halal)' : ''}`, !r.known && r.place && `connu : ${r.place.name}`, r.doubts.length && `[${r.doubts.join(' ; ')}]`].filter(Boolean).join(' | '));
+    else if (sure && skip.has(n)) unsure.push({ ...r, doubts: ['à relire avant de publier'] });
+    console.log([n, state, r.name, r.at ? `${r.at.street}, ${r.at.zip} ${r.at.city}${!r.zip || r.at.zip === r.zip ? '' : ' (code postal corrigé)'}` : `${r.street} ${r.zip || r.city}`, r.halal_note && `halal ${r.halal_note}`, r.price_range, r.cuisines?.join(' + '), r.known && `sur le site : ${r.known.name}${r.known.halal_certificate ? ' (déjà halal)' : ''}`, !r.known && r.place && `connu : ${r.place.name}`, r.doubts.length && `[${r.doubts.join(' ; ')}]`].filter(Boolean).join(' | '));
   });
   // la même liste, à relire tranquillement à côté du fichier
   const line = (r) => `| ${[r.name, `${r.at.street}, ${r.at.zip} ${r.at.city}`, r.halal_note || 'oui', r.price_range || '', r.on ? `${r.on.getMonth() + 1}/${r.on.getFullYear()}` : '', `[vidéo](${r.url})`].map((v) => String(v).replace(/\|/g, '/')).join(' | ')} |`;

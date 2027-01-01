@@ -95,6 +95,12 @@ describe('restos spotted in videos', () => {
     expect(sameKind('1 Av. Foch', '1 Avenue Foch')).toBe(true);
   });
 
+  it('finds the zip code when only the town is written, and only in that town', async () => {
+    answer([hit]);
+    expect(await locateAddress({ street: '12 rue des Lilas', zip: '', city: 'Paris' })).toMatchObject({ zip: '75011', city: 'Paris' });
+    expect(await locateAddress({ street: '12 rue des Lilas', zip: '', city: 'Stains' })).toBeNull();
+  });
+
   it('adds what the video says about vegetarian options and alcohol', async () => {
     const resto = await publishFind({ key: 'tiktok:5', name: 'Chez Sam', at, vegan: true, dry: true, by: 'bonnes.adresses', url });
     expect(resto).toMatchObject({ vegan: true, tags: ['sans alcool'] });

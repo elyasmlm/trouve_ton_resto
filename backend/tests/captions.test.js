@@ -40,6 +40,7 @@ describe('restos found in a video caption', () => {
     expect(read('NOUVEAU BRUNCH À DEUX PAS 📍30 rue A 75001 Paris')).toEqual([]);
     expect(readCaption('UN RESTO 🔥 abonne-toi à @le.compte 📍8 Av. A, 94000 Créteil', 'le.compte').restos).toEqual([]);
     expect(readCaption('J’ai testé @Chez Lou 🍜 L’adresse est à la fin de la vidéo ! #halal')).toMatchObject({ restos: [], maybe: 'Chez Lou' });
+    expect(readCaption('UN BRUNCH 🥞 @Chez Lou · 📍2 avenue A. Couturier, Stains 🥞 Brunch halal').restos).toEqual([{ name: 'Chez Lou', street: '2 avenue A. Couturier', zip: '', city: 'Stains' }]);
     expect(read('Une recette - 4 oeufs et 200 g de farine #recette')).toEqual([]);
   });
 
@@ -77,6 +78,8 @@ describe('restos found in a video caption', () => {
   it('does not take a menu for two as the price of one meal', () => {
     expect(readCaption('Chez Sam •📍1 Rue A 69001 💰 Menu midi pour 2 : 52.50€').price).toBeUndefined();
     expect(readCaption('Chez Sam •📍1 Rue A 69001 💰 20 - 100€').price).toBe('€€€');
+    expect(readCaption('Chez Sam •📍1 Rue A 69001 💶 Entre 20 € et 30 €').price).toBe('€€');
+    expect(readCaption('Chez Sam •📍1 Rue A 69001 💸 À partir de 17€90').price).toBe('€€');
   });
 
   it('recognises the same name written another way, not two different restos', () => {

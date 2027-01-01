@@ -28,14 +28,14 @@ const kindOf = (street) => normalize(spell(street)).match(/\b(boulevard|avenue|p
 const sameKind = (asked, found) => !kindOf(asked) || !kindOf(found) || kindOf(asked) === kindOf(found);
 
 /** Position d'une adresse, par le service de l'État. `exact` : il faut le bon numéro ; `wholeArea` : le code postal peut être faux. */
-async function locateAddress({ street, zip }, { exact = true, wholeArea = false } = {}) {
+async function locateAddress({ street, zip, city = '' }, { exact = true, wholeArea = false } = {}) {
   // « Centre commercial X, 12 Rue Y » : on essaie aussi la partie qui commence par un numéro
   const numbered = street.match(/\d+\s*(?:bis|ter|[A-D])?,?\s+\p{L}.*$/iu)?.[0];
   for (const text of [...new Set([street, numbered].filter(Boolean))]) {
-    const url = `https://data.geopf.fr/geocodage/search?${new URLSearchParams({ q: `${spell(text)} ${zip}`, ...(!wholeArea && { postcode: zip }), limit: 1 })}`;
+    const url = `https://data.geopf.fr/geocodage/search?${new URLSearchParams({ q: `${spell(text)} ${zip || city}`, ...(zip && !wholeArea && { postcode: zip }), limit: 1 })}`;
     const hit = await askAddress(url);
     const p = hit?.properties;
-    if (p && (!exact || p.type === 'housenumber') && p.score >= 0.55 && (p.type !== 'housenumber' || sameKind(text, p.name)) && p.postcode?.startsWith(zip.slice(0, 2))) {
+    if (p && (!exact || p.type === 'housenumber') && p.score >= 0.55 && (p.type !== 'housenumber' || sameKind(text, p.name)) && p.postcode?.startsWith(zip.slice(0, 2)) && (zip || normalize(p.city) === normalize(city))) {
       return { street: p.type === 'housenumber' ? p.name : street, zip: p.postcode, city: p.city, state: regionOf(p.postcode) || p.city, coordinates: hit.geometry.coordinates };
     }
   }
