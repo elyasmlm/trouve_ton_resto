@@ -96,11 +96,39 @@ router.post('/campaigns/:id/:decision', async (req, res, next) => {
 
 // ---------- restos repérés dans des vidéos ----------
 // Ce ne sont pas encore des fiches : rien n'est public avant « ajouter » (voir scripts/import-captions.js)
+// Raisons d'attendre, lues dans les doutes écrits par l'import. Un resto peut en avoir plusieurs.
+const REASONS = { address: /adresse introuvable/, closed: /peut-être fermé/, name: /nom à vérifier/, halal: /halal|porc|bacon|gélatine|alcool/, guessed: /trouvée par le nom/, other: /pas un resto|temporaire|à relire/ };
+
+// GET /api/admin/finds?reason=address&by=compte : les vidéos les plus récentes d'abord, ce sont les restos les plus sûrs d'exister encore
 router.get('/finds', async (req, res, next) => {
   try {
     const p = pageParams(req.query);
-    const [items, total] = await Promise.all([Find.find({ status: 'pending' }).sort({ created_at: 1, _id: 1 }).skip(p.skip).limit(p.limit).lean(), Find.countDocuments({ status: 'pending' })]);
-    res.json(pageResult(items, total, p));
+    const reason = Object.hasOwn(REASONS, req.query.reason ?? '') ? { doubts: REASONS[req.query.reason] } : {};
+    const by = typeof req.query.by === 'string' && req.query.by ? { by: req.query.by } : {};
+    const pending = { status: 'pending' };
+    const filter = { ...pending, ...reason, ...by };
+    const [items, total, accounts, ...counts] = await Promise.all([
+      Find.find(filter).sort({ on: -1, _id: 1 }).skip(p.skip).limit(p.limit).lean(),
+      Find.countDocuments(filter),
+      Find.aggregate([{ $match: { ...pending, ...reason } }, { $group: { _id: '$by', n: { $sum: 1 } } }, { $sort: { n: -1, _id: 1 } }]),
+      ...Object.values(REASONS).map((re) => Find.countDocuments({ ...pending, ...by, doubts: re })),
+    ]);
+    res.json({ ...pageResult(items, total, p), accounts: accounts.map((a) => ({ by: a._id, n: a.n })), reasons: Object.fromEntries(Object.keys(REASONS).map((key, i) => [key, counts[i]])) });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// Plusieurs à la fois : écarter, ou remettre dans la file ce qu'on vient d'écarter. Ajouter se fait un par un, adresse vérifiée.
+const MOVES = { dismiss: ['pending', 'dismissed'], restore: ['dismissed', 'pending'] };
+router.post('/finds/:move', async (req, res, next) => {
+  try {
+    const move = Object.hasOwn(MOVES, req.params.move) && MOVES[req.params.move];
+    if (!move) throw httpError(404, 'Not found');
+    const ids = req.body?.ids;
+    if (!Array.isArray(ids) || !ids.length || ids.length > 50 || !ids.every((id) => typeof id === 'string' && validId(id))) throw httpError(400, 'ids must hold 1 to 50 ids');
+    const { modifiedCount } = await Find.updateMany({ _id: { $in: ids }, status: move[0] }, { $set: { status: move[1] } });
+    res.json({ moved: modifiedCount });
   } catch (err) {
     next(err);
   }

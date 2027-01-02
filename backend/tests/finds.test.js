@@ -73,6 +73,31 @@ describe('restos spotted in videos', () => {
     expect(await Resto.countDocuments()).toBe(0);
   });
 
+  it('sorts the queue by reason and by account, newest videos first', async () => {
+    await find({ key: 'a', name: 'Ancien', on: new Date('2022-01-01'), doubts: ['vidéo de 2022 et aucun lieu connu à cette adresse : peut-être fermé', 'nom à vérifier'] });
+    await find({ key: 'b', name: 'Récent', on: new Date('2026-01-01') });
+    await find({ key: 'c', name: 'Autre', by: 'un.autre', on: new Date('2024-01-01') });
+    const list = async (query) => (await request(app).get(`/api/admin/finds?${query}`).set(as('root'))).body;
+    const all = await list('');
+    expect(all.items.map((f) => f.name)).toEqual(['Récent', 'Autre', 'Ancien']);
+    expect(all.reasons).toMatchObject({ address: 2, closed: 1, name: 1, halal: 0 });
+    expect(all.accounts).toEqual([{ by: 'bonnes.adresses', n: 2 }, { by: 'un.autre', n: 1 }]);
+    expect((await list('reason=closed')).items.map((f) => f.name)).toEqual(['Ancien']);
+    expect(await list('reason=address&by=un.autre')).toMatchObject({ total: 1, reasons: { address: 1, closed: 0 } });
+    expect((await list('reason=constructor&by[$ne]=x')).total).toBe(3); // un filtre inconnu est ignoré
+  });
+
+  it('dismisses several at once, and can take it back', async () => {
+    const ids = (await Promise.all([find({ key: 'a' }), find({ key: 'b' }), find({ key: 'c', status: 'added' })])).map((f) => f.id);
+    const move = (name, body, who = 'root') => request(app).post(`/api/admin/finds/${name}`).set(as(who)).send(body);
+    expect((await move('dismiss', { ids }, 'lea')).status).toBe(403);
+    for (const bad of [{}, { ids: [] }, { ids: ['x'] }, { ids: [{ $ne: null }] }, { ids: Array(51).fill(ids[0]) }]) expect((await move('dismiss', bad)).status).toBe(400);
+    expect((await move('publish', { ids })).status).toBe(404);
+    expect((await move('dismiss', { ids })).body.moved).toBe(2); // celui qui est déjà sur le site n'y perd rien
+    expect((await move('restore', { ids })).body.moved).toBe(2);
+    expect((await Find.find({ status: 'added' })).length).toBe(1);
+  });
+
   it('completes the page we already have instead of adding a second one', async () => {
     const location = { street: '12 Rue des Lilas', zip: '75011', city: 'Paris', state: 'IDF' };
     const old = await Resto.create({ name: 'Le Chez Sam Burger', location, geo, vegan: true, price_range: '€€' });
